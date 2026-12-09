@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from cal import (
     ArtifactAttestation,
     AuthorizationGrant,
