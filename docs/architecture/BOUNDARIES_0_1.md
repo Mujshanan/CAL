@@ -4,7 +4,9 @@
 
 ## Purpose
 
-CAL is a domain-independent execution assurance kernel. It governs whether an operation is authorized, how its execution is identified and tracked, what evidence is collected, how independent verification is represented, and whether the resulting record is complete and internally consistent.
+CAL is an open-source, headless Python verification and execution-assurance library. It provides reusable contracts and mechanisms for authorization, execution identity and lifecycle, independent verification, evidence recording, artifact provenance, checkpoints, and recovery.
+
+CAL is imported and called by other Python applications. Its minimal core must not require a GUI, Rhino, Grasshopper, a structural solver, a network service, or a particular operating system. Optional integrations must remain outside the core import path.
 
 CAL does not establish that a domain model is physically correct merely because a workflow completed or its evidence is internally consistent.
 
@@ -29,9 +31,9 @@ CAL does not establish that a domain model is physically correct merely because 
 
 The lifecycle is a conceptual state model, not yet a claim about the exact historical implementation:
 
-`PROPOSED → AUTHORIZED → RUNNING → VERIFIED → RECORDED`
+PROPOSED → AUTHORIZED → RUNNING → VERIFIED → RECORDED
 
-Exceptional paths must be explicit: `REJECTED`, `FAILED`, `ABSTAINED`, and `INTERRUPTED`. A rejected or interrupted run must never be represented as a successful verification closure.
+Exceptional paths must be explicit: REJECTED, FAILED, ABSTAINED, and INTERRUPTED. A rejected or interrupted run must never be represented as a successful verification closure.
 
 ## Trust and safety invariants
 
@@ -45,7 +47,7 @@ Exceptional paths must be explicit: `REJECTED`, `FAILED`, `ABSTAINED`, and `INTE
 
 ## Non-goals
 
-CAL is not a structural solver, FEM engine, optimization algorithm, mathematical research library, generic workflow orchestrator, or a substitute for engineering review. CAL does not promise secure hardware isolation, distributed consensus, WORM storage, immutable cloud storage, or protection against an administrator who can rewrite all evidence and recompute its hashes.
+CAL is not a structural solver, FEM engine, optimization algorithm, mathematical research library, graphical workflow application, generic workflow orchestrator, or a substitute for engineering review. CAL does not promise secure hardware isolation, distributed consensus, WORM storage, immutable cloud storage, or protection against an administrator who can rewrite all evidence and recompute its hashes.
 
 ## Module strategy
 
