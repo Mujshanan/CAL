@@ -15,23 +15,29 @@ class EvidenceValidity(str, Enum):
 
 @dataclass(frozen=True, slots=True)
 class EvidenceReference:
-    """Identity and dependency scope to which a verification result was bound."""
+    """Identity and complete dependency scope to which a verification result was bound."""
 
     candidate_id: str
     dependency_keys: tuple[str, ...]
     dependency_closure_complete: bool
 
     def __post_init__(self) -> None:
-        if not isinstance(self.candidate_id, str) or len(self.candidate_id) != 64:
-            raise ValueError("candidate_id must be a SHA-256 identity")
-        if not self.dependency_keys:
+        if (
+            not isinstance(self.candidate_id, str)
+            or len(self.candidate_id) != 64
+            or any(char not in "0123456789abcdef" for char in self.candidate_id)
+        ):
+            raise ValueError("candidate_id must be a lowercase SHA-256 identity")
+        keys = tuple(self.dependency_keys)
+        if not keys:
             raise ValueError("evidence must identify at least one dependency")
-        if len(set(self.dependency_keys)) != len(self.dependency_keys):
+        if len(set(keys)) != len(keys):
             raise ValueError("dependency_keys must be unique")
-        if any(not key.strip() for key in self.dependency_keys):
-            raise ValueError("dependency keys must be non-empty")
+        if any(not isinstance(key, str) or not key.strip() for key in keys):
+            raise ValueError("dependency keys must be non-empty strings")
         if not isinstance(self.dependency_closure_complete, bool):
             raise TypeError("dependency_closure_complete must be boolean")
+        object.__setattr__(self, "dependency_keys", keys)
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +61,11 @@ class EvidenceValidityEvaluator:
                 EvidenceValidity.UNKNOWN,
                 ("evidence is not bound to the supplied previous candidate",),
             )
+        if previous.scope != current.scope:
+            return EvidenceValidityResult(
+                EvidenceValidity.UNKNOWN,
+                ("candidate assurance scope changed",),
+            )
         if not (
             evidence.dependency_closure_complete
             and previous.dependency_closure_complete
@@ -64,16 +75,29 @@ class EvidenceValidityEvaluator:
                 EvidenceValidity.UNKNOWN,
                 ("dependency closure is not established for evidence and both candidates",),
             )
+        if set(evidence.dependency_keys) != set(previous.components):
+            return EvidenceValidityResult(
+                EvidenceValidity.UNKNOWN,
+                ("evidence does not cover the complete previous candidate component inventory",),
+            )
 
         missing = tuple(
             key for key in evidence.dependency_keys
-            if key not in previous.components or key not in current.components
+            if key not in current.components
         )
         if missing:
             return EvidenceValidityResult(
                 EvidenceValidity.UNKNOWN,
-                ("one or more evidence dependencies are missing from a candidate",),
+                ("one or more evidence dependencies are missing from the current candidate",),
                 missing,
+            )
+
+        added = tuple(sorted(set(current.components) - set(evidence.dependency_keys)))
+        if added:
+            return EvidenceValidityResult(
+                EvidenceValidity.STALE,
+                ("current candidate declares components absent from the prior evidence",),
+                added,
             )
 
         changed = tuple(
