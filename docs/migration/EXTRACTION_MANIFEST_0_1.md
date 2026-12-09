@@ -89,5 +89,5 @@ Documentation corrections have since been committed to this branch. CI must comp
 - [ ] Full provenance review of historical documentation, fixtures, generated files and source history completed.
 - [x] Candidate public API inventory documented; stability review remains open.
 - [ ] SBOM, dependency-lock strategy, changelog and release notes completed.
-- [ ] Production threat model and operational security review completed.
+- [x] Initial security model and threat-boundary note documented; deployment-specific threat model and independent operational security review remain open.
 - [ ] Release approved explicitly by the repository owner.
