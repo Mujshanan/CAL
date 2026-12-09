@@ -17,6 +17,17 @@ from examples.ml_dvc_cal_009.verifier import DVCVerifier
 HERE = Path(__file__).resolve().parent
 PROJECT_TEMPLATE = HERE / "dvc_project"
 
+def _run_dvc_repro(project: Path) -> subprocess.CompletedProcess[str]:
+    result = subprocess.run(
+        ["dvc", "repro"], cwd=project, check=False, capture_output=True, text=True
+    )
+    if result.returncode:
+        raise RuntimeError(
+            "DVC repro failed.\nSTDOUT:\n"
+            + result.stdout + "\nSTDERR:\n" + result.stderr
+        )
+    return result
+
 def run_demo(output_dir: str | Path) -> dict[str, Any]:
     workspace = Path(output_dir).resolve()
     workspace.mkdir(parents=True, exist_ok=True)
@@ -24,7 +35,8 @@ def run_demo(output_dir: str | Path) -> dict[str, Any]:
     if project.exists():
         shutil.rmtree(project)
     shutil.copytree(PROJECT_TEMPLATE, project)
-    subprocess.run(["dvc", "repro"], cwd=project, check=True, capture_output=True, text=True)
+    (project / "dvc.lock").unlink(missing_ok=True)
+    _run_dvc_repro(project)
     inputs = {
         "dvc_project": str(project), "stage": "prepare",
         "output_rel": "dataset.csv", "dependency_rel": "raw.csv",
