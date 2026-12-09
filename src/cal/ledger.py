@@ -223,6 +223,16 @@ class EvidenceLedger:
             ],
             "artifact_hashes": attestation.artifact_hashes,
         }
+        existing = next(
+            (
+                event for event in self.replay(aggregate_id=task_id)
+                if event.event_type == "cal.artifact.attested"
+                and dict(event.payload) == payload
+            ),
+            None,
+        )
+        if existing is not None:
+            return existing
         return self.append(
             event_type="cal.artifact.attested",
             aggregate_id=task_id,
@@ -247,6 +257,16 @@ class EvidenceLedger:
             ],
             "file_hashes": runtime_attestation.file_hashes,
         }
+        existing = next(
+            (
+                event for event in self.replay(aggregate_id=task_id)
+                if event.event_type == "cal.runtime.measured"
+                and dict(event.payload) == payload
+            ),
+            None,
+        )
+        if existing is not None:
+            return existing
         return self.append(
             event_type="cal.runtime.measured",
             aggregate_id=task_id,
@@ -263,6 +283,16 @@ class EvidenceLedger:
             key: value.value if isinstance(value, Enum) else value
             for key, value in payload.items()
         }
+        existing = next(
+            (
+                item for item in self.replay(aggregate_id=event.task_id)
+                if item.event_type == "cal.authorization"
+                and dict(item.payload) == payload
+            ),
+            None,
+        )
+        if existing is not None:
+            return existing
         return self.append(
             event_type="cal.authorization",
             aggregate_id=event.task_id,
