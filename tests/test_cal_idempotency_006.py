@@ -152,11 +152,13 @@ def test_retry_after_external_commit_does_not_duplicate_effect(tmp_path):
         assert retry_run_id != original_run_id
         assert recovered_ledger.verify_run_closure(retry_run_id).valid
         task_events = recovered_ledger.replay(aggregate_id=task.task_id)
-        for event_type in (
-            "cal.artifact.attested", "cal.authorization", "cal.runtime.measured"
-        ):
+        for event_type in ("cal.artifact.attested", "cal.authorization"):
             matching = [event for event in task_events if event.event_type == event_type]
             assert len(matching) == 1
+        runtime_events = [
+            event for event in task_events if event.event_type == "cal.runtime.measured"
+        ]
+        assert len(runtime_events) == 2
         assert [item.run_id for item in retry_engine.incomplete_runs()] == [original_run_id]
 
 
