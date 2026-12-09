@@ -75,6 +75,7 @@ The CI matrix also builds a wheel, installs that wheel, and tests the installed 
 ## Governance and architecture
 
 - [Candidate public API inventory](docs/API_REFERENCE_0_1.md)
+- [Security model and threat boundaries](docs/SECURITY_MODEL_0_1.md)
 - [Architecture and ownership](docs/architecture/BOUNDARIES_0_1.md)
 - [Compatibility policy](docs/architecture/COMPATIBILITY_POLICY_0_1.md)
 - [Extraction and provenance manifest](docs/migration/EXTRACTION_MANIFEST_0_1.md)
