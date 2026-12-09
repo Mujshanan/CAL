@@ -105,6 +105,8 @@ def run_demo(output_dir: str | Path) -> dict[str, Any]:
     inputs = {
         "dvc_project": str(project), "stage": "prepare",
         "output_rel": "dataset.csv", "dependency_rel": "raw.csv",
+        "candidate_id": candidate.candidate_id,
+        "candidate_scope": candidate.scope,
     }
     task = TaskSpec(task_id="ml-dvc-cal-009", operation="inspect_dvc_dataset", inputs=inputs)
     manifest = VersionManifest(
@@ -127,6 +129,31 @@ def run_demo(output_dir: str | Path) -> dict[str, Any]:
         "policy": HERE / "policy.json", "configuration": HERE / "configuration.json",
     })
     with EvidenceLedger(workspace / "cal-evidence.sqlite") as ledger:
+        ledger.append(
+            event_type="cal.candidate.manifested",
+            aggregate_id=task.task_id,
+            payload={
+                "task_id": task.task_id,
+                "input_hash": task.input_hash,
+                "candidate_id": candidate.candidate_id,
+                "scope": candidate.scope,
+                "components": dict(candidate.components),
+                "dependency_closure_complete": candidate.dependency_closure_complete,
+            },
+        )
+        ledger.append(
+            event_type="cal.evidence.validity",
+            aggregate_id=task.task_id,
+            payload={
+                "task_id": task.task_id,
+                "input_hash": task.input_hash,
+                "evidence_candidate_id": _candidate_evidence(candidate).candidate_id,
+                "candidate_id": candidate.candidate_id,
+                "status": validity.status.value,
+                "reasons": list(validity.reasons),
+                "changed_dependencies": list(validity.changed_dependencies),
+            },
+        )
         engine = CALEngine(RegistryExecutor({"inspect_dvc_dataset": summarize_dataset}), ledger)
         record = engine.run(
             task, DVCVerifier(), version_manifest=manifest,
