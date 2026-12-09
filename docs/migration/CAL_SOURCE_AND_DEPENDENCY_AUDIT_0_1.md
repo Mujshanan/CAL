@@ -142,7 +142,7 @@ Exclude:
 ## 8. Known limitations and release gates
 
 - No independent legal audit has been performed.
-- No dependency lock or software bill of materials has yet been generated. CI #74 now passes on the current PR head; a complete SBOM must still be generated from resolved build/runtime environments rather than inferred from the direct-dependency declaration.
+- No dependency lock has been generated. The CI workflow now includes CycloneDX Python 7.5.0 generation from an isolated installed-wheel runtime environment for Python 3.11 and 3.12, with each SBOM uploaded as a workflow artifact. The first successful run of this new step is still pending; do not treat an SBOM as delivered until both artifacts are present and inspected.
 - Destination wheel build/install, tests, and Ruff pass on Python 3.11 and 3.12 for current PR-head CI run [#74](https://github.com/Mujshanan/CAL/actions/runs/48325416910), including the Tessera sidecar compatibility job.
 - The legacy 0.10.0 sidecar module is retained and its current Tessera integration suite passes against the CAL PR head. This is a compatibility test, not a downstream dependency migration.
 - Optional network/witness services should remain optional capabilities; the minimal import path should be reviewed for unnecessary eager imports and dependency loading.
