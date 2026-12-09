@@ -1,0 +1,10 @@
+{
+  "policy_id": "aco-smo-holdout-policy-0.1",
+  "operation": "tune_train_evaluate_svm",
+  "dataset": "synthetic-concentric-circles-v1",
+  "search_may_access": ["train", "validation"],
+  "final_refit_may_access": ["train", "validation"],
+  "test_access": "final-evaluation-only",
+  "minimum_test_accuracy": 0.8,
+  "dependencies": "Python standard library and CAL only"
+}
