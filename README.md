@@ -1,56 +1,74 @@
 # CAL — Certified Automation Loop
 
+**Project:** open-source, headless Python verification library  
 **Status:** extraction foundation; implementation migration pending  
-**Version line:** 0.1 development baseline
+**Version line:** 0.1 development baseline  
+**License:** Apache-2.0
 
-CAL is a domain-independent assurance kernel for governed automated execution. It provides contracts and mechanisms for authorization, execution lifecycle control, independent verification, evidence recording, artifact provenance, checkpoints and recovery.
+CAL is a domain-independent verification and execution-assurance library. It gives Python applications a consistent way to define requirements, authorize operations, identify executions, evaluate verification evidence, record provenance, and produce explicit outcomes.
 
-CAL does **not** own the domain computation. Structural analysis belongs to Tessera; moving-space and sensitivity mathematics belong to MovingSpace. Other applications may integrate through versioned CAL interfaces.
+CAL is designed to run without a graphical interface. It does not require Rhino, Grasshopper, a desktop application, a cloud service, or a particular engineering solver. Its core should remain lightweight and importable as a normal Python package.
+
+## What CAL is — and is not
+
+- **Is:** a reusable verification kernel for Python applications and automated workflows.
+- **Is:** independent of the system that performs the underlying computation.
+- **Is:** responsible for assurance contracts, verification protocol, evidence integrity, provenance, and execution records.
+- **Is not:** a structural solver, FEM engine, optimization package, or engineering design application.
+- **Is not:** a graphical workflow builder or a replacement for professional engineering judgment.
+- **Does not claim:** that internally consistent evidence proves that the underlying model or result is physically correct.
+
+## Intended integrations
+
+- **Tessera** owns structural engineering workflows, structural models, solver dispatch, code checks, and engineering acceptance.
+- **MovingSpace** owns numerical research, moving approximation spaces, PEDAT, sensitivity estimators, mathematical benchmarks, and formal proofs.
+- **CAL** provides the shared, domain-independent verification and evidence layer.
+
+Other Python applications should be able to use CAL without depending on Tessera or MovingSpace. Solver-specific and domain-specific integrations belong in adapters or separate packages, not in the CAL core.
 
 ## Current state
 
-This repository is being established as the canonical home for CAL. The first change is intentionally a foundation and migration plan, not a bulk code import.
+This repository is being established as the canonical home for CAL. The current pull request establishes the repository foundation, architecture boundaries, migration inventory, and licensing. It does not yet contain the historical CAL implementation.
 
-- The existing CAL implementation was developed on feature branches in [MovingSpace](https://github.com/Mujshanan/MovingSpace).
-- Tessera currently has a structural integration that pins an older CAL implementation commit.
-- The implementation, tests and design history must be migrated and validated before this repository claims a usable release.
-- No stable public API or production certification is claimed at this stage.
+- Historical CAL development exists on feature branches in [MovingSpace](https://github.com/Mujshanan/MovingSpace).
+- Tessera currently pins an older CAL implementation and uses its cal.external_assurance interface.
+- Source ownership has been self-attested by the repository owner; third-party material and dependency notices still require review.
+- The implementation, tests, and design history must be migrated and validated before CAL claims a usable release.
+- No production certification or independent correctness guarantee is claimed.
 
 ## Repository map
 
-- `src/cal/` — CAL package (foundation only until implementation migration).
-- `tests/` — CAL-owned tests.
-- `docs/architecture/` — architecture and ownership decisions.
-- `docs/migration/` — source inventory, provenance and migration gates.
-- `.github/workflows/` — continuous integration.
+- src/cal/ — Python package.
+- tests/ — CAL-owned tests.
+- docs/architecture/ — architecture and ownership decisions.
+- docs/migration/ — source inventory, provenance, and migration gates.
+- .github/workflows/ — continuous integration.
 
-## Principles
+## Design principles
 
-1. Domain-independent core; domain-specific verifiers remain with their applications or separately versioned plugins.
-2. Fail closed: missing authorization, evidence or verification cannot produce PASS.
-3. Separate execution from independent verification.
-4. Bind decisions to immutable identities, versions and content-addressed evidence.
-5. Preserve human authority for consequential engineering and operational approval.
-6. Make trust limitations explicit: hashes and hash chains are tamper-evident mechanisms, not proof of correctness, WORM storage or protection against privileged rewriting.
-7. Keep optional remote witnessing and recovery capabilities separate from the minimal core.
+1. Keep the core headless, Python-first, solver-independent, and dependency-light.
+2. Keep domain-specific correctness checks in the owning application or verifier adapter.
+3. Separate execution from verification; a producer's success flag is not independent verification.
+4. Fail closed: missing, malformed, or insufficient evidence must never produce PASS.
+5. Bind decisions to explicit requirements, versions, identities, and content-addressed evidence.
+6. Preserve human authority for consequential engineering and operational approval.
+7. Make trust limitations explicit: hashes and hash chains are tamper-evident mechanisms, not proof of correctness, WORM storage, or protection against privileged rewriting.
+8. Keep optional network, remote-witness, and recovery capabilities separate from the minimal core.
 
 ## Development
 
 Python 3.11+.
 
-```bash
-python -m pip install -e ".[dev]"
-python -m pytest
-```
+Install the development package with pip install -e ".[dev]" and run tests with python -m pytest.
 
-The initial CI only checks package import and test infrastructure. It does not validate the historical CAL implementation, which has not yet been migrated.
+The initial CI checks package import and test infrastructure only. It does not validate the historical CAL implementation, which has not yet been migrated.
 
-## Governance
+## Governance and architecture
 
-See:
 - [Architecture and ownership](docs/architecture/BOUNDARIES_0_1.md)
-- [Extraction and provenance manifest](docs/migration/EXTRACTION_MANIFEST_0_1.md)
 - [Compatibility policy](docs/architecture/COMPATIBILITY_POLICY_0_1.md)
-- [ADR-0001: standalone repository](docs/architecture/adr/0001-standalone-repository.md)
-
-**Licence:** pending an explicit owner decision. Do not redistribute this repository or derived package under an assumed licence until a licence is selected and added.
+- [Extraction and provenance manifest](docs/migration/EXTRACTION_MANIFEST_0_1.md)
+- [Source inventory](docs/migration/CAL_SOURCE_INVENTORY_0_2.md)
+- [Branch lineage audit](docs/migration/CAL_BRANCH_LINEAGE_AUDIT_0_1.md)
+- [Ownership and licensing gate](docs/migration/OWNERSHIP_AND_LICENSING_GATE.md)
+- [Apache License 2.0](LICENSE)
