@@ -58,6 +58,15 @@ The standalone repository contains the selected CAL 0.19.0 source snapshot, the 
 7. Make trust limitations explicit: hashes and hash chains are tamper-evident mechanisms, not proof of correctness, WORM storage, or protection against privileged rewriting.
 8. Keep optional network, remote-witness, and recovery capabilities separate.
 
+## Candidate-bound evidence (experimental)
+
+The current development branch adds two domain-independent primitives:
+
+- `CandidateManifest` hashes a caller-declared set of source, data, configuration, environment, verifier, policy, and output components into a stable candidate identity.
+- `EvidenceValidityEvaluator` compares a prior evidence reference with a new candidate and returns `VALID`, `STALE`, or `UNKNOWN`. Incomplete dependency closure, mismatched scope, or missing identity information fails closed.
+
+These primitives do not discover dependencies. The host must supply a complete, scoped component inventory before setting `dependency_closure_complete=True`. A hash proves byte identity, not authenticity, semantic correctness, or completeness. This API is experimental and is being exercised through the DVC integration benchmark; it is not yet a stable release contract.
+
 ## Development
 
 Python 3.11+.
