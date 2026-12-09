@@ -26,7 +26,8 @@ The selected CAL 0.19.0 source snapshot is MovingSpace commit
 `87e64cb7e8f894528a3edb905e3d922a93c4bec6`. The package inventory identified
 18 CAL modules and 17 CAL-related test modules. The destination branch imports
 those modules and tests, adds the legacy CAL 0.10.0 sidecar compatibility
-module, and includes a destination-specific Tessera protocol regression test.
+module and its original regression suite, and includes destination-specific Tessera
+protocol and authorization-restoration regression tests.
 
 The source and destination blob comparison for the 18 package modules and
 legacy sidecar is recorded in
