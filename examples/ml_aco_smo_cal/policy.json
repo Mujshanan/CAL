@@ -1,13 +1,22 @@
 {
-  "policy_id": "aco-smo-demo-policy-0.1",
+  "policy_id": "aco-smo-demo-policy-0.2",
   "allowed_operation": "optimize_train_svm",
   "scope": "execute",
   "dataset": "four-point XOR truth table",
   "hyperparameter_search": "ACO over fixed C and RBF gamma grids",
-  "training_algorithm": "SMO",
+  "training_algorithm": "simplified SMO",
+  "independent_verification": {
+    "reconstruct_predictions_from_dual_variables": true,
+    "check_dual_box_and_equality_constraints": true,
+    "calculate_dual_objective": true,
+    "maximum_kkt_violation": 0.15,
+    "validate_aco_trace_budget_and_parameter_grids": true
+  },
   "acceptance": {
     "all_four_labels_correct": true,
-    "both_classes_present": true,
+    "reported_scores_match_reconstruction": true,
+    "dual_constraints_satisfied": true,
+    "KKT_residual_within_limit": true,
     "SMO_reports_convergence": true
   },
   "human_review_required_for_external_use": true
