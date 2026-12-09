@@ -20,13 +20,24 @@ This is recorded as the owner's self-attestation for the extraction workflow. It
 
 This records the owner's licence selection. It is not legal advice or a substitute for checking the provenance and licence compatibility of imported material.
 
-## Initial historical source review
+## Historical source and extraction review
 
-The CAL 0.19.0 candidate at MovingSpace commit 87e64cb7e8f894528a3edb905e3d922a93c4bec6 was inventoried. The static package/import scan identified one declared runtime dependency, cryptography, and no vendored third-party package. The upstream cryptography project makes its software available under Apache-2.0 OR BSD-3-Clause. The source snapshot contains no root LICENSE/NOTICE/COPYING file and its package metadata records the historical licence as pending.
+The selected CAL 0.19.0 source snapshot is MovingSpace commit
+`87e64cb7e8f894528a3edb905e3d922a93c4bec6`. The package inventory identified
+18 CAL modules and 17 CAL-related test modules. The destination branch imports
+those modules and tests, adds the legacy CAL 0.10.0 sidecar compatibility
+module, and includes a destination-specific Tessera protocol regression test.
 
-The initial scan is not a full legal/provenance audit. Review of documentation, fixtures, generated assets and historical source changes remains open. Keep upstream dependency notices and do not import material with unclear provenance.
+The source and destination blob comparison for the 18 package modules and
+legacy sidecar is recorded in
+`docs/migration/EXTRACTION_PROVENANCE_0_19_0.md`. The initial static import
+scan found one runtime dependency, cryptography, and no vendored third-party
+Python package.
 
-Detailed findings are in docs/migration/CAL_SOURCE_AND_DEPENDENCY_AUDIT_0_1.md.
+The review remains qualified: historical design documents, fixtures,
+generated assets, and the complete source/documentation history have not
+received an independent legal/provenance audit. Preserve upstream dependency
+notices and do not import material with unclear provenance.
 
 ## Extraction gate
 
@@ -34,8 +45,20 @@ Detailed findings are in docs/migration/CAL_SOURCE_AND_DEPENDENCY_AUDIT_0_1.md.
 - [x] Owner approves Apache-2.0 for CAL-owned work.
 - [x] Destination LICENSE and package metadata declare Apache-2.0.
 - [x] Initial 0.19.0 source inventory and direct dependency scan recorded.
-- [ ] Full provenance review of docs, fixtures, generated assets and historical source completed.
-- [ ] Import selected implementation with source-to-destination provenance.
-- [ ] Validate destination package and test suite before release.
+- [x] Selected CAL package and test files imported into the destination branch.
+- [x] Source/destination blob comparison recorded for all 18 package modules and the legacy sidecar.
+- [x] Destination wheel build/install, tests, and lint pass on Python 3.11 and 3.12.
+- [x] Current Tessera CAL sidecar integration tests pass against the CAL extraction branch.
+- [ ] Full provenance review of historical docs, fixtures, generated assets, and source history completed.
+- [ ] Independent legal review completed (not required for technical CI; remains an explicit external review limitation).
+- [ ] Release notes, supported API inventory, SBOM, and dependency-lock strategy completed.
+- [ ] Production threat model and operational security review completed.
 
-No historical implementation code has yet been copied into this destination repository.
+A successful CI run is not proof of domain correctness, provider independence,
+production readiness, or legal clearance.
+
+## Current decision
+
+The extraction branch is suitable for continued review and integration testing.
+It is not yet approved as a published release. Keep downstream dependency pins
+unchanged until a separate consumer migration is reviewed and approved.
