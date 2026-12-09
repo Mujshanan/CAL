@@ -1,0 +1,8 @@
+{
+  "policy_id": "xor-demo-policy-0.1",
+  "allowed_operation": "train_xor",
+  "scope": "execute",
+  "minimum_accuracy": 1.0,
+  "minimum_confidence": 0.95,
+  "human_review_required_for_external_use": true
+}
