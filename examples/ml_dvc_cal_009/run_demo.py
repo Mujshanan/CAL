@@ -47,8 +47,20 @@ def _candidate_manifest(project: Path) -> CandidateManifest:
         "cal:verifier.py": HERE / "verifier.py",
         "cal:policy.json": HERE / "policy.json",
         "cal:configuration.json": HERE / "configuration.json",
+        "cal:contracts.py": HERE.parents[1] / "src" / "cal" / "contracts.py",
+        "cal:candidate.py": HERE.parents[1] / "src" / "cal" / "candidate.py",
+        "cal:evidence_validity.py": HERE.parents[1] / "src" / "cal" / "evidence_validity.py",
+        "cal:engine.py": HERE.parents[1] / "src" / "cal" / "engine.py",
+        "cal:ledger.py": HERE.parents[1] / "src" / "cal" / "ledger.py",
+        "cal:attestation.py": HERE.parents[1] / "src" / "cal" / "attestation.py",
+        "cal:governance.py": HERE.parents[1] / "src" / "cal" / "governance.py",
+        "cal:pyproject.toml": HERE.parents[1] / "pyproject.toml",
     }
-    manifest = CandidateManifest.from_files(files, dependency_closure_complete=True)
+    manifest = CandidateManifest.from_files(
+        files,
+        dependency_closure_complete=True,
+        scope="dvc-prepare-stage-and-cal-verification",
+    )
     components = dict(manifest.components)
     dvc_version = subprocess.run(
         ["dvc", "--version"], check=True, capture_output=True, text=True
