@@ -68,6 +68,7 @@ def run_demo(output_dir: str | Path) -> dict[str, Any]:
         {
             "solver": Path(__file__).resolve().parents[1] / "ml_aco_smo_cal" / "solver.py",
             "verifier": HERE / "verifier.py",
+            "policy": HERE / "policy.json",
             "configuration": HERE / "configuration.json",
         },
     )
