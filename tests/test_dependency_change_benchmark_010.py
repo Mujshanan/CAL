@@ -115,16 +115,16 @@ def test_omitting_helper_from_cal_inventory_prevents_cal_from_detecting_it(tmp_p
     (project / "dvc.lock").unlink(missing_ok=True)
     _run_dvc_repro(project)
 
-    full_candidate = _candidate_manifest(project)
-    declared_components = {
-        key: digest
-        for key, digest in full_candidate.components.items()
-        if key != "source:helper.py"
+    # This intentionally incomplete inventory excludes the imported helper.
+    declared_files = {
+        "source:prepare.py": project / "prepare.py",
+        "data:raw.csv": project / "raw.csv",
+        "pipeline:dvc.yaml": project / "dvc.yaml",
     }
-    previous = CandidateManifest(
-        declared_components,
+    previous = CandidateManifest.from_files(
+        declared_files,
         dependency_closure_complete=True,
-        scope=full_candidate.scope,
+        scope="deliberately-incomplete-example",
     )
     evidence = EvidenceReference(
         candidate_id=previous.candidate_id,
@@ -134,14 +134,15 @@ def test_omitting_helper_from_cal_inventory_prevents_cal_from_detecting_it(tmp_p
 
     helper = project / "helper.py"
     helper.write_text(
-        helper.read_text(encoding="utf-8") + "\\n# omitted from CAL inventory\\n",
+        helper.read_text(encoding="utf-8") + "\n# omitted from CAL inventory\n",
         encoding="utf-8",
     )
-    current = CandidateManifest(
-        declared_components,
+    current = CandidateManifest.from_files(
+        declared_files,
         dependency_closure_complete=True,
-        scope=full_candidate.scope,
+        scope="deliberately-incomplete-example",
     )
     result = EvidenceValidityEvaluator().evaluate(evidence, previous, current)
 
+    # This VALID result is intentionally unsafe: the host falsely asserted closure.
     assert result.status is EvidenceValidity.VALID
