@@ -41,11 +41,11 @@ def run_demo(output_dir: str | Path) -> dict[str, Any]:
     )
     manifest = VersionManifest(
         contract_version="cal-0.19.0",
-        task_version="ml-aco-smo-task-0.1",
-        model_version="rbf-svm-smo-0.1",
+        task_version="ml-aco-smo-task-0.2",
+        model_version="rbf-svm-smo-0.2",
         software_version=f"python-{platform.python_version()}",
-        policy_version="aco-smo-demo-policy-0.1",
-        verifier_version="aco-smo-xor-verifier-0.1",
+        policy_version="aco-smo-demo-policy-0.2",
+        verifier_version="aco-smo-independent-verifier-0.2",
     )
     authorization = AuthorizationService({
         "demo-operator": AuthorizationGrant(
@@ -89,6 +89,7 @@ def run_demo(output_dir: str | Path) -> dict[str, Any]:
         run_id = started.payload["run_id"]
         ledger_check = ledger.verify()
         closure_check = ledger.verify_run_closure(run_id)
+        verification_evidence = record.verification.evidence
         summary = {
             "task_id": record.task_id,
             "run_id": run_id,
@@ -98,12 +99,21 @@ def run_demo(output_dir: str | Path) -> dict[str, Any]:
             "selected_C": record.execution.output["selected_C"],
             "selected_gamma": record.execution.output["selected_gamma"],
             "classes": record.execution.output["classes"],
-            "correct_cases": record.verification.evidence.get("correct_cases"),
+            "correct_cases": sum(
+                a == b for a, b in zip(record.execution.output["classes"], [-1, 1, 1, -1], strict=True)
+            ),
             "candidate_evaluations": record.execution.output["candidate_evaluations"],
             "aco_ants": record.execution.output["ants"],
             "aco_iterations": record.execution.output["aco_iterations"],
             "smo_iterations": record.execution.output["smo_iterations"],
             "training_converged": record.execution.output["training_converged"],
+            "score_reconstruction_max_abs_error": verification_evidence.get(
+                "score_reconstruction_max_abs_error"
+            ),
+            "max_kkt_violation": verification_evidence.get("max_kkt_violation"),
+            "kkt_acceptance_limit": verification_evidence.get("kkt_acceptance_limit"),
+            "dual_equality_residual": verification_evidence.get("dual_equality_residual"),
+            "dual_objective": verification_evidence.get("dual_objective"),
             "ledger_valid": ledger_check.valid,
             "run_closure_valid": closure_check.valid,
             "incomplete_runs": len(engine.incomplete_runs()),
