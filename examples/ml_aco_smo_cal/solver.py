@@ -1,4 +1,4 @@
-"""Dependency-free ACO hyperparameter search and tiny RBF-SVM trained by SMO."""
+""""Dependency-free ACO hyperparameter search and tiny RBF-SVM trained by SMO."""
 from __future__ import annotations
 
 import math
@@ -12,6 +12,7 @@ DATA = (
     ((1.0, 0.0), 1),
     ((1.0, 1.0), -1),
 )
+DATA_LABELS = tuple(row[1] for row in DATA)
 C_GRID = (0.5, 1.0, 2.0, 4.0, 8.0, 16.0)
 GAMMA_GRID = (0.25, 0.5, 1.0, 2.0, 4.0, 8.0)
 
@@ -63,7 +64,12 @@ def train_smo(
                 continue
 
             candidates = [j for j in range(count) if j != i]
-            j = max(candidates, key=lambda item: abs(error_i - (decision_at(item) - labels[item])))
+            j = max(
+                candidates,
+                key=lambda item: abs(
+                    error_i - (decision_at(item) - labels[item])
+                ),
+            )
             error_j = decision_at(j) - labels[j]
             old_i, old_j = alpha[i], alpha[j]
 
@@ -121,6 +127,7 @@ def train_smo(
     ]
     return {
         "support_vectors": support,
+        "dual_alphas": alpha,
         "bias": bias,
         "C": c_value,
         "gamma": gamma,
@@ -173,10 +180,14 @@ def optimize_and_train(inputs: Mapping[str, Any]) -> dict[str, Any]:
                 )
                 signed_margins = [
                     label * score
-                    for label, score in zip(DATA_LABELS, model["predict_scores"], strict=True)
+                    for label, score in zip(
+                        DATA_LABELS, model["predict_scores"], strict=True
+                    )
                 ]
                 accuracy = sum(value > 0 for value in signed_margins) / len(DATA)
-                mean_margin = sum(max(0.0, min(1.0, value)) for value in signed_margins) / len(DATA)
+                mean_margin = sum(
+                    max(0.0, min(1.0, value)) for value in signed_margins
+                ) / len(DATA)
                 cache[key] = {
                     "model": model,
                     "accuracy": accuracy,
@@ -199,7 +210,6 @@ def optimize_and_train(inputs: Mapping[str, Any]) -> dict[str, Any]:
         if best is None or iteration_best[0] > best[0]:
             best = iteration_best
 
-        # Evaporate old trails, then reinforce the best candidate of this iteration.
         pheromone_c = [max(0.05, value * 0.75) for value in pheromone_c]
         pheromone_gamma = [max(0.05, value * 0.75) for value in pheromone_gamma]
         pheromone_c[c_grid.index(iteration_best[1])] += iteration_best[0]
@@ -213,13 +223,13 @@ def optimize_and_train(inputs: Mapping[str, Any]) -> dict[str, Any]:
         best_c,
         best_gamma,
     )
-    final_scores = []
-    for point, _ in DATA:
-        score = sum(
+    final_scores = [
+        sum(
             coefficient * _rbf(vector, point, best_gamma)
             for vector, coefficient in final_model["support_vectors"]
         ) + final_model["bias"]
-        final_scores.append(score)
+        for point, _ in DATA
+    ]
 
     return {
         "selected_C": best_c,
@@ -231,10 +241,9 @@ def optimize_and_train(inputs: Mapping[str, Any]) -> dict[str, Any]:
         "search_trace": search_trace,
         "scores": final_scores,
         "classes": [1 if value >= 0.0 else -1 for value in final_scores],
+        "dual_alphas": final_model["dual_alphas"],
+        "bias": final_model["bias"],
         "training_converged": final_model["converged"],
         "smo_iterations": final_model["iterations"],
         "support_vector_count": len(final_model["support_vectors"]),
     }
-
-
-DATA_LABELS = tuple(row[1] for row in DATA)
