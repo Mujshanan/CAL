@@ -36,6 +36,10 @@ from .witnessing import (
     verify_checkpoint_progression, verify_witness_bundle,
 )
 from .attestation import ArtifactAttestation, ArtifactDigest, ArtifactVerification
+from .candidate import CandidateManifest
+from .evidence_validity import (
+    EvidenceReference, EvidenceValidity, EvidenceValidityEvaluator, EvidenceValidityResult,
+)
 from .contracts import (
     ExecutionResult, ExecutionStatus, RunRecord, TaskSpec, Verdict,
     VerificationResult, content_hash,
@@ -60,30 +64,32 @@ from .lifecycle import (
 __all__ = [
     "AdapterCapabilities", "AnchorHTTPClient", "AnchorRejected", "AnchorStore",
     "MultiAnchorHTTPClient", "MultiProviderEvidenceRecoveryResult",
-    "restore_multi_provider_evidence_export", "verify_multi_provider_recovery_export",
+    "restore_multi_provider_evidence_export", "verify_multi_provider_evidence_export",
     "ProviderPolicyAdapter", "ProviderPolicyCommand", "ProviderPolicyCoordinator",
     "ProviderPolicyReceipt", "verify_provider_command", "verify_provider_receipt",
     "HTTPProviderPolicyAdapter", "ProviderPolicyStateStore", "ProviderPolicyWSGIApp",
     "ProviderBackupManifest", "ProviderBackupRejected", "create_provider_backup",
     "restore_provider_backup", "verify_provider_backup",
     "ActivationAcknowledgement", "PolicyStoreRejected", "WitnessPolicyStore",
-    "create_activation_ack",
-    "PolicyRejected", "PolicyTransition", "WitnessPolicy",
+    "create_activation_ack", "PolicyRejected", "PolicyTransition", "WitnessPolicy",
     "create_policy_transition", "verify_policy_transition",
     "CheckpointProgression", "WitnessBundle", "WitnessRejected", "WitnessVerification",
     "verify_checkpoint_progression", "verify_witness_bundle",
     "AnchorUnavailable", "EvidenceRecoveryResult", "RollbackDetected", "restore_evidence_export",
-    "serve_anchor_store", "verify_recovery_export", "AnchorProvider", "AnchorReceipt", "Ed25519Signer",
-    "EvidenceExport", "EvidenceExportVerification", "KeyRotationRecord", "LedgerCheckpoint",
-    "append_key_rotation", "publish_checkpoint", "verify_anchor_receipt", "verify_checkpoint", "ArtifactAttestation", "ArtifactDigest", "ArtifactVerification",
-    "AuthorizationDenied", "AuthorizationEvent", "AuthorizationGrant", "AuthorizationService",
-    "BundleFile", "CALEngine", "ExecutionBundle", "ExecutionReceipt", "ExecutionResult",
-    "ExecutionStatus", "EvidenceLedger", "IncompleteRun", "InvalidTransition", "LedgerEvent",
-    "LedgerVerification", "ProcessClosureVerification", "LifecycleEvent", "OverrideAction", "OverrideController",
-    "OverrideEvent", "OverrideOutcome", "RegistryExecutor", "RetryPolicy", "RunClosureVerification",
-    "RunRecord", "RuntimeAttestation", "RuntimeFileMeasurement", "RuntimeVerification",
-    "StagedBundle", "SupervisedProcessRunner", "TaskLifecycle", "TaskSpec", "TaskState",
-    "Verdict", "VerificationResult", "VersionManifest", "Verifier", "content_hash",
+    "serve_anchor_store", "verify_recovery_export", "AnchorProvider", "AnchorReceipt",
+    "Ed25519Signer", "EvidenceExport", "EvidenceExportVerification", "KeyRotationRecord",
+    "LedgerCheckpoint", "append_key_rotation", "publish_checkpoint", "verify_anchor_receipt",
+    "verify_checkpoint", "ArtifactAttestation", "ArtifactDigest", "ArtifactVerification",
+    "CandidateManifest", "EvidenceReference", "EvidenceValidity", "EvidenceValidityEvaluator",
+    "EvidenceValidityResult", "AuthorizationDenied", "AuthorizationEvent", "AuthorizationGrant",
+    "AuthorizationService", "BundleFile", "CALEngine", "ExecutionBundle", "ExecutionReceipt",
+    "ExecutionResult", "ExecutionStatus", "EvidenceLedger", "IncompleteRun", "InvalidTransition",
+    "LedgerEvent", "LedgerVerification", "ProcessClosureVerification", "LifecycleEvent",
+    "OverrideAction", "OverrideController", "OverrideEvent", "OverrideOutcome", "RegistryExecutor",
+    "RetryPolicy", "RunClosureVerification", "RunRecord", "RuntimeAttestation",
+    "RuntimeFileMeasurement", "RuntimeVerification", "StagedBundle", "SupervisedProcessRunner",
+    "TaskLifecycle", "TaskSpec", "TaskState", "Verdict", "VerificationResult", "VersionManifest",
+    "Verifier", "content_hash",
 ]
 
 __version__ = "0.19.0"
