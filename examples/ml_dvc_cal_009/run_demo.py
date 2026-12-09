@@ -1,21 +1,26 @@
 """Execute a real DVC stage, then verify its lock-file handoff through CAL."""
 from __future__ import annotations
+
 import argparse
+import hashlib
 import json
 import platform
 import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
+
 from cal import (
     ArtifactAttestation, AuthorizationGrant, AuthorizationService, CALEngine,
-    EvidenceLedger, RegistryExecutor, TaskSpec, VersionManifest,
+    CandidateManifest, EvidenceLedger, EvidenceReference, EvidenceValidityEvaluator,
+    RegistryExecutor, TaskSpec, VersionManifest,
 )
 from examples.ml_dvc_cal_009.adapter import summarize_dataset
 from examples.ml_dvc_cal_009.verifier import DVCVerifier
 
 HERE = Path(__file__).resolve().parent
 PROJECT_TEMPLATE = HERE / "dvc_project"
+
 
 def _run_dvc_repro(project: Path) -> subprocess.CompletedProcess[str]:
     result = subprocess.run(
@@ -28,6 +33,43 @@ def _run_dvc_repro(project: Path) -> subprocess.CompletedProcess[str]:
         )
     return result
 
+
+def _candidate_manifest(project: Path) -> CandidateManifest:
+    """Bind the scoped DVC stage, CAL adapter, verifier, policy and runtime identity."""
+    files = {
+        "source:prepare.py": project / "prepare.py",
+        "data:raw.csv": project / "raw.csv",
+        "pipeline:dvc.yaml": project / "dvc.yaml",
+        "pipeline:dvc.lock": project / "dvc.lock",
+        "pipeline:dvc-config": project / ".dvc" / "config",
+        "output:dataset.csv": project / "dataset.csv",
+        "cal:adapter.py": HERE / "adapter.py",
+        "cal:verifier.py": HERE / "verifier.py",
+        "cal:policy.json": HERE / "policy.json",
+        "cal:configuration.json": HERE / "configuration.json",
+    }
+    manifest = CandidateManifest.from_files(files, dependency_closure_complete=True)
+    components = dict(manifest.components)
+    dvc_version = subprocess.run(
+        ["dvc", "--version"], check=True, capture_output=True, text=True
+    ).stdout.strip()
+    components["environment:python"] = hashlib.sha256(
+        platform.python_version().encode("utf-8")
+    ).hexdigest()
+    components["environment:dvc"] = hashlib.sha256(
+        dvc_version.encode("utf-8")
+    ).hexdigest()
+    return CandidateManifest(components, dependency_closure_complete=True)
+
+
+def _candidate_evidence(candidate: CandidateManifest) -> EvidenceReference:
+    return EvidenceReference(
+        candidate_id=candidate.candidate_id,
+        dependency_keys=tuple(sorted(candidate.components)),
+        dependency_closure_complete=True,
+    )
+
+
 def run_demo(output_dir: str | Path) -> dict[str, Any]:
     workspace = Path(output_dir).resolve()
     workspace.mkdir(parents=True, exist_ok=True)
@@ -37,15 +79,19 @@ def run_demo(output_dir: str | Path) -> dict[str, Any]:
     shutil.copytree(PROJECT_TEMPLATE, project)
     (project / "dvc.lock").unlink(missing_ok=True)
     _run_dvc_repro(project)
+    candidate = _candidate_manifest(project)
+    validity = EvidenceValidityEvaluator().evaluate(
+        _candidate_evidence(candidate), candidate, candidate
+    )
     inputs = {
         "dvc_project": str(project), "stage": "prepare",
         "output_rel": "dataset.csv", "dependency_rel": "raw.csv",
     }
     task = TaskSpec(task_id="ml-dvc-cal-009", operation="inspect_dvc_dataset", inputs=inputs)
     manifest = VersionManifest(
-        contract_version="cal-0.19.0", task_version="dvc-cal-task-0.2",
+        contract_version="cal-0.19.0", task_version="dvc-cal-task-0.3",
         model_version="dataset-contract-0.1", software_version=f"python-{platform.python_version()}",
-        policy_version="dvc-cal-policy-0.2", verifier_version="dvc-lock-independent-verifier-0.2",
+        policy_version="dvc-cal-policy-0.3", verifier_version="dvc-lock-independent-verifier-0.3",
     )
     authorization = AuthorizationService({
         "dvc-pipeline": AuthorizationGrant(
@@ -72,6 +118,11 @@ def run_demo(output_dir: str | Path) -> dict[str, Any]:
         summary = {
             "execution_status": record.execution.status.value,
             "verification_verdict": record.verification.verdict.value,
+            "candidate_id": candidate.candidate_id,
+            "candidate_component_count": len(candidate.components),
+            "candidate_dependency_closure_complete": candidate.dependency_closure_complete,
+            "evidence_validity": validity.status.value,
+            "evidence_validity_reasons": list(validity.reasons),
             "output": record.execution.output,
             "verification_evidence": record.verification.evidence,
             "ledger_valid": ledger.verify().valid,
@@ -84,6 +135,7 @@ def run_demo(output_dir: str | Path) -> dict[str, Any]:
     )
     return summary
 
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, default=Path("cal-dvc-run"))
@@ -93,10 +145,12 @@ def main() -> None:
     if (
         summary["execution_status"] != "SUCCEEDED"
         or summary["verification_verdict"] != "PASS"
+        or summary["evidence_validity"] != "VALID"
         or not summary["ledger_valid"] or not summary["run_closure_valid"]
         or summary["incomplete_runs"] != 0
     ):
         raise SystemExit("CAL DVC integration experiment did not satisfy all checks")
+
 
 if __name__ == "__main__":
     main()
