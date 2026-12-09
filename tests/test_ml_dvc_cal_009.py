@@ -1,9 +1,12 @@
-import json
 import shutil
+from ruamel.yaml import YAML
 from cal import TaskSpec, Verdict
 from examples.ml_dvc_cal_009.adapter import summarize_dataset
 from examples.ml_dvc_cal_009.run_demo import PROJECT_TEMPLATE, run_demo, _run_dvc_repro
 from examples.ml_dvc_cal_009.verifier import DVCVerifier
+
+def _load_lock(project):
+    return YAML(typ="safe").load((project / "dvc.lock").read_text(encoding="utf-8"))
 
 def _project_copy(tmp_path):
     project = tmp_path / "project"
@@ -23,7 +26,7 @@ def _task(project):
 def test_dvc_repro_executes_stage_and_binds_code_dependency(tmp_path):
     project = _project_copy(tmp_path)
     result = _run_dvc_repro(project)
-    lock = json.loads((project / "dvc.lock").read_text(encoding="utf-8"))
+    lock = _load_lock(project)
     dependency_paths = {item["path"] for item in lock["stages"]["prepare"]["deps"]}
     assert {"prepare.py", "raw.csv"} <= dependency_paths
     assert (project / "dataset.csv").is_file()
