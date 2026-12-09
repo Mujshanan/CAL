@@ -4,6 +4,7 @@ from __future__ import annotations
 import shutil
 
 import pytest
+from ruamel.yaml import YAML
 
 from cal import (
     CandidateManifest,
@@ -26,6 +27,9 @@ def test_dvc_does_not_track_undeclared_import_but_cal_candidate_does(tmp_path):
     _run_dvc_repro(project)
 
     lock_before = (project / "dvc.lock").read_bytes()
+    lock = YAML(typ="safe").load(lock_before)
+    locked_dependencies = {item["path"] for item in lock["stages"]["prepare"]["deps"]}
+    assert "helper.py" not in locked_dependencies
     output_before = (project / "dataset.csv").read_bytes()
     previous = _candidate_manifest(project)
     evidence = _candidate_evidence(previous)
@@ -102,3 +106,42 @@ def test_any_declared_candidate_component_change_invalidates_prior_evidence(
 
     assert result.status is EvidenceValidity.STALE
     assert result.changed_dependencies == (component_key,)
+
+
+
+def test_omitting_helper_from_cal_inventory_prevents_cal_from_detecting_it(tmp_path):
+    project = tmp_path / "project"
+    shutil.copytree(PROJECT_TEMPLATE, project)
+    (project / "dvc.lock").unlink(missing_ok=True)
+    _run_dvc_repro(project)
+
+    full_candidate = _candidate_manifest(project)
+    declared_components = {
+        key: digest
+        for key, digest in full_candidate.components.items()
+        if key != "source:helper.py"
+    }
+    previous = CandidateManifest(
+        declared_components,
+        dependency_closure_complete=True,
+        scope=full_candidate.scope,
+    )
+    evidence = EvidenceReference(
+        candidate_id=previous.candidate_id,
+        dependency_keys=tuple(sorted(previous.components)),
+        dependency_closure_complete=True,
+    )
+
+    helper = project / "helper.py"
+    helper.write_text(
+        helper.read_text(encoding="utf-8") + "\\n# omitted from CAL inventory\\n",
+        encoding="utf-8",
+    )
+    current = CandidateManifest(
+        declared_components,
+        dependency_closure_complete=True,
+        scope=full_candidate.scope,
+    )
+    result = EvidenceValidityEvaluator().evaluate(evidence, previous, current)
+
+    assert result.status is EvidenceValidity.VALID
