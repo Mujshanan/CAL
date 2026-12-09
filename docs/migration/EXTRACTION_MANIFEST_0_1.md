@@ -1,6 +1,6 @@
 # CAL extraction manifest 0.1
 
-**Status:** inventory and migration plan; no historical implementation copied by this PR.
+**Status:** source selected; destination implementation migration not yet performed.
 
 ## Source repositories
 
@@ -8,59 +8,82 @@
 - Historical development source: [Mujshanan/MovingSpace](https://github.com/Mujshanan/MovingSpace)
 - Current consumer: [Mujshanan/Tessera](https://github.com/Mujshanan/Tessera)
 
-## Baselines recorded during the read-only audit
+## Canonical source candidate
+
+**Selected:** CAL 0.19.0 at MovingSpace commit `87e64cb7e8f894528a3edb905e3d922a93c4bec6`.
+
+- Recursive Git tree SHA: `38e478ff456100e9fec39c3d769270a4d3b9f94c`.
+- 18 CAL Python package files; 17 CAL-specific test files; 19 CAL design documents.
+- Source Python package total: 268,633 bytes.
+- Source repository CI was recorded as passing on Python 3.11 and 3.12. Destination CI must run independently after import.
+
+The full file/blob inventory, dependency review, and qualifications are in [CAL_SOURCE_AND_DEPENDENCY_AUDIT_0_1.md](CAL_SOURCE_AND_DEPENDENCY_AUDIT_0_1.md).
+
+## Historical compatibility baseline
 
 | Item | Source reference | Meaning |
 |---|---|---|
 | CAL 0.10.0 | MovingSpace commit `466d234358b5191636ee3a7625cbd2ec0891e88b` | Historical package revision used by Tessera |
-| CAL 0.19.0 | MovingSpace commit `87e64cb7e8f894528a3edb905e3d922a93c4bec6` | Later implementation baseline; Python 3.11/3.12 CI passed |
-| CAL-020 design | MovingSpace commit `cc6a2f8456109fc1d3e294c78b744b8ef5dccf57` | External execution admission design; not an implementation |
-| Tessera integration | Tessera `main` at audit time | Uses historical CAL 0.10.0 sidecar interface |
+| CAL 0.19.0 | MovingSpace commit `87e64cb7e8f894528a3edb905e3d922a93c4bec6` | Selected implementation candidate |
+| CAL-020 design | MovingSpace commit `cc6a2f8456109fc1d3e294c78b744b8ef5dccf57` | External execution admission design; not itself an implementation |
+| Tessera integration | Tessera main at audit time | Uses historical CAL 0.10.0 `cal.external_assurance` interface |
 
-These identifiers are provenance references, not a claim that the destination repository already contains those source trees.
+The 0.19.0 package does not contain `cal.external_assurance`. Do not replace Tessera's current pin until a compatible adapter and end-to-end tests pass. Do not copy the 0.10.0 sidecar module blindly; first map its API dependencies against 0.19.0.
 
-## Candidate CAL-owned material
+## Extraction boundary
 
-The MovingSpace CAL development stream includes CAL-specific package modules, tests, documentation, workflows and a sequence of draft pull requests. The source inventory must be enumerated at the selected baseline before migration. Candidate areas identified in the CAL-020 design include:
+Include:
+- the 18 CAL-owned Python package files from the selected 0.19.0 snapshot;
+- the 17 listed CAL tests;
+- CAL-specific documentation after checking for third-party material and correcting source-repository references;
+- the CAL test workflow after CI hardening.
 
-- contracts and canonical serialization;
-- authorization and governance;
-- artifact attestation;
-- execution engine and verifier protocol;
-- append-only evidence ledger and closure validation;
-- checkpoint, witness, anchoring and recovery modules;
-- external execution admission and sidecar protocol (where implemented).
+Exclude:
+- MovingSpace benchmarks, result data, Lean files and toolchain;
+- MovingSpace-specific package metadata and unrelated project README content;
+- non-CAL tests, data, and research artifacts;
+- any external material whose provenance or licence cannot be established.
 
-Do not copy MovingSpace's mathematical research package, PEDAT proofs or numerical benchmarks into CAL.
+## Dependency and licence review
+
+- The selected source declares one runtime dependency: `cryptography>=42`.
+- The inspected package imports otherwise use Python standard-library modules or CAL's own modules.
+- Development dependencies are pytest and ruff; build requirements are setuptools and wheel.
+- The source repository has no root LICENSE/NOTICE/COPYING file and its package metadata says licence decision pending.
+- The owner has approved Apache-2.0 for owner-authored CAL work in the destination repository.
+- The initial static inventory/import scan identified no vendored third-party package. This is not a substitute for full provenance review of docs, fixtures, generated files and source history.
+- Preserve upstream dependency notices where required; do not copy third-party code into CAL without a separate licence check.
 
 ## Migration method
 
-1. Freeze and record the exact source commit and full source tree inventory.
-2. Determine the canonical CAL baseline and reconcile later feature branches in dependency order.
-3. Prefer history-preserving extraction where practical. If subtree/history extraction is not feasible through the available GitHub operations, use a documented snapshot import with source file paths, blob hashes, commit IDs and PR provenance.
-4. Import CAL-owned tests and workflows with the code they validate.
-5. Re-run tests in the destination repository; source CI success is not destination CI evidence.
-6. Preserve the historical Tessera 0.10.0 integration through a compatibility adapter or explicitly versioned legacy extra.
-7. Only after independent validation should Tessera and MovingSpace update their dependency pins.
+1. Freeze the exact source commit, tree SHA, source paths and blob hashes.
+2. Import CAL-owned package and test files from this exact snapshot, initially without source edits.
+3. Record source-to-destination path/hash provenance in the migration commit.
+4. Update package metadata for CAL's destination name, Apache-2.0 licence and headless Python positioning.
+5. Run destination tests on Python 3.11 and 3.12; source CI success is not destination validation.
+6. Reconcile CAL 0.10.0's external-assurance interface in a separate compatibility change.
+7. Only after independent validation should Tessera and MovingSpace update dependency pins.
 
-## Explicit exclusions
+## Explicit exclusions and protections
 
 - No deletion, renaming or rewriting of MovingSpace branches or pull requests.
-- No changes to Tessera's current CAL pin or integration in this extraction foundation.
+- No changes to Tessera's current CAL pin or integration during extraction foundation.
 - No import of domain-specific structural mechanics or MovingSpace research mathematics.
-- Do not infer the historical source's licence from repository visibility or metadata; review every imported component and preserve its applicable notices.
-- CAL-owned work in this destination repository is selected for Apache-2.0, as recorded in the root LICENSE and ownership/licensing gate. This selection does not override third-party licences.
+- CAL-owned work in this destination repository is selected for Apache-2.0. This does not override third-party licences.
+- Do not claim a usable release until destination tests, packaging, compatibility and provenance gates pass.
 
 ## Completion checklist
 
-- [ ] Exact source tree and commit provenance captured.
-- [ ] CAL-owned source files and tests classified.
-- [ ] CAL 0.10.0 compatibility requirements mapped.
-- [ ] CAL 0.19.0 dependency graph and feature status audited.
-- [ ] Draft PR history reconciled without losing unique work.
+- [x] Exact 0.19.0 source commit and recursive tree identified.
+- [x] CAL-owned package/test file inventory recorded with blob hashes.
+- [x] Direct runtime and development dependencies inventoried.
+- [x] Initial source-tree/import scan completed; no vendored package identified.
 - [x] Owner's contributor statement recorded; Apache-2.0 selected for CAL-owned work.
-- [ ] Third-party source and dependency licence review completed.
+- [ ] Full provenance review of documentation, fixtures, generated files and historical source completed.
+- [ ] CAL 0.10.0 compatibility requirements mapped to 0.19.0.
+- [ ] Draft PR history reconciled without losing unique work.
 - [ ] Implementation imported with provenance.
 - [ ] Destination CI passes.
 - [ ] Tessera compatibility integration passes.
+- [ ] Reproducible package build and install validated.
 - [ ] Release and migration notes reviewed.
