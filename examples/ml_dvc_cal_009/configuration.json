@@ -1,10 +1,19 @@
 {
   "experiment_id": "CAL-DVC-009",
+  "candidate_scope": "dvc-prepare-stage-and-cal-verification",
   "dvc_project": "examples/ml_dvc_cal_009/dvc_project",
   "stage": "prepare",
   "dependency": "raw.csv",
   "output": "dataset.csv",
   "dvc_lock_schema": "2.0",
   "digest_algorithms": ["md5", "sha256"],
-  "dependencies": []
+  "dependencies": [
+    "prepare.py",
+    "raw.csv",
+    "dvc.yaml",
+    "dvc.lock",
+    ".dvc/config"
+  ],
+  "evidence_validity": ["VALID", "STALE", "UNKNOWN"],
+  "unknown_reuse_allowed": false
 }
