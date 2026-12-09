@@ -49,13 +49,9 @@ The initial static import review identified one runtime dependency and no vendor
 
 ## Current validation
 
-The destination branch has passed:
-- wheel build and installation;
-- tests and Ruff on Python 3.11 and 3.12;
-- direct CAL external-assurance protocol regression;
-- current Tessera CAL structural integration tests against the CAL PR head.
+The preceding implementation head passed wheel build/install, tests and Ruff on Python 3.11 and 3.12, plus the direct protocol regression and current Tessera CAL structural integration tests. The original 0.10.0 sidecar regression suite and validated authorization-restoration API were added afterward. A fresh CI run on the updated branch head is required before closing validation.
 
-These checks validate the tested branch state, not production readiness, domain correctness, or a Tessera dependency migration. The updated documentation commits require a fresh CI run.
+These checks validate only the tested branch state, not production readiness, domain correctness, or a Tessera dependency migration.
 
 ## Current safety state
 
