@@ -85,3 +85,12 @@ Observed source commit anchors:
 ## Safety and scope
 
 This audit did not modify MovingSpace branches or PRs, copy historical implementation code, alter Tessera, or select a licence. The standalone CAL foundation PR remains a draft and the extraction remains gated on ownership and licensing.
+
+
+## Standalone extraction status (addendum, 2026-12-09)
+
+The historical lineage analysis above remains a record of the MovingSpace branch topology at audit time. The standalone CAL extraction selected the immutable 0.19.0 source snapshot `87e64cb7e8f894528a3edb905e3d922a93c4bec6` and separately retained the 0.10.0 `cal.external_assurance` module from `466d234358b5191636ee3a7625cbd2ec0891e88b`.
+
+The selected package, inventoried test modules, and compatibility surface now exist on the CAL draft PR branch. Source/destination blob comparisons are recorded in `EXTRACTION_PROVENANCE_0_19_0.md`. The current Tessera sidecar tests pass against that PR branch; Tessera's source and dependency pin have not been changed. The CAL PR remains open, draft, and unmerged.
+
+This addendum supersedes the historical recommendations above that implementation transfer, sidecar restoration, and compatibility testing must happen in the future. It does not close the remaining provenance, security, API inventory, SBOM, or release gates.
