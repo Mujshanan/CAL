@@ -1,14 +1,11 @@
 """Independent verifier for DVC lock metadata and CAL dataset claims."""
 from __future__ import annotations
-
 import csv
 import hashlib
 import json
 from pathlib import Path
 from typing import Any
-
 from cal import TaskSpec, Verdict, VerificationResult
-
 
 def _hash(path: Path, algorithm: str) -> str:
     digest = hashlib.new(algorithm)
@@ -17,9 +14,8 @@ def _hash(path: Path, algorithm: str) -> str:
             digest.update(chunk)
     return digest.hexdigest()
 
-
 class DVCVerifier:
-    verifier_id = "example.dvc-lock-independent-verifier/0.1"
+    verifier_id = "example.dvc-lock-independent-verifier/0.2"
 
     def verify(self, task: TaskSpec, output: dict[str, Any]) -> VerificationResult:
         try:
@@ -32,13 +28,14 @@ class DVCVerifier:
             stage_lock = lock["stages"][stage]
             stage_config = pipeline["stages"][stage]
             locked_out = next(item for item in stage_lock["outs"] if item["path"] == output_rel)
-            locked_dep = next(item for item in stage_lock["deps"] if item["path"] == dependency_rel)
+            locked_deps = {item["path"]: item for item in stage_lock["deps"]}
             data_path = project / output_rel
-            dep_path = project / dependency_rel
             actual_md5 = _hash(data_path, "md5")
             actual_sha256 = _hash(data_path, "sha256")
             actual_lock_sha256 = _hash(project / "dvc.lock", "sha256")
-            actual_dep_md5 = _hash(dep_path, "md5")
+            actual_dependency_hashes = {
+                rel: _hash(project / rel, "md5") for rel in stage_config.get("deps", [])
+            }
             with data_path.open(newline="", encoding="utf-8") as stream:
                 rows = list(csv.DictReader(stream))
             counts: dict[str, int] = {}
@@ -47,17 +44,20 @@ class DVCVerifier:
                 counts[label] = counts.get(label, 0) + 1
         except (KeyError, OSError, ValueError, TypeError, StopIteration, json.JSONDecodeError):
             return VerificationResult(
-                verdict=Verdict.FAIL,
-                verifier_id=self.verifier_id,
-                reason="DVC metadata or materialized dataset is missing or malformed.",
-                evidence={},
+                verdict=Verdict.FAIL, verifier_id=self.verifier_id,
+                reason="DVC metadata or materialized dataset is missing or malformed.", evidence={},
             )
-
+        declared_deps = stage_config.get("deps", [])
         checks = {
             "pipeline_declares_output": output_rel in stage_config.get("outs", []),
-            "pipeline_declares_dependency": dependency_rel in stage_config.get("deps", []),
+            "pipeline_declares_requested_dependency": dependency_rel in declared_deps,
+            "lock_dependency_set_matches_pipeline": set(locked_deps) == set(declared_deps),
+            "all_dependency_hashes_match_lock": (
+                set(actual_dependency_hashes) == set(locked_deps)
+                and all(actual_dependency_hashes[path] == locked_deps[path].get("md5") for path in declared_deps if path in locked_deps)
+            ),
+            "adapter_dependency_hashes_match": actual_dependency_hashes == output.get("dependency_hashes"),
             "dvc_output_md5_matches": actual_md5 == locked_out.get("md5") == output.get("dvc_md5"),
-            "dvc_dependency_md5_matches": actual_dep_md5 == locked_dep.get("md5") == output.get("dependency_md5"),
             "output_size_matches": data_path.stat().st_size == locked_out.get("size") == output.get("size"),
             "sha256_matches": actual_sha256 == output.get("sha256"),
             "lock_sha256_matches": actual_lock_sha256 == output.get("lock_sha256"),
@@ -69,10 +69,8 @@ class DVCVerifier:
             verdict=Verdict.PASS if passed else Verdict.FAIL,
             verifier_id=self.verifier_id,
             reason=(
-                "DVC lock metadata, materialized dataset digests, and independently recomputed "
-                "dataset summary agree."
-                if passed
-                else "DVC lock, dataset digest, or independently recomputed summary mismatch."
+                "DVC pipeline dependencies, lock metadata, materialized data, and dataset summary agree."
+                if passed else "DVC pipeline, lock, dependency, dataset digest, or summary mismatch."
             ),
             evidence={**checks, "row_count": len(rows), "class_counts": counts},
         )
