@@ -36,6 +36,10 @@ from .witnessing import (
     verify_checkpoint_progression, verify_witness_bundle,
 )
 from .attestation import ArtifactAttestation, ArtifactDigest, ArtifactVerification
+from .candidate import (
+    CandidateManifest, DependencyStatus, EvidenceValidityDecision,
+    EvidenceValidityEvaluator, EvidenceValidityStatus,
+)
 from .contracts import (
     ExecutionResult, ExecutionStatus, RunRecord, TaskSpec, Verdict,
     VerificationResult, content_hash,
@@ -75,7 +79,10 @@ __all__ = [
     "AnchorUnavailable", "EvidenceRecoveryResult", "RollbackDetected", "restore_evidence_export",
     "serve_anchor_store", "verify_recovery_export", "AnchorProvider", "AnchorReceipt", "Ed25519Signer",
     "EvidenceExport", "EvidenceExportVerification", "KeyRotationRecord", "LedgerCheckpoint",
-    "append_key_rotation", "publish_checkpoint", "verify_anchor_receipt", "verify_checkpoint", "ArtifactAttestation", "ArtifactDigest", "ArtifactVerification",
+    "append_key_rotation", "publish_checkpoint", "verify_anchor_receipt", "verify_checkpoint",
+    "ArtifactAttestation", "ArtifactDigest", "ArtifactVerification",
+    "CandidateManifest", "DependencyStatus", "EvidenceValidityDecision",
+    "EvidenceValidityEvaluator", "EvidenceValidityStatus",
     "AuthorizationDenied", "AuthorizationEvent", "AuthorizationGrant", "AuthorizationService",
     "BundleFile", "CALEngine", "ExecutionBundle", "ExecutionReceipt", "ExecutionResult",
     "ExecutionStatus", "EvidenceLedger", "IncompleteRun", "InvalidTransition", "LedgerEvent",
