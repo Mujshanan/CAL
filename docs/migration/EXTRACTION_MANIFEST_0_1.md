@@ -1,6 +1,6 @@
 # CAL extraction manifest 0.1
 
-**Status:** source selected; destination implementation migration not yet performed.
+**Status:** CAL 0.19.0 package and test snapshot imported on `extraction/cal-0.19.0-apache`; destination CI and compatibility validation pending.
 
 ## Source repositories
 
@@ -82,7 +82,7 @@ Exclude:
 - [x] Initial CAL 0.10.0-to-0.19.0 API dependency and behavior map documented.
 - [ ] Full provenance review of documentation, fixtures, generated files and historical source completed.
 - [ ] Draft PR history reconciled without losing unique work.
-- [ ] Implementation imported with provenance.
+- [x] CAL 0.19.0 package files and 17 CAL-specific test files imported; source blob hashes retained in Git history and this branch's file metadata.\n- [ ] Full source-to-destination provenance manifest committed.
 - [ ] Destination CI passes.
 - [ ] Tessera compatibility integration passes.
 - [ ] Reproducible package build and install validated.
