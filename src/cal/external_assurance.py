@@ -55,21 +55,7 @@ class ExternalAssuranceService:
         for event in self.ledger.replay():
             if event.event_type == "cal.authorization":
                 restored.append(AuthorizationEvent(**dict(event.payload)))
-        previous = None
-        for index, event in enumerate(restored):
-            unsigned = {
-                "sequence": event.sequence, "task_id": event.task_id,
-                "operation": event.operation, "input_hash": event.input_hash,
-                "manifest_hash": event.manifest_hash, "principal_id": event.principal_id,
-                "action": event.action, "scope": event.scope, "authorized": event.authorized,
-                "reason": event.reason, "previous_event_hash": event.previous_event_hash,
-            }
-            if event.sequence != index or event.previous_event_hash != previous:
-                raise RuntimeError("persisted CAL authorization chain is discontinuous")
-            if content_hash(unsigned) != event.event_hash:
-                raise RuntimeError("persisted CAL authorization event hash is invalid")
-            previous = event.event_hash
-        self.authorization._events.extend(restored)
+        self.authorization.restore_events(tuple(restored))
 
     def _load_responses(self) -> None:
         # Idempotency records are persisted as ledger events, so a process restart
