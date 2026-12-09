@@ -35,7 +35,7 @@ The 17 CAL-related historical test modules inventoried at the 0.19.0 source comm
 - `tests/test_cal_witness_policy.py`
 - `tests/test_cal_witnessing.py`
 
-The destination adds `tests/test_cal_tessera_sidecar_compat.py`, a direct protocol regression for admission, artifact attestation, result verification, and ledger closure. A read-only cross-repository CI job also runs Tessera's current `tests/test_cal_structural_integration.py` against the CAL PR head.
+The destination imports the original CAL 0.10.0 `tests/test_cal_external_assurance.py` regression suite. It adds `tests/test_cal_tessera_sidecar_compat.py` for direct admission, artifact attestation, result verification, and ledger closure, plus `tests/test_cal_authorization_restore.py` for validated restoration of persisted authorization history. A read-only cross-repository CI job also runs Tessera's current `tests/test_cal_structural_integration.py` against the CAL PR head.
 
 This test inventory is not a claim that every test from every historical CAL branch or development stage has been imported.
 
@@ -61,4 +61,4 @@ Do not import:
 
 The 19 historical CAL design documents have not been individually reviewed for third-party text, diagrams, excerpts, generated assets or attribution. They are excluded from this extraction. Review and select them individually before any later import.
 
-**Current result:** 18 CAL 0.19.0 package modules, 17 inventoried historical test modules, one legacy 0.10.0 compatibility module, and one destination compatibility regression test are present on the open extraction PR branch. The PR remains draft and unmerged.
+**Current result:** 18 CAL 0.19.0 package modules, 17 inventoried historical test modules, one legacy 0.10.0 compatibility module, and the original 0.10.0 sidecar regression suite and two destination regression modules are present on the open extraction PR branch. The PR remains draft and unmerged.
