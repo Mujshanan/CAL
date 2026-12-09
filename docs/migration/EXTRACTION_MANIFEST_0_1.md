@@ -1,6 +1,6 @@
 # CAL extraction manifest 0.1
 
-**Status:** CAL 0.19.0 package and inventoried tests imported on the open draft branch `extraction/cal-0.19.0-apache`. Destination CI and the current Tessera compatibility test pass. The branch is not merged or released.
+**Status:** CAL 0.19.0 package and inventoried tests imported on the open draft branch `extraction/cal-0.19.0-apache`. CI passed on the preceding implementation head; the final compatibility-hardening and documentation commits still require a fresh CI run. The branch is not merged or released.
 
 ## Source repositories
 
