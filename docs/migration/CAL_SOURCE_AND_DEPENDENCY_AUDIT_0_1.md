@@ -97,7 +97,7 @@ All other imports observed in the 18 CAL package files are Python standard-libra
 
 | Dependency | Declaration / source | Scope |
 |---|---|---|
-| setuptools | build-system >=68 | Build tooling |
+| setuptools | build-system >=77 (current destination `pyproject.toml`) | Build tooling |
 | wheel | build-system | Build tooling |
 | pytest | dev extra >=8 | Tests |
 | ruff | dev extra >=0.6 | Lint |
@@ -142,8 +142,8 @@ Exclude:
 ## 8. Known limitations and release gates
 
 - No independent legal audit has been performed.
-- No dependency lock or software bill of materials has yet been generated.
-- Destination wheel build/install, tests, and Ruff pass on Python 3.11 and 3.12 for the current extraction PR head.
+- No dependency lock or software bill of materials has yet been generated. CI #74 now passes on the current PR head; a complete SBOM must still be generated from resolved build/runtime environments rather than inferred from the direct-dependency declaration.
+- Destination wheel build/install, tests, and Ruff pass on Python 3.11 and 3.12 for current PR-head CI run [#74](https://github.com/Mujshanan/CAL/actions/runs/48325416910), including the Tessera sidecar compatibility job.
 - The legacy 0.10.0 sidecar module is retained and its current Tessera integration suite passes against the CAL PR head. This is a compatibility test, not a downstream dependency migration.
 - Optional network/witness services should remain optional capabilities; the minimal import path should be reviewed for unnecessary eager imports and dependency loading.
 - Hash chains and signatures provide integrity and attribution properties within their threat model; they do not by themselves prove domain correctness or guarantee immutable storage.
