@@ -1,5 +1,3 @@
-from copy import deepcopy
-
 from cal import TaskSpec, Verdict
 from examples.ml_dvc_cal_009.adapter import summarize_dataset
 from examples.ml_dvc_cal_009.run_demo import PROJECT, run_demo
