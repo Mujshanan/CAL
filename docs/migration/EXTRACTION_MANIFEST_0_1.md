@@ -87,6 +87,7 @@ Documentation corrections have since been committed to this branch. CI must comp
 - [x] Source/destination blob comparison recorded for all 18 package modules, the legacy sidecar, and its historical test module.
 - [ ] Updated-head CI passes after compatibility hardening and documentation corrections.
 - [ ] Full provenance review of historical documentation, fixtures, generated files and source history completed.
-- [ ] Public API inventory, SBOM, dependency-lock strategy, changelog and release notes completed.
+- [x] Candidate public API inventory documented; stability review remains open.
+- [ ] SBOM, dependency-lock strategy, changelog and release notes completed.
 - [ ] Production threat model and operational security review completed.
 - [ ] Release approved explicitly by the repository owner.
