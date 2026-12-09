@@ -2,7 +2,6 @@ import hashlib
 import json
 from pathlib import Path
 
-from cal import Verdict
 from examples.cal_witness_011.builder import build_numerical_witness
 from examples.cal_witness_011.run_demo import run_demo
 from examples.cal_witness_011.verifier import check_proof_package
