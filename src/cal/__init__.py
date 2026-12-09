@@ -64,7 +64,7 @@ from .lifecycle import (
 __all__ = [
     "AdapterCapabilities", "AnchorHTTPClient", "AnchorRejected", "AnchorStore",
     "MultiAnchorHTTPClient", "MultiProviderEvidenceRecoveryResult",
-    "restore_multi_provider_evidence_export", "verify_multi_provider_evidence_export",
+    "restore_multi_provider_evidence_export", "verify_multi_provider_recovery_export",
     "ProviderPolicyAdapter", "ProviderPolicyCommand", "ProviderPolicyCoordinator",
     "ProviderPolicyReceipt", "verify_provider_command", "verify_provider_receipt",
     "HTTPProviderPolicyAdapter", "ProviderPolicyStateStore", "ProviderPolicyWSGIApp",
