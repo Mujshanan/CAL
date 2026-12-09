@@ -20,6 +20,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install package and development tools
         run: python -m pip install -e ".[dev]"
+      - name: Build distributable wheel
+        run: python -m pip install build && python -m build --wheel
+      - name: Test the built wheel installation
+        run: python -m pip install --force-reinstall dist/*.whl
       - name: Run tests
         run: python -m pytest
       - name: Lint
