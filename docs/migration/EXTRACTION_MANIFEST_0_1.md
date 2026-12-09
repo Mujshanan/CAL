@@ -13,9 +13,9 @@
 **Selected:** CAL 0.19.0 at MovingSpace commit `87e64cb7e8f894528a3edb905e3d922a93c4bec6`.
 
 - Recursive Git tree SHA: `38e478ff456100e9fec39c3d769270a4d3b9f94c`.
-- 18 CAL Python package files; 17 CAL-specific historical test files; 19 CAL design documents.
+- 18 CAL Python package files; 17 CAL 0.19.0 historical test files; 19 CAL design documents.
 - Source Python package total: 268,633 bytes.
-- The destination imports the 18 package modules and 17 inventoried test modules. It adds one compatibility test and the legacy 0.10.0 sidecar module.
+- The destination imports the 18 package modules, 17 inventoried 0.19.0 test modules, and the original 0.10.0 sidecar regression module. It adds two destination-specific regression modules and retains the legacy 0.10.0 sidecar module.
 - Source/destination package blob comparisons are recorded in [EXTRACTION_PROVENANCE_0_19_0.md](EXTRACTION_PROVENANCE_0_19_0.md).
 
 ## Historical compatibility baseline
@@ -27,7 +27,7 @@
 | CAL-020 design | MovingSpace commit `cc6a2f8456109fc1d3e294c78b744b8ef5dccf57` | External execution admission design; not itself an implementation |
 | Tessera integration | Tessera main at audit time | Uses historical CAL 0.10.0 `cal.external_assurance` interface |
 
-The 0.19.0 source snapshot does not contain `cal.external_assurance`. The destination retains the 0.10.0 module as a separate compatibility surface. A defensive `AuthorizationService.grants` property was added for the existing Tessera adapter. A direct protocol regression and the current Tessera integration tests pass against the CAL PR head. Tessera's dependency pin remains unchanged; this extraction does not modify Tessera.
+The 0.19.0 source snapshot does not contain `cal.external_assurance`. The destination retains the 0.10.0 module and its original regression suite as a separate compatibility surface. A defensive `AuthorizationService.grants` property and validated public `AuthorizationService.restore_events` method support the existing adapter without private-list mutation. Direct protocol, restoration, historical sidecar, and current Tessera integration tests are included. Tessera's dependency pin remains unchanged; this extraction does not modify Tessera.
 
 ## Extraction boundary
 
@@ -82,10 +82,10 @@ Documentation corrections have since been committed to this branch. CI must comp
 - [x] Owner's contributor statement recorded; Apache-2.0 selected for CAL-owned work.
 - [x] Initial CAL 0.10.0-to-0.19.0 API dependency and behavior map documented.
 - [x] CAL 0.19.0 package files and 17 inventoried historical test modules imported.
-- [x] Legacy 0.10.0 sidecar module retained and tested.
-- [x] Source/destination blob comparison recorded for all 18 package modules and the legacy sidecar.
-- [x] Destination CI and Tessera compatibility passed on implementation head.
-- [ ] Updated-head CI passes after documentation corrections.
+- [x] Legacy 0.10.0 sidecar module and its original regression suite retained.
+- [x] Public authorization-history restoration method and regression tests added.
+- [x] Source/destination blob comparison recorded for all 18 package modules, the legacy sidecar, and its historical test module.
+- [ ] Updated-head CI passes after compatibility hardening and documentation corrections.
 - [ ] Full provenance review of historical documentation, fixtures, generated files and source history completed.
 - [ ] Public API inventory, SBOM, dependency-lock strategy, changelog and release notes completed.
 - [ ] Production threat model and operational security review completed.
