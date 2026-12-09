@@ -50,7 +50,7 @@ notices and do not import material with unclear provenance.
 - [x] Source/destination blob comparison recorded for all 18 package modules and the legacy sidecar.
 - [x] Destination wheel build/install, tests, and lint pass on Python 3.11 and 3.12.
 - [x] Current Tessera CAL sidecar integration tests passed against the preceding CAL implementation head.
-- [ ] Fresh CI run after importing the original sidecar suite and adding validated authorization-history restoration.
+- [x] Fresh CI run #74 passed after importing the original sidecar suite and adding validated authorization-history restoration (Python 3.11/3.12, wheel build/install, tests, Ruff, and Tessera sidecar integration).
 - [ ] Full provenance review of historical docs, fixtures, generated assets, and source history completed.
 - [ ] Independent legal review completed (not required for technical CI; remains an explicit external review limitation).
 - [ ] Release notes, supported API inventory, SBOM, and dependency-lock strategy completed.
@@ -61,6 +61,5 @@ production readiness, or legal clearance.
 
 ## Current decision
 
-The extraction branch is suitable for continued review and integration testing.
-It is not yet approved as a published release. Keep downstream dependency pins
+The extraction branch has passed the current package, test, lint, and Tessera sidecar CI checks. It is suitable for continued review and integration testing, but it is not approved as a published release. Keep downstream dependency pins
 unchanged until a separate consumer migration is reviewed and approved.
