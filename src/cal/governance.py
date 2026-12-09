@@ -76,6 +76,16 @@ class AuthorizationService:
         self._events: list[AuthorizationEvent] = []
 
     @property
+    def grants(self) -> Mapping[str, AuthorizationGrant]:
+        """Return a defensive snapshot of the host-configured grant registry.
+
+        This read-only compatibility surface lets adapters pass the explicit
+        grants to an isolated CAL service process without exposing mutable
+        internal authorization state.
+        """
+        return dict(self._grants)
+
+    @property
     def events(self) -> tuple[AuthorizationEvent, ...]:
         return tuple(self._events)
 
