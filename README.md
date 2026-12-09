@@ -1,13 +1,13 @@
 # CAL — Certified Automation Loop
 
-**Project:** open-source, headless Python verification library  
-**Status:** extraction development; destination validation pending  
-**Version line:** 0.1 development baseline  
+**Project:** open-source, headless Python verification and execution-assurance library  
+**Status:** extraction development; not yet released  
+**Package version:** 0.19.0 extraction candidate  
 **License:** Apache-2.0
 
 CAL is a domain-independent verification and execution-assurance library. It gives Python applications a consistent way to define requirements, authorize operations, identify executions, evaluate verification evidence, record provenance, and produce explicit outcomes.
 
-CAL is designed to run without a graphical interface. It does not require Rhino, Grasshopper, a desktop application, a cloud service, or a particular engineering solver. Its core should remain lightweight and importable as a normal Python package.
+CAL is designed to run without a graphical interface. It does not require Rhino, Grasshopper, a desktop application, a cloud service, or a particular engineering solver. Its core is a normal Python package.
 
 ## What CAL is — and is not
 
@@ -28,23 +28,24 @@ Other Python applications should be able to use CAL without depending on Tessera
 
 ## Current state
 
-This repository is being established as the canonical home for CAL. The current pull request establishes the repository foundation, architecture boundaries, migration inventory, and licensing. The extraction branch contains the CAL 0.19.0 package snapshot, the 0.10.0 external-assurance compatibility module, and the historical CAL test suite. Destination validation remains pending.
+The standalone repository contains the selected CAL 0.19.0 source snapshot, the CAL 0.10.0 external-assurance compatibility module, the inventoried CAL test modules, and destination-specific packaging and CI.
 
-- Historical CAL development exists on feature branches in [MovingSpace](https://github.com/Mujshanan/MovingSpace).
-- CAL 0.19.0 at commit 87e64cb7e8f894528a3edb905e3d922a93c4bec6 has been selected as the canonical extraction candidate.
-- The source inventory and direct dependency review are recorded in [the source and dependency audit](docs/migration/CAL_SOURCE_AND_DEPENDENCY_AUDIT_0_1.md).
-- The initial scan found one runtime dependency, cryptography; no vendored third-party package was identified. Full provenance review of documentation and source history remains a release gate.
-- Tessera's existing cal.external_assurance integration comes from CAL 0.10.0 and is absent from 0.19.0. It must be reconciled separately; Tessera's current dependency pin remains unchanged.
-- The implementation, tests, and design history must be migrated and validated before CAL claims a usable release.
-- No production certification or independent correctness guarantee is claimed.
+- The 0.19.0 implementation source is imported from MovingSpace commit `87e64cb7e8f894528a3edb905e3d922a93c4bec6`.
+- The compatibility module is imported from MovingSpace commit `466d234358b5191636ee3a7625cbd2ec0891e88b`.
+- File-level source and destination blob identities are recorded in [the extraction provenance](docs/migration/EXTRACTION_PROVENANCE_0_19_0.md).
+- The selected source inventory and dependency review are recorded in [the source and dependency audit](docs/migration/CAL_SOURCE_AND_DEPENDENCY_AUDIT_0_1.md).
+- CI has passed on Python 3.11 and 3.12, including wheel build/install, tests, Ruff, and the current Tessera CAL sidecar integration tests.
+- The 17 inventoried historical CAL test modules and destination compatibility tests are included. This is not a claim that every test or development artifact from every historical branch has been migrated.
+- Tessera's dependency pin has not been changed. Its integration is tested against the CAL PR branch only.
+- This branch is an extraction candidate, not a published release or production certification.
 
 ## Repository map
 
-- src/cal/ — Python package.
-- tests/ — CAL-owned tests.
-- docs/architecture/ — architecture and ownership decisions.
-- docs/migration/ — source inventory, provenance, and migration gates.
-- .github/workflows/ — continuous integration.
+- `src/cal/` — Python package.
+- `tests/` — CAL-owned tests and compatibility regression tests.
+- `docs/architecture/` — architecture and ownership decisions.
+- `docs/migration/` — source inventory, provenance, and migration gates.
+- `.github/workflows/` — continuous integration.
 
 ## Design principles
 
@@ -61,9 +62,15 @@ This repository is being established as the canonical home for CAL. The current 
 
 Python 3.11+.
 
-Install the development package with pip install -e ".[dev]" and run tests with python -m pytest.
+Install the development package and run the tests:
 
-The initial CI checks package import and test infrastructure only. It does not validate the historical CAL implementation, which has not yet been migrated.
+```bash
+python -m pip install -e ".[dev]"
+python -m pytest
+ruff check src/cal tests
+```
+
+The CI matrix also builds a wheel, installs that wheel, and tests the installed distribution on Python 3.11 and 3.12. Passing CI is not a claim of production readiness or independent correctness certification.
 
 ## Governance and architecture
 
@@ -76,23 +83,6 @@ The initial CI checks package import and test infrastructure only. It does not v
 - [Ownership and licensing gate](docs/migration/OWNERSHIP_AND_LICENSING_GATE.md)
 - [Apache License 2.0](LICENSE)
 
-
 ## Historical implementation import
 
-This development branch imports the CAL 0.19.0 kernel from the MovingSpace
-source snapshot documented in
-`docs/migration/EXTRACTION_PROVENANCE_0_19_0.md`. It also retains the CAL
-0.10.0 `cal.external_assurance` API for downstream compatibility.
-
-The import is a development snapshot, not a release. The historical test suite
-is only partially imported at this stage. Do not use this branch as a release
-or update downstream dependency pins until destination CI, full test coverage,
-and Tessera integration tests pass.
-
-Install the development package with:
-
-```bash
-python -m pip install -e ".[dev]"
-python -m pytest
-ruff check src/cal tests
-```
+The imported source is a snapshot, not a history-preserving subtree migration. The historical test inventory has been imported selectively; the complete history and all historical design documents have not been migrated. See the provenance and ownership gates before considering a release.
