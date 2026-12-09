@@ -1,3 +1,5 @@
+from copy import deepcopy
+
 from examples.ml_aco_smo_cal.run_demo import run_demo
 from examples.ml_aco_smo_cal.solver import optimize_and_train
 from examples.ml_aco_smo_cal.verifier import ACOSMOVerifier

@@ -1,9 +1,0 @@
-{
-  "stages": {
-    "prepare": {
-      "cmd": "python prepare.py",
-      "deps": ["raw.csv"],
-      "outs": ["dataset.csv"]
-    }
-  }
-}

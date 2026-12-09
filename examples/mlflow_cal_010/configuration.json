@@ -1,0 +1,8 @@
+{
+  "experiment_id": "CAL-MLFLOW-010",
+  "mlflow_api_payload": "GET /api/2.0/mlflow/runs/get",
+  "fixture_run_id": "a10c0100c0ffee1234567890abcdef01",
+  "evaluation_artifact": "evaluation.json",
+  "model_artifact": "model.json",
+  "dependencies": []
+}

@@ -1,0 +1,9 @@
+{
+  "policy_id": "mlflow-cal-policy-0.1",
+  "allowed_operation": "inspect_mlflow_run",
+  "scope": "execute",
+  "required_run_status": "FINISHED",
+  "required_metrics": ["accuracy", "error_rate"],
+  "recompute_metrics_from_artifact": true,
+  "human_review_required_for_external_use": true
+}

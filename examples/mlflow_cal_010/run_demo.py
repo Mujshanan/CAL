@@ -1,4 +1,4 @@
-"""Execute a DVC lock-file handoff through CAL and independently verify it."""
+"""Run the MLflow export handoff through CAL."""
 from __future__ import annotations
 
 import argparse
@@ -18,37 +18,34 @@ from cal import (
     VersionManifest,
 )
 
-from examples.ml_dvc_cal_009.adapter import summarize_dataset
-from examples.ml_dvc_cal_009.dvc_project.prepare import prepare_dataset
-from examples.ml_dvc_cal_009.verifier import DVCVerifier
+from examples.mlflow_cal_010.adapter import summarize_mlflow_run
+from examples.mlflow_cal_010.verifier import MLflowVerifier
 
 HERE = Path(__file__).resolve().parent
-PROJECT = HERE / "dvc_project"
 
 
 def run_demo(output_dir: str | Path) -> dict[str, Any]:
-    prepare_dataset()
     workspace = Path(output_dir).resolve()
     workspace.mkdir(parents=True, exist_ok=True)
     inputs = {
-        "dvc_project": str(PROJECT),
-        "stage": "prepare",
-        "output_rel": "dataset.csv",
-        "dependency_rel": "raw.csv",
+        "mlflow_export_path": str(HERE / "mlflow_run.json"),
+        "evaluation_path": str(HERE / "evaluation.json"),
+        "expected_run_id": "a10c0100c0ffee1234567890abcdef01",
+        "expected_experiment_id": "0",
     }
-    task = TaskSpec(task_id="ml-dvc-cal-009", operation="inspect_dvc_dataset", inputs=inputs)
+    task = TaskSpec(task_id="mlflow-cal-010", operation="inspect_mlflow_run", inputs=inputs)
     manifest = VersionManifest(
         contract_version="cal-0.19.0",
-        task_version="dvc-cal-task-0.1",
-        model_version="dataset-contract-0.1",
+        task_version="mlflow-cal-task-0.1",
+        model_version="threshold-baseline-0.1",
         software_version=f"python-{platform.python_version()}",
-        policy_version="dvc-cal-policy-0.1",
-        verifier_version="dvc-lock-independent-verifier-0.1",
+        policy_version="mlflow-cal-policy-0.1",
+        verifier_version="mlflow-export-independent-verifier-0.1",
     )
     authorization = AuthorizationService({
-        "dvc-pipeline": AuthorizationGrant(
-            principal_id="dvc-pipeline",
-            operations=frozenset({"inspect_dvc_dataset"}),
+        "mlflow-tracking": AuthorizationGrant(
+            principal_id="mlflow-tracking",
+            operations=frozenset({"inspect_mlflow_run"}),
             scopes=frozenset({"execute"}),
         )
     })
@@ -57,7 +54,7 @@ def run_demo(output_dir: str | Path) -> dict[str, Any]:
         operation=task.operation,
         input_hash=task.input_hash,
         manifest=manifest,
-        principal_id="dvc-pipeline",
+        principal_id="mlflow-tracking",
         action="execute",
         scope="execute",
     )
@@ -72,11 +69,11 @@ def run_demo(output_dir: str | Path) -> dict[str, Any]:
     )
     with EvidenceLedger(workspace / "cal-evidence.sqlite") as ledger:
         engine = CALEngine(
-            RegistryExecutor({"inspect_dvc_dataset": summarize_dataset}), ledger
+            RegistryExecutor({"inspect_mlflow_run": summarize_mlflow_run}), ledger
         )
         record = engine.run(
             task,
-            DVCVerifier(),
+            MLflowVerifier(),
             version_manifest=manifest,
             authorization_event=authorization_event,
             artifact_attestation=attestation,
@@ -89,7 +86,7 @@ def run_demo(output_dir: str | Path) -> dict[str, Any]:
         summary = {
             "execution_status": record.execution.status.value,
             "verification_verdict": record.verification.verdict.value,
-            "output": record.execution.output,
+            "run": record.execution.output,
             "verification_evidence": record.verification.evidence,
             "ledger_valid": ledger.verify().valid,
             "run_closure_valid": ledger.verify_run_closure(run_id).valid,
@@ -104,7 +101,7 @@ def run_demo(output_dir: str | Path) -> dict[str, Any]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, default=Path("cal-dvc-run"))
+    parser.add_argument("--output-dir", type=Path, default=Path("cal-mlflow-run"))
     args = parser.parse_args()
     summary = run_demo(args.output_dir)
     print(json.dumps(summary, indent=2, sort_keys=True))
@@ -115,7 +112,7 @@ def main() -> None:
         or not summary["run_closure_valid"]
         or summary["incomplete_runs"] != 0
     ):
-        raise SystemExit("CAL DVC integration experiment did not satisfy all checks")
+        raise SystemExit("CAL MLflow integration experiment did not satisfy all checks")
 
 
 if __name__ == "__main__":
