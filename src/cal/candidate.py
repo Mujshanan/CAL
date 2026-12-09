@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import Mapping
 
 from .contracts import content_hash
@@ -35,7 +36,7 @@ class CandidateManifest:
                 raise ValueError(f"component {key!r} must have a lowercase SHA-256 digest")
         if not isinstance(self.dependency_closure_complete, bool):
             raise TypeError("dependency_closure_complete must be boolean")
-        object.__setattr__(self, "components", copied)
+        object.__setattr__(self, "components", MappingProxyType(copied))
 
     @property
     def candidate_id(self) -> str:
