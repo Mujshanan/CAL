@@ -48,17 +48,15 @@ snapshot for the existing Tessera adapter. Its regression test is in
 |---|---|---|---|
 | `src/cal/external_assurance.py` | `caef8cd7593a34f7bb2655e62c207e426ad7d7ca` | `caef8cd7593a34f7bb2655e62c207e426ad7d7ca` | identical |
 
-The compatibility module is retained as a separate legacy API surface. Its
-direct CAL protocol regression is in
-`tests/test_cal_tessera_sidecar_compat.py`; the current Tessera integration
-test suite is also run in a read-only cross-repository CI job.
+The compatibility module is retained as a separate legacy API surface. The original
+CAL 0.10.0 regression suite is also imported at
+`tests/test_cal_external_assurance.py` (source blob `0d6e3f2ce2b37769d18b9a043526debeebe913e4`; destination blob `0d6e3f2ce2b37769d18b9a043526debeebe913e4`). It covers durable restart, idempotency, trusted-root rejection, single-use admission, and a two-process NDJSON round trip. The destination adds `tests/test_cal_tessera_sidecar_compat.py` and `tests/test_cal_authorization_restore.py`; the current Tessera integration test suite is also run in a read-only cross-repository CI job.
 
 ## Scope and limitations
 
 This is a snapshot import, not a history-preserving subtree migration. The
 blob comparison covers the 18 CAL 0.19.0 package modules and the one legacy
-compatibility module. The 17 inventoried historical test files were imported
-as CAL-specific tests; the destination also adds a sidecar compatibility test.
+compatibility module. The 17 inventoried CAL 0.19.0 historical test files and the CAL 0.10.0 external-assurance regression test were imported. The destination also adds a direct sidecar compatibility test and authorization-history restoration tests.
 This document does not claim that every historical test, design document,
 fixture, or development artifact from all MovingSpace branches has been
 migrated or legally reviewed.
