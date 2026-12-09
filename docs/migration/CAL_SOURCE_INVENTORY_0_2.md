@@ -15,7 +15,7 @@ These are source snapshots, not releases from the standalone CAL repository.
 
 The 0.10.0 package contains `cal.external_assurance`, which implements protocol `cal.external-assurance/1` and is used by Tessera. The 0.19.0 source snapshot does not contain that module.
 
-The standalone CAL extraction branch retains the 0.10.0 module as a separate compatibility surface. It also adds a defensive, read-only `AuthorizationService.grants` property required by Tessera's adapter. The branch contains a direct protocol regression test and a read-only cross-repository CI job that runs the current Tessera CAL integration tests against the CAL PR head.
+The standalone CAL extraction branch retains the 0.10.0 module as a separate compatibility surface and imports its original regression suite. It also adds a defensive, read-only `AuthorizationService.grants` property and a validated public `restore_events` method so the adapter no longer mutates the private `_events` list. The branch contains direct protocol and authorization-restoration regression tests, plus a read-only cross-repository CI job that runs the current Tessera CAL integration tests against the CAL PR head.
 
 **Consumer protection:** Tessera's dependency pin and source remain unchanged. Passing the compatibility tests does not authorize a dependency migration; that requires a separate reviewed Tessera change.
 
@@ -30,7 +30,7 @@ The standalone CAL extraction branch retains the 0.10.0 module as a separate com
 
 - Package modules: 18 CAL-owned Python files under `src/cal/`.
 - CAL tests: 17 inventoried CAL-specific test modules.
-- Additional destination tests: package scaffold, grants snapshot, and Tessera sidecar protocol compatibility.
+- Additional tests: original CAL 0.10.0 `test_cal_external_assurance.py` suite, destination Tessera sidecar protocol regression, and authorization-history restoration tests.
 - Runtime dependency: `cryptography>=42`; Python requirement: >=3.11.
 
 The exact source commit, tree SHA, package blob identities, and destination blob comparisons are recorded in `CAL_SOURCE_AND_DEPENDENCY_AUDIT_0_1.md` and `EXTRACTION_PROVENANCE_0_19_0.md`.
