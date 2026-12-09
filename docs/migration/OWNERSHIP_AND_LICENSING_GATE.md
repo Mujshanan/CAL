@@ -1,7 +1,7 @@
 # CAL Ownership and Licensing Gate
 
 **Recorded:** 2026-12-09  
-**Repository:** `Mujshanan/CAL`
+**Repository:** Mujshanan/CAL
 
 ## Contributor ownership statement
 
@@ -15,24 +15,23 @@ Before distributing the extracted package, the source should still be checked fo
 - externally supplied documentation, examples, fixtures, and assets;
 - any contribution or employment agreement that may affect ownership.
 
-## Licence decision remains open
+## Licence decision
 
-No licence is selected by this document. Do not infer a licence from the absence of a licence file or from the repository's visibility.
+**Approved by the repository owner: Apache License 2.0.**
 
-A licence must be chosen explicitly by the repository owner and then added consistently to the repository metadata and distribution artifacts.
+- The complete licence text is in the repository-root LICENSE file.
+- Package metadata declares the SPDX identifier Apache-2.0.
+- The licence is intended to apply to CAL-owned code and documentation in this repository.
+- Third-party materials retain their own applicable licence terms and notices; they must be identified before migration.
 
-### Decision options
-
-- **MIT:** short and permissive; does not include an express patent licence.
-- **Apache-2.0:** permissive and includes an express patent licence and patent-termination provisions; requires preserving notices and providing the licence text.
-- **Other / proprietary:** possible, but requires a deliberate distribution and contribution policy.
+This records the owner's licence selection. It is not legal advice or a substitute for checking the provenance and licence compatibility of imported material.
 
 ## Extraction gate
 
 - [x] Owner states there are no other contributors to the historical CAL work.
+- [x] Owner approves Apache-2.0 for CAL.
 - [ ] Review source for third-party material and applicable notices.
-- [ ] Select and approve the CAL licence.
-- [ ] Add the approved licence and align `pyproject.toml`, package metadata, and release notices.
+- [x] Add the approved licence and align package metadata.
 - [ ] Only then transfer implementation source and tests from the selected immutable source snapshot.
 
-No historical implementation code was copied as part of recording this statement.
+No historical implementation code was copied as part of this licensing update.
