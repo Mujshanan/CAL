@@ -93,3 +93,32 @@ def test_evidence_bound_to_wrong_previous_candidate_is_unknown():
     other = _candidate(code="different")
     result = EvidenceValidityEvaluator().evaluate(_evidence(other), previous, previous)
     assert result.status is EvidenceValidity.UNKNOWN
+
+
+def test_new_component_in_candidate_invalidates_prior_evidence():
+    previous = _candidate()
+    evidence = _evidence(previous)
+    current_components = dict(previous.components)
+    current_components["source:helper.py"] = _digest("new-helper")
+    current = CandidateManifest(current_components, dependency_closure_complete=True)
+    result = EvidenceValidityEvaluator().evaluate(evidence, previous, current)
+    assert result.status is EvidenceValidity.STALE
+    assert result.changed_dependencies == ("source:helper.py",)
+
+
+def test_changed_assurance_scope_is_unknown():
+    previous = _candidate()
+    evidence = _evidence(previous)
+    current = CandidateManifest(
+        dict(previous.components),
+        dependency_closure_complete=True,
+        scope="different-assurance-scope",
+    )
+    result = EvidenceValidityEvaluator().evaluate(evidence, previous, current)
+    assert result.status is EvidenceValidity.UNKNOWN
+
+
+def test_candidate_component_mapping_cannot_be_mutated():
+    candidate = _candidate()
+    with pytest.raises(TypeError):
+        candidate.components["source:train.py"] = _digest("mutated")
