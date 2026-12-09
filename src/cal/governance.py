@@ -89,6 +89,40 @@ class AuthorizationService:
     def events(self) -> tuple[AuthorizationEvent, ...]:
         return tuple(self._events)
 
+    def restore_events(self, events: tuple[AuthorizationEvent, ...]) -> None:
+        """Restore a persisted authorization chain after validating its full history.
+
+        Restoration is permitted only into a fresh service. This public method
+        keeps persistence adapters from mutating the private event list and
+        rejects discontinuous or modified event histories.
+        """
+        if self._events:
+            raise RuntimeError("authorization events can only be restored into an empty service")
+        restored = tuple(events)
+        previous: str | None = None
+        for index, event in enumerate(restored):
+            if not isinstance(event, AuthorizationEvent):
+                raise TypeError("restored authorization history must contain AuthorizationEvent values")
+            payload = {
+                "sequence": event.sequence,
+                "task_id": event.task_id,
+                "operation": event.operation,
+                "input_hash": event.input_hash,
+                "manifest_hash": event.manifest_hash,
+                "principal_id": event.principal_id,
+                "action": event.action,
+                "scope": event.scope,
+                "authorized": event.authorized,
+                "reason": event.reason,
+                "previous_event_hash": event.previous_event_hash,
+            }
+            if event.sequence != index or event.previous_event_hash != previous:
+                raise ValueError("persisted CAL authorization chain is discontinuous")
+            if content_hash(payload) != event.event_hash:
+                raise ValueError("persisted CAL authorization event hash is invalid")
+            previous = event.event_hash
+        self._events.extend(restored)
+
     def authorize(
         self,
         *,
