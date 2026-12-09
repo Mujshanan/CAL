@@ -24,3 +24,27 @@ jobs:
         run: python -m pytest
       - name: Lint
         run: python -m pip install ruff && ruff check .
+
+  tessera-compatibility:
+    name: Tessera CAL sidecar compatibility
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Mujshanan/Tessera
+          ref: main
+          path: tessera
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Tessera and test dependencies
+        working-directory: tessera
+        run: python -m pip install -e ".[test]"
+      - name: Install CAL from this pull request
+        env:
+          CAL_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python -m pip install "git+https://github.com/Mujshanan/CAL.git@${CAL_REF}"
+      - name: Run Tessera CAL integration tests
+        working-directory: tessera
+        run: python -m pytest tests/test_cal_structural_integration.py -q
