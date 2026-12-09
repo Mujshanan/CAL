@@ -65,6 +65,7 @@ def run_demo(output_dir: str | Path) -> dict[str, Any]:
         manifest,
         {
             "solver": HERE / "adapter.py",
+            "verifier": HERE / "verifier.py",
             "policy": HERE / "policy.json",
             "configuration": HERE / "configuration.json",
         },
