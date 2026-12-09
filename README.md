@@ -1,7 +1,7 @@
 # CAL — Certified Automation Loop
 
 **Project:** open-source, headless Python verification library  
-**Status:** extraction foundation; implementation migration pending  
+**Status:** extraction development; destination validation pending  
 **Version line:** 0.1 development baseline  
 **License:** Apache-2.0
 
@@ -28,7 +28,7 @@ Other Python applications should be able to use CAL without depending on Tessera
 
 ## Current state
 
-This repository is being established as the canonical home for CAL. The current pull request establishes the repository foundation, architecture boundaries, migration inventory, and licensing. It does not yet contain the historical CAL implementation.
+This repository is being established as the canonical home for CAL. The current pull request establishes the repository foundation, architecture boundaries, migration inventory, and licensing. The extraction branch contains the CAL 0.19.0 package snapshot, the 0.10.0 external-assurance compatibility module, and the historical CAL test suite. Destination validation remains pending.
 
 - Historical CAL development exists on feature branches in [MovingSpace](https://github.com/Mujshanan/MovingSpace).
 - CAL 0.19.0 at commit 87e64cb7e8f894528a3edb905e3d922a93c4bec6 has been selected as the canonical extraction candidate.
