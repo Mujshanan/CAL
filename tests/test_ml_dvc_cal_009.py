@@ -1,25 +1,47 @@
+import json
+import shutil
+import subprocess
 from cal import TaskSpec, Verdict
 from examples.ml_dvc_cal_009.adapter import summarize_dataset
-from examples.ml_dvc_cal_009.run_demo import PROJECT, run_demo
+from examples.ml_dvc_cal_009.run_demo import PROJECT_TEMPLATE, run_demo
 from examples.ml_dvc_cal_009.verifier import DVCVerifier
 
-
-def _task():
+def _task(project=PROJECT_TEMPLATE):
     return TaskSpec(
-        task_id="dvc-cal-verifier-test",
-        operation="inspect_dvc_dataset",
+        task_id="dvc-cal-verifier-test", operation="inspect_dvc_dataset",
         inputs={
-            "dvc_project": str(PROJECT),
-            "stage": "prepare",
-            "output_rel": "dataset.csv",
-            "dependency_rel": "raw.csv",
+            "dvc_project": str(project), "stage": "prepare",
+            "output_rel": "dataset.csv", "dependency_rel": "raw.csv",
         },
     )
 
+def test_dvc_repro_executes_stage_and_binds_code_dependency(tmp_path):
+    project = tmp_path / "project"
+    shutil.copytree(PROJECT_TEMPLATE, project)
+    result = subprocess.run(["dvc", "repro"], cwd=project, check=True, capture_output=True, text=True)
+    lock = json.loads((project / "dvc.lock").read_text(encoding="utf-8"))
+    dependency_paths = {item["path"] for item in lock["stages"]["prepare"]["deps"]}
+    assert {"prepare.py", "raw.csv"} <= dependency_paths
+    assert (project / "dataset.csv").is_file()
+    assert "prepare" in result.stdout.lower() or "prepare" in result.stderr.lower()
+
+def test_dvc_repro_invalidates_cache_when_stage_code_changes(tmp_path):
+    project = tmp_path / "project"
+    shutil.copytree(PROJECT_TEMPLATE, project)
+    subprocess.run(["dvc", "repro"], cwd=project, check=True, capture_output=True, text=True)
+    before = json.loads((project / "dvc.lock").read_text(encoding="utf-8"))
+    before_hash = next(item["md5"] for item in before["stages"]["prepare"]["deps"] if item["path"] == "prepare.py")
+    script = project / "prepare.py"
+    script.write_text(script.read_text(encoding="utf-8") + "\n# cache invalidation probe\n", encoding="utf-8")
+    result = subprocess.run(["dvc", "repro"], cwd=project, check=True, capture_output=True, text=True)
+    after = json.loads((project / "dvc.lock").read_text(encoding="utf-8"))
+    after_hash = next(item["md5"] for item in after["stages"]["prepare"]["deps"] if item["path"] == "prepare.py")
+    assert after_hash != before_hash
+    assert "Running stage" in result.stdout
+    assert (project / "dataset.csv").read_bytes() == (project / "raw.csv").read_bytes()
 
 def test_dvc_lock_metadata_is_bound_to_cal_evidence(tmp_path):
     summary = run_demo(tmp_path)
-
     assert summary["execution_status"] == "SUCCEEDED"
     assert summary["verification_verdict"] == "PASS"
     assert summary["output"]["row_count"] == 4
@@ -28,37 +50,30 @@ def test_dvc_lock_metadata_is_bound_to_cal_evidence(tmp_path):
     assert summary["ledger_valid"] is True
     assert summary["run_closure_valid"] is True
     assert summary["incomplete_runs"] == 0
-
+    assert set(summary["output"]["dependency_hashes"]) == {"raw.csv", "prepare.py"}
 
 def test_dvc_verifier_rejects_tampered_reported_digest():
     output = summarize_dataset(_task().inputs)
     output["sha256"] = "0" * 64
-
     result = DVCVerifier().verify(_task(), output)
-
     assert result.verdict is Verdict.FAIL
     assert result.evidence["sha256_matches"] is False
-
 
 def test_dvc_verifier_rejects_tampered_dataset_summary():
     output = summarize_dataset(_task().inputs)
     output["row_count"] = 400
-
     result = DVCVerifier().verify(_task(), output)
-
     assert result.verdict is Verdict.FAIL
     assert result.evidence["row_count_matches"] is False
 
-
 def test_dvc_verifier_rejects_modified_materialized_file(tmp_path):
     output = summarize_dataset(_task().inputs)
-    dataset = PROJECT / "dataset.csv"
+    dataset = PROJECT_TEMPLATE / "dataset.csv"
     original = dataset.read_bytes()
     try:
         dataset.write_bytes(original + b"2,2,1\n")
         result = DVCVerifier().verify(_task(), output)
     finally:
         dataset.write_bytes(original)
-
     assert result.verdict is Verdict.FAIL
     assert result.evidence["dvc_output_md5_matches"] is False
