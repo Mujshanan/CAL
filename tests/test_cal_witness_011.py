@@ -1,5 +1,6 @@
 import hashlib
 import json
+from pathlib import Path
 
 from cal import Verdict
 from examples.cal_witness_011.builder import build_numerical_witness
@@ -45,12 +46,12 @@ def test_checker_rejects_invalid_dual_witness_even_with_updated_digest(tmp_path)
     package = _build(tmp_path)
     witness_path = package["witness_path"]
     manifest_path = package["manifest_path"]
-    witness = json.loads(open(witness_path, encoding="utf-8").read())
+    witness = json.loads(Path(witness_path).read_text(encoding="utf-8"))
     witness["model"]["dual_alphas"][0] += 0.5
     with open(witness_path, "w", encoding="utf-8") as stream:
         json.dump(witness, stream, sort_keys=True)
-    manifest = json.loads(open(manifest_path, encoding="utf-8").read())
-    manifest["witness_sha256"] = hashlib.sha256(open(witness_path, "rb").read()).hexdigest()
+    manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+    manifest["witness_sha256"] = hashlib.sha256(Path(witness_path).read_bytes()).hexdigest()
     with open(manifest_path, "w", encoding="utf-8") as stream:
         json.dump(manifest, stream, sort_keys=True)
 
