@@ -1,6 +1,6 @@
 # CAL extraction manifest 0.1
 
-**Status:** inventory and migration plan; no implementation copied by this PR.
+**Status:** inventory and migration plan; no historical implementation copied by this PR.
 
 ## Source repositories
 
@@ -48,7 +48,8 @@ Do not copy MovingSpace's mathematical research package, PEDAT proofs or numeric
 - No deletion, renaming or rewriting of MovingSpace branches or pull requests.
 - No changes to Tessera's current CAL pin or integration in this extraction foundation.
 - No import of domain-specific structural mechanics or MovingSpace research mathematics.
-- No licence is inferred from the source repository's pending licence metadata.
+- Do not infer the historical source's licence from repository visibility or metadata; review every imported component and preserve its applicable notices.
+- CAL-owned work in this destination repository is selected for Apache-2.0, as recorded in the root LICENSE and ownership/licensing gate. This selection does not override third-party licences.
 
 ## Completion checklist
 
@@ -57,7 +58,8 @@ Do not copy MovingSpace's mathematical research package, PEDAT proofs or numeric
 - [ ] CAL 0.10.0 compatibility requirements mapped.
 - [ ] CAL 0.19.0 dependency graph and feature status audited.
 - [ ] Draft PR history reconciled without losing unique work.
-- [ ] Licence and authorship decisions resolved.
+- [x] Owner's contributor statement recorded; Apache-2.0 selected for CAL-owned work.
+- [ ] Third-party source and dependency licence review completed.
 - [ ] Implementation imported with provenance.
 - [ ] Destination CI passes.
 - [ ] Tessera compatibility integration passes.
