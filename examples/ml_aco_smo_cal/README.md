@@ -19,7 +19,8 @@ python -m examples.ml_aco_smo_cal.run_demo --output-dir cal-ml-aco-smo-run
 pytest tests/test_ml_aco_smo_cal_example.py
 ```
 
-The demo uses only the Python standard library plus CAL itself.
+The demo uses only the Python standard library plus CAL itself. The repository CI runs the
+regression test together with the CAL package and compatibility checks.
 
 ## Scope and limitations
 
