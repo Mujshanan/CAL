@@ -71,7 +71,14 @@ def _candidate_manifest(project: Path) -> CandidateManifest:
     components["environment:dvc"] = hashlib.sha256(
         dvc_version.encode("utf-8")
     ).hexdigest()
-    return CandidateManifest(components, dependency_closure_complete=True)
+    components["environment:platform"] = hashlib.sha256(
+        platform.platform().encode("utf-8")
+    ).hexdigest()
+    return CandidateManifest(
+        components,
+        dependency_closure_complete=True,
+        scope="dvc-prepare-stage-and-cal-verification",
+    )
 
 
 def _candidate_evidence(candidate: CandidateManifest) -> EvidenceReference:
