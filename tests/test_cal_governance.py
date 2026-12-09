@@ -160,3 +160,12 @@ def test_override_event_tampering_is_detected(context):
 def test_version_manifest_rejects_missing_versions():
     with pytest.raises(ValueError):
         VersionManifest("1", "", "m", "s", "p", "v")
+
+def test_grants_property_returns_defensive_snapshot_for_process_adapters(context):
+    _, auth = context
+    grants = auth.grants
+    assert set(grants) == {"engineer-17"}
+    assert grants["engineer-17"] is auth.grants["engineer-17"]
+    grants.clear()
+    assert "engineer-17" in auth.grants
+
