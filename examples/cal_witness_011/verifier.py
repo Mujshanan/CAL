@@ -12,6 +12,7 @@ from cal import TaskSpec, Verdict, VerificationResult
 _FEATURES = ((0.0, 0.0), (0.0, 1.0), (1.0, 0.0), (1.0, 1.0))
 _LABELS = (-1, 1, 1, -1)
 _CLAIM_ID = "rbf-svm-four-point-kkt-numerical-witness/0.1"
+_KKT_LIMIT = 0.15
 
 
 def _sha256(path: Path) -> str:
@@ -44,6 +45,7 @@ def check_proof_package(manifest_path: str | Path, witness_path: str | Path) -> 
         manifest.get("claim_id") == _CLAIM_ID
         and witness.get("claim_id") == _CLAIM_ID
         and manifest.get("witness_file") == witness_file.name
+        and tolerance == _KKT_LIMIT
     )
     problem = witness.get("problem", {})
     problem_matches = (
@@ -54,7 +56,11 @@ def check_proof_package(manifest_path: str | Path, witness_path: str | Path) -> 
     numbers = [c_value, gamma, bias, tolerance, *alphas, *reported_scores]
     finite = all(math.isfinite(value) for value in numbers)
     dimensions = len(alphas) == 4 and len(reported_scores) == 4
-    if not (digest_matches and claim_matches and problem_matches and finite and dimensions):
+    positive_parameters = c_value > 0.0 and gamma > 0.0 and tolerance >= 0.0
+    if not (
+        digest_matches and claim_matches and problem_matches and finite
+        and dimensions and positive_parameters
+    ):
         return {
             "valid": False,
             "reason": "Digest, claim, problem, finite-value, or witness-dimension check failed.",
@@ -63,6 +69,7 @@ def check_proof_package(manifest_path: str | Path, witness_path: str | Path) -> 
             "problem_matches": problem_matches,
             "finite_values": finite,
             "dimensions_match": dimensions,
+            "positive_parameters": positive_parameters,
         }
 
     lower_violation = max(0.0, max(-value for value in alphas))
