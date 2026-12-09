@@ -1,0 +1,11 @@
+{
+  "policy_id": "dvc-cal-policy-0.1",
+  "allowed_operation": "inspect_dvc_dataset",
+  "scope": "execute",
+  "required_stage": "prepare",
+  "required_dataset_rows": 4,
+  "required_class_counts": {"-1": 2, "1": 2},
+  "verify_dvc_md5": true,
+  "verify_dataset_sha256": true,
+  "human_review_required_for_external_use": true
+}

@@ -1,0 +1,10 @@
+{
+  "experiment_id": "CAL-DVC-009",
+  "dvc_project": "examples/ml_dvc_cal_009/dvc_project",
+  "stage": "prepare",
+  "dependency": "raw.csv",
+  "output": "dataset.csv",
+  "dvc_lock_schema": "2.0",
+  "digest_algorithms": ["md5", "sha256"],
+  "dependencies": []
+}

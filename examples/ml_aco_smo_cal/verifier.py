@@ -58,7 +58,7 @@ class ACOSMOVerifier:
             return _fail("Model dimensions do not match the fixed four-row XOR contract.")
         if c_value not in c_grid or gamma not in gamma_grid:
             return _fail("Selected hyperparameters are outside the authorized task grids.")
-        if len(trace) != expected_trace_size or not isinstance(trace, list):
+        if not isinstance(trace, list) or len(trace) != expected_trace_size:
             return _fail("ACO trace length does not match the authorized ant/iteration budget.")
 
         lower_box = max(0.0, max(-alpha for alpha in alphas))
