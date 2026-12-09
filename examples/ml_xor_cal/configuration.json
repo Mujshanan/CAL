@@ -1,0 +1,9 @@
+{
+  "architecture": [2, 2, 1],
+  "activation": "sigmoid",
+  "optimizer": "stochastic_gradient_descent",
+  "seed": 0,
+  "epochs": 20000,
+  "learning_rate": 1.0,
+  "dataset": "four-row XOR truth table"
+}
