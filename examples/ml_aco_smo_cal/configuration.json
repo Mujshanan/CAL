@@ -1,13 +1,15 @@
 {
-  "experiment_id": "CAL-ML-002",
+  "experiment_id": "CAL-ML-008",
   "dataset": "XOR four-point binary classification",
   "kernel": "radial_basis_function",
   "training": "simplified Platt Sequential Minimal Optimization",
   "optimizer": "Ant Colony Optimization",
+  "verifier": "independent dual-variable reconstruction and KKT residual check",
   "seed": 17,
   "ants": 8,
   "iterations": 8,
   "C_grid": [0.5, 1, 2, 4, 8, 16],
   "gamma_grid": [0.25, 0.5, 1, 2, 4, 8],
+  "kkt_max_violation": 0.15,
   "dependencies": []
 }
