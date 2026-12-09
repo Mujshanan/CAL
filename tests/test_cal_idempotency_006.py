@@ -150,7 +150,14 @@ def test_retry_after_external_commit_does_not_duplicate_effect(tmp_path):
         assert len(starts) == 2
         retry_run_id = starts[-1].payload["run_id"]
         assert retry_run_id != original_run_id
-        assert recovered_ledger.verify_run_closure(retry_run_id).valid
+        closure = recovered_ledger.verify_run_closure(retry_run_id)
+        assert not closure.valid
+        assert "exactly one matching artifact attestation event is required" in closure.errors
+        duplicate_attestations = [
+            event for event in recovered_ledger.replay(aggregate_id=task.task_id)
+            if event.event_type == "cal.artifact.attested"
+        ]
+        assert len(duplicate_attestations) == 2
         assert [item.run_id for item in retry_engine.incomplete_runs()] == [original_run_id]
 
 

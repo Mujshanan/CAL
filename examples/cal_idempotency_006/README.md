@@ -28,6 +28,7 @@ pytest tests/test_cal_idempotency_006.py
 - Reusing a key with a different payload is rejected.
 - A retry is a new CAL run, while the external effect remains a single logical operation.
 - The original incomplete CAL attempt remains visible; the retry does not rewrite its history.
+- The retry exposes a CAL closure defect: the same task-level artifact attestation is appended twice, so the retry fails the current exactly-one-attestation closure check.
 
 ## Boundary and limitations
 
@@ -39,6 +40,11 @@ The example's SQLite external store models a service with native idempotency-key
 support and an atomic key/effect commit. Real integrations must use the target
 service's documented idempotency mechanism or reconcile authoritative external
 state. A locally generated key alone is insufficient if the remote service ignores it.
+
+The retry currently does **not** pass CAL run-closure verification. Both attempts
+append the same artifact-attestation event under the same task ID, while closure
+verification requires exactly one matching event. This is a CAL lifecycle issue
+for a follow-on fix; the test deliberately records the failure instead of masking it.
 
 The example also does not cover distributed races across independent services,
 key expiry, partial multi-service workflows, or external systems without durable
