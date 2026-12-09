@@ -1,0 +1,14 @@
+{
+  "schema": "2.0",
+  "stages": {
+    "prepare": {
+      "cmd": "python prepare.py",
+      "deps": [
+        {"path": "raw.csv", "md5": "fa6368d4ea83ebc3f3400e96129b08e7"}
+      ],
+      "outs": [
+        {"path": "dataset.csv", "md5": "fa6368d4ea83ebc3f3400e96129b08e7", "size": 38}
+      ]
+    }
+  }
+}
