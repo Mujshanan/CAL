@@ -31,8 +31,10 @@ Other Python applications should be able to use CAL without depending on Tessera
 This repository is being established as the canonical home for CAL. The current pull request establishes the repository foundation, architecture boundaries, migration inventory, and licensing. It does not yet contain the historical CAL implementation.
 
 - Historical CAL development exists on feature branches in [MovingSpace](https://github.com/Mujshanan/MovingSpace).
-- Tessera currently pins an older CAL implementation and uses its cal.external_assurance interface.
-- Source ownership has been self-attested by the repository owner; third-party material and dependency notices still require review.
+- CAL 0.19.0 at commit 87e64cb7e8f894528a3edb905e3d922a93c4bec6 has been selected as the canonical extraction candidate.
+- The source inventory and direct dependency review are recorded in [the source and dependency audit](docs/migration/CAL_SOURCE_AND_DEPENDENCY_AUDIT_0_1.md).
+- The initial scan found one runtime dependency, cryptography; no vendored third-party package was identified. Full provenance review of documentation and source history remains a release gate.
+- Tessera's existing cal.external_assurance integration comes from CAL 0.10.0 and is absent from 0.19.0. It must be reconciled separately; Tessera's current dependency pin remains unchanged.
 - The implementation, tests, and design history must be migrated and validated before CAL claims a usable release.
 - No production certification or independent correctness guarantee is claimed.
 
@@ -53,7 +55,7 @@ This repository is being established as the canonical home for CAL. The current 
 5. Bind decisions to explicit requirements, versions, identities, and content-addressed evidence.
 6. Preserve human authority for consequential engineering and operational approval.
 7. Make trust limitations explicit: hashes and hash chains are tamper-evident mechanisms, not proof of correctness, WORM storage, or protection against privileged rewriting.
-8. Keep optional network, remote-witness, and recovery capabilities separate from the minimal core.
+8. Keep optional network, remote-witness, and recovery capabilities separate.
 
 ## Development
 
@@ -69,6 +71,7 @@ The initial CI checks package import and test infrastructure only. It does not v
 - [Compatibility policy](docs/architecture/COMPATIBILITY_POLICY_0_1.md)
 - [Extraction and provenance manifest](docs/migration/EXTRACTION_MANIFEST_0_1.md)
 - [Source inventory](docs/migration/CAL_SOURCE_INVENTORY_0_2.md)
+- [Source and dependency audit](docs/migration/CAL_SOURCE_AND_DEPENDENCY_AUDIT_0_1.md)
 - [Branch lineage audit](docs/migration/CAL_BRANCH_LINEAGE_AUDIT_0_1.md)
 - [Ownership and licensing gate](docs/migration/OWNERSHIP_AND_LICENSING_GATE.md)
 - [Apache License 2.0](LICENSE)
