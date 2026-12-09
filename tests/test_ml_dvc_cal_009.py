@@ -3,7 +3,7 @@ import shutil
 import subprocess
 from cal import TaskSpec, Verdict
 from examples.ml_dvc_cal_009.adapter import summarize_dataset
-from examples.ml_dvc_cal_009.run_demo import PROJECT_TEMPLATE, run_demo
+from examples.ml_dvc_cal_009.run_demo import PROJECT_TEMPLATE, run_demo, _run_dvc_repro
 from examples.ml_dvc_cal_009.verifier import DVCVerifier
 
 def _task(project=PROJECT_TEMPLATE):
@@ -15,10 +15,15 @@ def _task(project=PROJECT_TEMPLATE):
         },
     )
 
-def test_dvc_repro_executes_stage_and_binds_code_dependency(tmp_path):
+def _project_copy(tmp_path):
     project = tmp_path / "project"
     shutil.copytree(PROJECT_TEMPLATE, project)
-    result = subprocess.run(["dvc", "repro"], cwd=project, check=True, capture_output=True, text=True)
+    (project / "dvc.lock").unlink(missing_ok=True)
+    return project
+
+def test_dvc_repro_executes_stage_and_binds_code_dependency(tmp_path):
+    project = _project_copy(tmp_path)
+    result = _run_dvc_repro(project)
     lock = json.loads((project / "dvc.lock").read_text(encoding="utf-8"))
     dependency_paths = {item["path"] for item in lock["stages"]["prepare"]["deps"]}
     assert {"prepare.py", "raw.csv"} <= dependency_paths
@@ -26,14 +31,13 @@ def test_dvc_repro_executes_stage_and_binds_code_dependency(tmp_path):
     assert "prepare" in result.stdout.lower() or "prepare" in result.stderr.lower()
 
 def test_dvc_repro_invalidates_cache_when_stage_code_changes(tmp_path):
-    project = tmp_path / "project"
-    shutil.copytree(PROJECT_TEMPLATE, project)
-    subprocess.run(["dvc", "repro"], cwd=project, check=True, capture_output=True, text=True)
+    project = _project_copy(tmp_path)
+    _run_dvc_repro(project)
     before = json.loads((project / "dvc.lock").read_text(encoding="utf-8"))
     before_hash = next(item["md5"] for item in before["stages"]["prepare"]["deps"] if item["path"] == "prepare.py")
     script = project / "prepare.py"
     script.write_text(script.read_text(encoding="utf-8") + "\n# cache invalidation probe\n", encoding="utf-8")
-    result = subprocess.run(["dvc", "repro"], cwd=project, check=True, capture_output=True, text=True)
+    result = _run_dvc_repro(project)
     after = json.loads((project / "dvc.lock").read_text(encoding="utf-8"))
     after_hash = next(item["md5"] for item in after["stages"]["prepare"]["deps"] if item["path"] == "prepare.py")
     assert after_hash != before_hash
