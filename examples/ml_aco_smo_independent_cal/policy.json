@@ -1,0 +1,17 @@
+{
+  "policy_id": "independent-svm-policy-0.1",
+  "allowed_operation": "optimize_train_svm",
+  "required_verification": "independent-rbf-svm-kkt-verifier/0.1",
+  "acceptance": {
+    "all_four_xor_labels_correct": true,
+    "dual_equality_residual_max": 1e-8,
+    "dual_box_constraint_violation_max": 1e-8,
+    "score_reconstruction_error_max": 1e-8,
+    "kkt_residual_max": 0.05
+  },
+  "limitations": [
+    "synthetic four-point XOR benchmark",
+    "approximate numerical KKT check",
+    "no out-of-sample generalization claim"
+  ]
+}
