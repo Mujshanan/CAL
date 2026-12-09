@@ -38,6 +38,8 @@ def _candidate_manifest(project: Path) -> CandidateManifest:
     """Bind the scoped DVC stage, CAL adapter, verifier, policy and runtime identity."""
     files = {
         "source:prepare.py": project / "prepare.py",
+        # Included in CAL candidate scope, but intentionally absent from dvc.yaml deps.
+        "source:helper.py": project / "helper.py",
         "data:raw.csv": project / "raw.csv",
         "pipeline:dvc.yaml": project / "dvc.yaml",
         "pipeline:dvc.lock": project / "dvc.lock",
