@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-import hashlib
+
+import shutil
 
 import pytest
 
@@ -13,13 +14,15 @@ from cal import (
 from examples.ml_dvc_cal_009.run_demo import (
     _candidate_evidence,
     _candidate_manifest,
-    _project_copy,
+    PROJECT_TEMPLATE,
     _run_dvc_repro,
 )
 
 
 def test_dvc_does_not_track_undeclared_import_but_cal_candidate_does(tmp_path):
-    project = _project_copy(tmp_path)
+    project = tmp_path / "project"
+    shutil.copytree(PROJECT_TEMPLATE, project)
+    (project / "dvc.lock").unlink(missing_ok=True)
     _run_dvc_repro(project)
 
     lock_before = (project / "dvc.lock").read_bytes()
