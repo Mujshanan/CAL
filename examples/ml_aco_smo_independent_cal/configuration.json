@@ -1,0 +1,15 @@
+{
+  "experiment": "CAL-ML-008",
+  "dataset": "four-point XOR",
+  "producer": "ACO hyperparameter search + simplified Platt SMO",
+  "verifier": "independent RBF decision reconstruction + approximate KKT checks",
+  "numeric_score_tolerance": 1e-8,
+  "kkt_residual_tolerance": 0.05,
+  "acceptance": {
+    "all_four_labels_correct": true,
+    "dual_equality_residual_max": 1e-8,
+    "dual_box_constraint_violation_max": 1e-8,
+    "score_reconstruction_error_max": 1e-8,
+    "kkt_residual_max": 0.05
+  }
+}
