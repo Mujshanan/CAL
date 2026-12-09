@@ -121,6 +121,7 @@ def train_smo(
     ]
     return {
         "support_vectors": support,
+        "dual_coefficients": [alpha[i] * labels[i] for i in range(count)],
         "bias": bias,
         "C": c_value,
         "gamma": gamma,
@@ -234,6 +235,8 @@ def optimize_and_train(inputs: Mapping[str, Any]) -> dict[str, Any]:
         "training_converged": final_model["converged"],
         "smo_iterations": final_model["iterations"],
         "support_vector_count": len(final_model["support_vectors"]),
+        "dual_coefficients": final_model["dual_coefficients"],
+        "bias": final_model["bias"],
     }
 
 
