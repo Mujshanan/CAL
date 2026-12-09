@@ -160,13 +160,23 @@ def run_demo(output_dir: str | Path) -> dict[str, Any]:
             authorization_event=authorization_event, artifact_attestation=attestation,
         )
         events = ledger.replay(aggregate_id=task.task_id)
-        run_id = next(event.payload["run_id"] for event in events if event.event_type == "cal.run.started")
+        run_start = next(event for event in events if event.event_type == "cal.run.started")
+        run_id = run_start.payload["run_id"]
+        candidate_event = next(event for event in events if event.event_type == "cal.candidate.manifested")
+        validity_event = next(event for event in events if event.event_type == "cal.evidence.validity")
+        candidate_binding_valid = (
+            candidate_event.payload.get("candidate_id") == candidate.candidate_id
+            and candidate_event.payload.get("input_hash") == run_start.payload.get("input_hash")
+            and validity_event.payload.get("candidate_id") == candidate.candidate_id
+            and validity_event.payload.get("input_hash") == run_start.payload.get("input_hash")
+        )
         summary = {
             "execution_status": record.execution.status.value,
             "verification_verdict": record.verification.verdict.value,
             "candidate_id": candidate.candidate_id,
             "candidate_component_count": len(candidate.components),
             "candidate_dependency_closure_complete": candidate.dependency_closure_complete,
+            "candidate_binding_valid": candidate_binding_valid,
             "evidence_validity": validity.status.value,
             "evidence_validity_reasons": list(validity.reasons),
             "output": record.execution.output,
