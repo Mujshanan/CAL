@@ -1,5 +1,5 @@
 {
-  "policy_id": "dvc-cal-policy-0.1",
+  "policy_id": "dvc-cal-policy-0.3",
   "allowed_operation": "inspect_dvc_dataset",
   "scope": "execute",
   "required_stage": "prepare",
@@ -7,5 +7,9 @@
   "required_class_counts": {"-1": 2, "1": 2},
   "verify_dvc_md5": true,
   "verify_dataset_sha256": true,
+  "require_candidate_identity": true,
+  "require_complete_scoped_dependency_inventory": true,
+  "reject_stale_evidence": true,
+  "reject_unknown_evidence": true,
   "human_review_required_for_external_use": true
 }
