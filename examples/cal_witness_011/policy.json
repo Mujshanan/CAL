@@ -1,0 +1,10 @@
+{
+  "policy_id": "numerical-witness-policy-0.1",
+  "allowed_operation": "build_numerical_witness",
+  "scope": "execute",
+  "claim_id": "rbf-svm-four-point-kkt-numerical-witness/0.1",
+  "kkt_max_violation": 0.15,
+  "require_dual_feasibility": true,
+  "require_prediction_reconstruction": true,
+  "human_review_required_for_external_use": true
+}

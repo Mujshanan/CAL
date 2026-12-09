@@ -1,0 +1,12 @@
+{
+  "experiment_id": "CAL-WITNESS-011",
+  "model": "four-point XOR RBF-SVM",
+  "optimizer": "ACO hyperparameter search",
+  "trainer": "simplified SMO",
+  "seed": 17,
+  "ants": 8,
+  "iterations": 8,
+  "kkt_max_violation": 0.15,
+  "certificate_type": "finite-precision numerical witness",
+  "dependencies": []
+}
