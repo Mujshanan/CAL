@@ -64,7 +64,7 @@ def check_proof_package(manifest_path: str | Path, witness_path: str | Path) -> 
         return {
             "valid": False,
             "reason": "Digest, claim, problem, finite-value, or witness-dimension check failed.",
-            "digest_matches": digest_matches,
+            "witness_digest_matches": digest_matches,
             "claim_matches": claim_matches,
             "problem_matches": problem_matches,
             "finite_values": finite,
