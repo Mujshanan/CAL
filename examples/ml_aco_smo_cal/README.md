@@ -1,4 +1,4 @@
-# CAL Experiment 002: ACO + SMO
+# CAL Experiment 002: ACO + SMO, with Experiment 008 verification
 
 A deliberately tiny, dependency-free binary-classification experiment demonstrating CAL's
 execution and evidence interfaces.
@@ -7,8 +7,27 @@ execution and evidence interfaces.
   parameter `C` and RBF-kernel `gamma`.
 - **SMO (Sequential Minimal Optimization)** trains the selected binary RBF-SVM by pairwise
   updates of Lagrange multipliers.
-- A separate verifier checks the four XOR labels and the training/search evidence.
 - CAL records authorization, execution, verification, and run closure in its evidence ledger.
+
+## Independent verification added in Experiment 008
+
+The verifier does not import the solver. It reconstructs the four training scores from the
+reported dual variables, labels, RBF kernel, and bias. It then checks:
+
+1. Reconstructed scores match the solver-reported scores.
+2. Predicted classes match the four declared XOR labels.
+3. SVM dual variables satisfy box constraints and the equality constraint.
+4. The independently calculated dual objective and maximum KKT residual are recorded.
+5. The KKT residual is no greater than the configured demonstration limit (0.15).
+6. The selected hyperparameters and ACO trace fit the authorized task grids and run budget.
+
+Regression tests tamper with reported scores, dual variables, and selected hyperparameters to
+confirm that the verifier rejects inconsistent evidence.
+
+This is an independent reconstruction of the supplied model parameters, not an independent
+reimplementation of the SMO optimizer and not a formal proof of global convergence. The verifier
+and solver share the declared four-row problem specification, so this is not a fully independent
+data provenance chain.
 
 ## Run
 
