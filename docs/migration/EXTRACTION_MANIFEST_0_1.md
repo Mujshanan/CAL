@@ -28,7 +28,7 @@ The full file/blob inventory, dependency review, and qualifications are in [CAL_
 | CAL-020 design | MovingSpace commit `cc6a2f8456109fc1d3e294c78b744b8ef5dccf57` | External execution admission design; not itself an implementation |
 | Tessera integration | Tessera main at audit time | Uses historical CAL 0.10.0 `cal.external_assurance` interface |
 
-The 0.19.0 package does not contain `cal.external_assurance`. Do not replace Tessera's current pin until a compatible adapter and end-to-end tests pass. Do not copy the 0.10.0 sidecar module blindly; first map its API dependencies against 0.19.0.
+The 0.19.0 package does not contain `cal.external_assurance`. Do not replace Tessera's current pin until a compatible adapter and end-to-end tests pass. The API comparison and migration gates are recorded in [CAL_COMPATIBILITY_MAP_0_1.md](CAL_COMPATIBILITY_MAP_0_1.md). The sidecar has not yet been ported or executed against 0.19.0.
 
 ## Extraction boundary
 
@@ -51,7 +51,7 @@ Exclude:
 - Development dependencies are pytest and ruff; build requirements are setuptools and wheel.
 - The source repository has no root LICENSE/NOTICE/COPYING file and its package metadata says licence decision pending.
 - The owner has approved Apache-2.0 for owner-authored CAL work in the destination repository.
-- The initial static inventory/import scan identified no vendored third-party package. This is not a substitute for full provenance review of docs, fixtures, generated files and source history.
+- The initial source-tree/import scan identified no vendored third-party package. This is not a substitute for full provenance review of docs, fixtures, generated files and source history.
 - Preserve upstream dependency notices where required; do not copy third-party code into CAL without a separate licence check.
 
 ## Migration method
@@ -79,8 +79,8 @@ Exclude:
 - [x] Direct runtime and development dependencies inventoried.
 - [x] Initial source-tree/import scan completed; no vendored package identified.
 - [x] Owner's contributor statement recorded; Apache-2.0 selected for CAL-owned work.
+- [x] Initial CAL 0.10.0-to-0.19.0 API dependency and behavior map documented.
 - [ ] Full provenance review of documentation, fixtures, generated files and historical source completed.
-- [ ] CAL 0.10.0 compatibility requirements mapped to 0.19.0.
 - [ ] Draft PR history reconciled without losing unique work.
 - [ ] Implementation imported with provenance.
 - [ ] Destination CI passes.
