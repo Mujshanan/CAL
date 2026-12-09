@@ -130,7 +130,7 @@ def test_dvc_verifier_rejects_modified_materialized_file(tmp_path):
     dataset = project / "dataset.csv"
     original = dataset.read_bytes()
     try:
-        dataset.write_bytes(original + b"2,2,1\\n")
+        dataset.write_bytes(original + b"tamper")
         result = DVCVerifier().verify(task, output)
     finally:
         dataset.write_bytes(original)
