@@ -1,0 +1,14 @@
+{
+  "policy_id": "aco-smo-demo-policy-0.1",
+  "allowed_operation": "optimize_train_svm",
+  "scope": "execute",
+  "dataset": "four-point XOR truth table",
+  "hyperparameter_search": "ACO over fixed C and RBF gamma grids",
+  "training_algorithm": "SMO",
+  "acceptance": {
+    "all_four_labels_correct": true,
+    "both_classes_present": true,
+    "SMO_reports_convergence": true
+  },
+  "human_review_required_for_external_use": true
+}
