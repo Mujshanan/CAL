@@ -64,13 +64,9 @@ def run_demo(output_dir: str | Path) -> dict[str, Any]:
     attestation = ArtifactAttestation.create(
         manifest,
         {
-            "adapter": HERE / "adapter.py",
-            "verifier": HERE / "verifier.py",
-            "dvc_yaml": PROJECT / "dvc.yaml",
-            "dvc_lock": PROJECT / "dvc.lock",
-            "prepare": PROJECT / "prepare.py",
-            "raw_dataset": PROJECT / "raw.csv",
-            "materialized_dataset": PROJECT / "dataset.csv",
+            "solver": HERE / "adapter.py",
+            "policy": HERE / "policy.json",
+            "configuration": HERE / "configuration.json",
         },
     )
     with EvidenceLedger(workspace / "cal-evidence.sqlite") as ledger:
