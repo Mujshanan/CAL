@@ -49,7 +49,8 @@ notices and do not import material with unclear provenance.
 - [x] Selected CAL package and test files imported into the destination branch.
 - [x] Source/destination blob comparison recorded for all 18 package modules and the legacy sidecar.
 - [x] Destination wheel build/install, tests, and lint pass on Python 3.11 and 3.12.
-- [x] Current Tessera CAL sidecar integration tests pass against the CAL extraction branch.
+- [x] Current Tessera CAL sidecar integration tests passed against the preceding CAL implementation head.
+- [ ] Fresh CI run after importing the original sidecar suite and adding validated authorization-history restoration.
 - [ ] Full provenance review of historical docs, fixtures, generated assets, and source history completed.
 - [ ] Independent legal review completed (not required for technical CI; remains an explicit external review limitation).
 - [ ] Release notes, supported API inventory, SBOM, and dependency-lock strategy completed.
