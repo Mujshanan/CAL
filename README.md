@@ -35,7 +35,7 @@ The standalone repository contains the selected CAL 0.19.0 source snapshot, the 
 - File-level source and destination blob identities are recorded in [the extraction provenance](docs/migration/EXTRACTION_PROVENANCE_0_19_0.md).
 - The selected source inventory and dependency review are recorded in [the source and dependency audit](docs/migration/CAL_SOURCE_AND_DEPENDENCY_AUDIT_0_1.md).
 - CI has passed on Python 3.11 and 3.12, including wheel build/install, tests, Ruff, and the current Tessera CAL sidecar integration tests.
-- The 17 inventoried historical CAL test modules and destination compatibility tests are included. This is not a claim that every test or development artifact from every historical branch has been migrated.
+- The 17 inventoried CAL 0.19.0 test modules and the original CAL 0.10.0 sidecar regression suite are included, alongside destination compatibility and authorization-restoration tests. This is not a claim that every test or development artifact from every historical branch has been migrated.
 - Tessera's dependency pin has not been changed. Its integration is tested against the CAL PR branch only.
 - This branch is an extraction candidate, not a published release or production certification.
 
