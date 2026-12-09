@@ -1,9 +1,12 @@
 """Read DVC stage metadata and bind materialized inputs and outputs to a CAL task."""
 from __future__ import annotations
 import hashlib
-import json
 from pathlib import Path
 from typing import Any
+from ruamel.yaml import YAML
+
+def _load_yaml(path: Path) -> dict[str, Any]:
+    return YAML(typ="safe").load(path.read_text(encoding="utf-8"))
 
 def _digest(path: Path, algorithm: str) -> str:
     digest = hashlib.new(algorithm)
@@ -17,8 +20,8 @@ def inspect_dvc_output(inputs: dict[str, Any]) -> dict[str, Any]:
     stage_name = str(inputs["stage"])
     output_rel = str(inputs["output_rel"])
     dependency_rel = str(inputs["dependency_rel"])
-    pipeline = json.loads((project / "dvc.yaml").read_text(encoding="utf-8"))
-    lock = json.loads((project / "dvc.lock").read_text(encoding="utf-8"))
+    pipeline = _load_yaml(project / "dvc.yaml")
+    lock = _load_yaml(project / "dvc.lock")
     stage_config = pipeline["stages"][stage_name]
     stage_lock = lock["stages"][stage_name]
     if output_rel not in stage_config.get("outs", []):
