@@ -2,10 +2,13 @@
 from __future__ import annotations
 import csv
 import hashlib
-import json
 from pathlib import Path
 from typing import Any
+from ruamel.yaml import YAML, YAMLError
 from cal import TaskSpec, Verdict, VerificationResult
+
+def _load_yaml(path: Path) -> dict[str, Any]:
+    return YAML(typ="safe").load(path.read_text(encoding="utf-8"))
 
 def _hash(path: Path, algorithm: str) -> str:
     digest = hashlib.new(algorithm)
@@ -15,7 +18,7 @@ def _hash(path: Path, algorithm: str) -> str:
     return digest.hexdigest()
 
 class DVCVerifier:
-    verifier_id = "example.dvc-lock-independent-verifier/0.2"
+    verifier_id = "example.dvc-lock-independent-verifier/0.3"
 
     def verify(self, task: TaskSpec, output: dict[str, Any]) -> VerificationResult:
         try:
@@ -23,8 +26,8 @@ class DVCVerifier:
             stage = str(task.inputs["stage"])
             output_rel = str(task.inputs["output_rel"])
             dependency_rel = str(task.inputs["dependency_rel"])
-            lock = json.loads((project / "dvc.lock").read_text(encoding="utf-8"))
-            pipeline = json.loads((project / "dvc.yaml").read_text(encoding="utf-8"))
+            lock = _load_yaml(project / "dvc.lock")
+            pipeline = _load_yaml(project / "dvc.yaml")
             stage_lock = lock["stages"][stage]
             stage_config = pipeline["stages"][stage]
             locked_out = next(item for item in stage_lock["outs"] if item["path"] == output_rel)
@@ -42,7 +45,7 @@ class DVCVerifier:
             for row in rows:
                 label = str(int(row["label"]))
                 counts[label] = counts.get(label, 0) + 1
-        except (KeyError, OSError, ValueError, TypeError, StopIteration, json.JSONDecodeError):
+        except (KeyError, OSError, ValueError, TypeError, StopIteration, YAMLError):
             return VerificationResult(
                 verdict=Verdict.FAIL, verifier_id=self.verifier_id,
                 reason="DVC metadata or materialized dataset is missing or malformed.", evidence={},
