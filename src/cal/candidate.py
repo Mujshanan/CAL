@@ -16,10 +16,11 @@ from .contracts import content_hash
 
 @dataclass(frozen=True, slots=True)
 class CandidateManifest:
-    """Immutable digest inventory for one candidate and its declared dependencies."""
+    """Immutable digest inventory for one named candidate assurance scope."""
 
     components: Mapping[str, str]
     dependency_closure_complete: bool = False
+    scope: str = "declared-components"
 
     def __post_init__(self) -> None:
         copied = dict(self.components)
@@ -36,6 +37,8 @@ class CandidateManifest:
                 raise ValueError(f"component {key!r} must have a lowercase SHA-256 digest")
         if not isinstance(self.dependency_closure_complete, bool):
             raise TypeError("dependency_closure_complete must be boolean")
+        if not isinstance(self.scope, str) or not self.scope.strip():
+            raise ValueError("scope must be a non-empty string")
         object.__setattr__(self, "components", MappingProxyType(copied))
 
     @property
@@ -43,6 +46,7 @@ class CandidateManifest:
         """Stable identity of this exact declared candidate manifest."""
         return content_hash({
             "schema_version": 1,
+            "scope": self.scope,
             "components": dict(self.components),
             "dependency_closure_complete": self.dependency_closure_complete,
         })
@@ -53,6 +57,7 @@ class CandidateManifest:
         files: Mapping[str, str | Path],
         *,
         dependency_closure_complete: bool = False,
+        scope: str = "declared-components",
     ) -> "CandidateManifest":
         """Build a manifest by hashing regular files under caller-chosen component keys."""
         if not files:
@@ -63,4 +68,4 @@ class CandidateManifest:
             if source.is_symlink() or not source.is_file():
                 raise ValueError(f"component {key!r} must be a regular, non-symlink file")
             digests[key] = hashlib.sha256(source.read_bytes()).hexdigest()
-        return cls(digests, dependency_closure_complete)
+        return cls(digests, dependency_closure_complete, scope)
