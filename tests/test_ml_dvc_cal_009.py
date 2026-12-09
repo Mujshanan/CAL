@@ -1,8 +1,10 @@
 import shutil
 from ruamel.yaml import YAML
-from cal import TaskSpec, Verdict
+from cal import EvidenceValidity, EvidenceValidityEvaluator, TaskSpec, Verdict
 from examples.ml_dvc_cal_009.adapter import summarize_dataset
-from examples.ml_dvc_cal_009.run_demo import PROJECT_TEMPLATE, run_demo, _run_dvc_repro
+from examples.ml_dvc_cal_009.run_demo import (
+    PROJECT_TEMPLATE, _candidate_evidence, _candidate_manifest, _run_dvc_repro, run_demo,
+)
 from examples.ml_dvc_cal_009.verifier import DVCVerifier
 
 
@@ -64,10 +66,31 @@ def test_dvc_repro_invalidates_cache_when_stage_code_changes(tmp_path):
     assert (project / "dataset.csv").read_bytes() == (project / "raw.csv").read_bytes()
 
 
+def test_cal_marks_prior_evidence_stale_after_dvc_stage_code_change(tmp_path):
+    project = _project_copy(tmp_path)
+    _run_dvc_repro(project)
+    previous = _candidate_manifest(project)
+    evidence = _candidate_evidence(previous)
+    script = project / "prepare.py"
+    script.write_text(
+        script.read_text(encoding="utf-8") + "\n# candidate identity change\n",
+        encoding="utf-8",
+    )
+    _run_dvc_repro(project)
+    current = _candidate_manifest(project)
+    result = EvidenceValidityEvaluator().evaluate(evidence, previous, current)
+    assert result.status is EvidenceValidity.STALE
+    assert "source:prepare.py" in result.changed_dependencies
+
+
 def test_dvc_lock_metadata_is_bound_to_cal_evidence(tmp_path):
     summary = run_demo(tmp_path)
     assert summary["execution_status"] == "SUCCEEDED"
     assert summary["verification_verdict"] == "PASS"
+    assert summary["candidate_id"]
+    assert summary["candidate_component_count"] >= 10
+    assert summary["candidate_dependency_closure_complete"] is True
+    assert summary["evidence_validity"] == "VALID"
     assert summary["output"]["row_count"] == 4
     assert summary["output"]["class_counts"] == {"-1": 2, "1": 2}
     assert all(summary["verification_evidence"].values())
@@ -107,7 +130,7 @@ def test_dvc_verifier_rejects_modified_materialized_file(tmp_path):
     dataset = project / "dataset.csv"
     original = dataset.read_bytes()
     try:
-        dataset.write_bytes(original + b"2,2,1\n")
+        dataset.write_bytes(original + b"2,2,1\\n")
         result = DVCVerifier().verify(task, output)
     finally:
         dataset.write_bytes(original)
