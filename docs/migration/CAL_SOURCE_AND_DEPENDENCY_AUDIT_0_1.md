@@ -110,11 +110,7 @@ The GitHub Actions are workflow dependencies, not Python runtime dependencies. F
 
 The historical CAL 0.10.0 source at commit `466d234358b5191636ee3a7625cbd2ec0891e88b` contains `src/cal/external_assurance.py` and `tests/test_cal_external_assurance.py`.
 
-The 0.19.0 snapshot does not contain `cal.external_assurance`. Tessera currently uses this older sidecar interface. Therefore:
-- Do not silently replace Tessera's 0.10.0 dependency with 0.19.0.
-- Do not copy the 0.10.0 sidecar module blindly into 0.19.0; its dependencies on contracts, authorization, and ledger APIs must be checked against the newer implementation.
-- Treat the legacy external-assurance interface as a compatibility workstream with explicit API mapping, adapter tests, and Tessera end-to-end tests.
-- Keep the current Tessera pin unchanged until that workstream passes.
+The 0.19.0 snapshot does not contain `cal.external_assurance`. The destination extraction branch therefore retains the 0.10.0 module as a separate compatibility surface. A defensive `AuthorizationService.grants` property was added to satisfy the existing adapter's public interface. The direct CAL protocol regression and the current Tessera integration test suite pass against the CAL PR head. Tessera's dependency pin remains unchanged; these tests validate the proposed branch without changing Tessera.
 
 The 0.10.0 baseline contains 10 CAL package files and 9 CAL-related test files. The 0.19.0 baseline contains 18 package files and 17 CAL-related test files.
 
@@ -147,9 +143,9 @@ Exclude:
 
 - No independent legal audit has been performed.
 - No dependency lock or software bill of materials has yet been generated.
-- No destination build, import, or test run has yet validated the imported implementation.
-- The 0.19.0 API has not yet been reconciled with Tessera's 0.10.0 sidecar.
+- Destination wheel build/install, tests, and Ruff pass on Python 3.11 and 3.12 for the current extraction PR head.
+- The legacy 0.10.0 sidecar module is retained and its current Tessera integration suite passes against the CAL PR head. This is a compatibility test, not a downstream dependency migration.
 - Optional network/witness services should remain optional capabilities; the minimal import path should be reviewed for unnecessary eager imports and dependency loading.
 - Hash chains and signatures provide integrity and attribution properties within their threat model; they do not by themselves prove domain correctness or guarantee immutable storage.
 
-**Decision:** CAL 0.19.0 is the selected canonical extraction candidate, subject to the compatibility and release gates above.
+**Decision:** CAL 0.19.0 remains the selected extraction candidate. The destination branch has passed its current package, test, lint, and Tessera sidecar CI checks. The provenance, licensing, API inventory, SBOM, threat-model, and release gates above remain applicable.
