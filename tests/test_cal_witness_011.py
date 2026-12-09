@@ -59,3 +59,15 @@ def test_checker_rejects_invalid_dual_witness_even_with_updated_digest(tmp_path)
 
     assert result["valid"] is False
     assert result["dual_constraints_ok"] is False
+
+def test_checker_rejects_inflated_tolerance(tmp_path):
+    package = _build(tmp_path)
+    manifest_path = Path(package["manifest_path"])
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["kkt_max_violation"] = 1000.0
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    result = check_proof_package(package["manifest_path"], package["witness_path"])
+
+    assert result["valid"] is False
+    assert result["claim_matches"] is False
