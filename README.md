@@ -75,3 +75,24 @@ The initial CI checks package import and test infrastructure only. It does not v
 - [Branch lineage audit](docs/migration/CAL_BRANCH_LINEAGE_AUDIT_0_1.md)
 - [Ownership and licensing gate](docs/migration/OWNERSHIP_AND_LICENSING_GATE.md)
 - [Apache License 2.0](LICENSE)
+
+
+## Historical implementation import
+
+This development branch imports the CAL 0.19.0 kernel from the MovingSpace
+source snapshot documented in
+`docs/migration/EXTRACTION_PROVENANCE_0_19_0.md`. It also retains the CAL
+0.10.0 `cal.external_assurance` API for downstream compatibility.
+
+The import is a development snapshot, not a release. The historical test suite
+is only partially imported at this stage. Do not use this branch as a release
+or update downstream dependency pins until destination CI, full test coverage,
+and Tessera integration tests pass.
+
+Install the development package with:
+
+```bash
+python -m pip install -e ".[dev]"
+python -m pytest
+ruff check src/cal tests
+```
