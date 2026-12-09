@@ -1,33 +1,39 @@
 # CAL 0.10.0 to 0.19.0 Compatibility Map 0.1
 
 **Date:** 2026-12-09  
-**Purpose:** prepare a safe compatibility migration; no source code is copied by this document.
+**Purpose:** record the compatibility surface retained in the standalone CAL extraction branch.
 
 ## 1. Fixed references
 
 | Role | Repository reference |
 |---|---|
-| Destination foundation | `Mujshanan/CAL`, branch `foundation/extraction-baseline-0.1` |
-| Selected core | `Mujshanan/MovingSpace` commit `87e64cb7e8f894528a3edb905e3d922a93c4bec6` (CAL 0.19.0) |
-| Legacy sidecar | `Mujshanan/MovingSpace` commit `466d234358b5191636ee3a7625cbd2ec0891e88b` (CAL 0.10.0) |
-| Current consumer pin | `Mujshanan/Tessera` `pyproject.toml`, optional extra `cal`, pinned to the legacy commit |
+| Destination | `Mujshanan/CAL`, draft branch `extraction/cal-0.19.0-apache` |
+| Selected core | `Mujshanan/MovingSpace@87e64cb7e8f894528a3edb905e3d922a93c4bec6` (CAL 0.19.0) |
+| Legacy sidecar | `Mujshanan/MovingSpace@466d234358b5191636ee3a7625cbd2ec0891e88b` (CAL 0.10.0) |
+| Current consumer pin | `Mujshanan/Tessera` `pyproject.toml`, optional extra `cal`, still pinned to the legacy source commit |
 
-The 0.10.0 sidecar file is `src/cal/external_assurance.py`; its dedicated regression suite is `tests/test_cal_external_assurance.py`. The sidecar protocol identifier is `cal.external-assurance/1`.
+The legacy sidecar is `src/cal/external_assurance.py`, with protocol
+`cal.external-assurance/1`. The original regression suite is
+`tests/test_cal_external_assurance.py`.
 
 ## 2. API dependency map
 
-| Legacy sidecar dependency | 0.19.0 location | Initial assessment |
+| Legacy sidecar dependency | 0.19.0 location | Destination status |
 |---|---|---|
-| `TaskSpec`, `Verdict`, `content_hash` | `cal.contracts` and package exports | Present; the inspected 0.10.0 and 0.19.0 `contracts.py` files have the same Git blob SHA (`31a6e784e38937a59e11521d2b383506ddbc50f0`). |
-| `ArtifactAttestation.create`, `ArtifactDigest` fields and `_payload` | `cal.attestation` | Present in 0.19.0. Confirm exact historical blob identity and exercise path/trust-root cases in the destination test run. |
+| `TaskSpec`, `Verdict`, `content_hash` | `cal.contracts` and package exports | Present; the contracts source blob is identical across the two snapshots. |
+| `ArtifactAttestation.create` and digest fields | `cal.attestation` | Present; exercised by original and destination protocol tests. |
 | `VersionManifest` | `cal.governance` | Present with the six version fields and `manifest_hash` property used by the sidecar. |
-| `AuthorizationGrant`, `AuthorizationService`, `AuthorizationEvent` | `cal.governance` | Present with the fields used by the sidecar. |
-| Authorization event restoration | `AuthorizationService._events` | The sidecar currently mutates this private list directly. Do not treat this as a stable public extension point. Add a validated public restoration method or a dedicated persistence adapter before declaring compatibility. |
-| `EvidenceLedger.append/replay/verify/close` | `cal.ledger` | Core ledger interface is present. Confirm close lifecycle and event replay behavior in an integration test. |
-| Ledger event fields `sequence`, `payload`, `event_hash` | `LedgerEvent` in `cal.ledger` | Present in the inspected 0.19.0 dataclass. |
-| `ExternalVerifier`, `ExternalAssuranceService`, `serve_stdio` | Missing from 0.19.0 | Must be restored as an explicitly versioned compatibility module or adapter. |
+| `AuthorizationGrant`, `AuthorizationService`, `AuthorizationEvent` | `cal.governance` | Present. |
+| Authorization event restoration | `AuthorizationService.restore_events` | Added as a validated public method. It accepts restoration only into an empty service and verifies event sequence, previous-event linkage, and event hashes. |
+| `EvidenceLedger.append/replay/verify/close` | `cal.ledger` | Present; exercised by durable restart and closure tests. |
+| Ledger event fields | `LedgerEvent` in `cal.ledger` | Present. |
+| `ExternalVerifier`, `ExternalAssuranceService`, `serve_stdio` | `cal.external_assurance` | Retained from the 0.10.0 source snapshot with protocol identifier unchanged. |
 
-## 3. Behavior that must remain stable
+The sidecar no longer writes directly to `AuthorizationService._events`.
+It converts persisted ledger payloads to `AuthorizationEvent` values and calls
+the validated public restoration method.
+
+## 3. Behavior preserved and tested
 
 The legacy sidecar is not merely an import alias. Its consumer-visible behavior includes:
 
@@ -40,50 +46,34 @@ The legacy sidecar is not merely an import alias. Its consumer-visible behavior 
 7. Verification of an admitted external result, including external system, adapter and run identity; a single-use admission; independent verifier verdict; and durable run-closure evidence.
 8. Process-isolated operation across two separate Python processes sharing the same ledger.
 
-These behaviors are asserted by the legacy `test_cal_external_assurance.py` suite. A successful import alone is not compatibility.
+The original 0.10.0 test module is imported into the destination and exercises durable restart, idempotency, trusted-root rejection, request-ID reuse rejection, and a two-process NDJSON round trip. Destination-specific tests exercise the Tessera request contract and authorization-history restoration. The current Tessera CAL structural integration tests also run against the CAL PR head in a read-only cross-repository CI job.
 
-## 4. Migration design
-
-Preferred approach:
+## 4. Migration design and limitations
 
 - Keep CAL 0.19.0 as the canonical core.
-- Reintroduce `cal.external_assurance` as a compatibility module, preserving protocol version 1.
-- Keep the public request/response schema unchanged initially.
-- Replace direct access to `AuthorizationService._events` with a validated public event-restoration API. The restoration operation must verify sequence continuity, previous-event linkage and event hashes before accepting persisted events.
+- Retain `cal.external_assurance` as a separate legacy compatibility module.
+- Preserve protocol version 1 and its current request/response contract.
 - Keep artifact path validation and verifier digest checks fail-closed.
-- Do not make Tessera depend on a private CAL module or internal database schema.
-- Keep the legacy adapter isolated from the core package's minimal import path where practical.
+- Keep the legacy adapter isolated from domain-specific structural logic.
+- Do not make Tessera depend on private CAL internals or internal database schema.
+- Treat this adapter as a tested compatibility surface, not a guarantee that every CAL 0.10.0 API or persisted format is supported by CAL 0.19.0.
 
-Do not silently alter the meaning of existing decisions, event types, hashes, request idempotency, or error codes as part of the first port. Any unavoidable change requires a protocol version decision and consumer migration plan.
+## 5. Validation status
 
-## 5. Required validation gates
+The last previously confirmed CI run on the implementation head passed:
+- the CAL test suite, wheel build/install, and Ruff on Python 3.11 and 3.12;
+- the Tessera CAL sidecar integration tests against the CAL PR head.
 
-### CAL destination
-- Import all 18 package files and 17 CAL-specific tests from the fixed 0.19.0 source snapshot with provenance.
-- Add the compatibility module and port the 0.10.0 sidecar tests.
-- Run the complete CAL test suite on Python 3.11 and 3.12.
-- Run the sidecar's subprocess/NDJSON tests on both supported Python versions.
-- Build a wheel and source distribution; install each into a clean environment and verify imports.
-- Confirm that importing `cal` does not start network services, spawn processes, or require optional external services.
+The original sidecar regression suite and the public authorization-history restoration API were added after that run. CI must pass on the updated branch head before this compatibility audit is considered closed.
 
-### Tessera consumer
-- Add an isolated test environment that installs CAL from the destination repository at the candidate commit.
-- Run the existing Tessera CAL integration tests without changing the current pin first.
-- Change the pin only in a separate Tessera PR after the compatibility candidate passes.
-- Verify an end-to-end external solver admission and independent result verification using the existing Tessera request contract.
+Tessera's dependency pin remains unchanged. Any downstream migration must be a separate, explicitly reviewed Tessera change.
 
-### Provenance and release
-- Record every source path, source blob SHA, destination path and destination blob SHA.
-- Preserve original source content for the initial import; keep adaptations in separate commits.
-- Complete documentation, fixture, generated-asset and source-history provenance review before public release.
-- Do not infer that source-repository CI proves destination CI.
+## 6. Remaining release gates
 
-## 6. Risks and unresolved checks
+- Complete the public API inventory and document supported imports.
+- Complete historical documentation, fixture, generated-asset, and source-history provenance review.
+- Generate an SBOM and decide the dependency-lock strategy.
+- Complete a production threat model and operational security review.
+- Keep all provider-independence, tamper-evidence, and correctness claims within the limits of the documented trust model.
 
-- The legacy sidecar reaches into the private `AuthorizationService._events` list; this is the clearest API design issue found so far.
-- The full old/new sidecar integration has not been executed against the selected 0.19.0 snapshot.
-- The Tessera repository metadata confirms its optional CAL pin, but a full inventory of every Tessera call site and integration test remains to be completed.
-- The 19 historical CAL design documents have not yet been individually reviewed for third-party text, diagrams, copied excerpts, or external asset provenance. Do not migrate them wholesale.
-- The historical MovingSpace repository map states that CAL licensing was pending at the time of that document. The destination Apache-2.0 approval applies to owner-authored CAL work only; it does not clear third-party material.
-
-**Decision:** the API surface appears sufficiently aligned to justify a controlled compatibility implementation, but no compatibility claim or Tessera pin change is authorized by this assessment.
+**Decision:** the 0.10.0 sidecar compatibility surface is restored and covered by historical and destination regression tests. It is not yet a published or production-certified interface.
