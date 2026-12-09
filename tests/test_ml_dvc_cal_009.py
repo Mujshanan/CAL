@@ -90,7 +90,10 @@ def test_dvc_lock_metadata_is_bound_to_cal_evidence(tmp_path):
     assert summary["candidate_id"]
     assert summary["candidate_component_count"] >= 10
     assert summary["candidate_dependency_closure_complete"] is True
+    assert summary["candidate_binding_valid"] is True
     assert summary["evidence_validity"] == "VALID"
+    assert "cal.candidate.manifested" in summary["event_types"]
+    assert "cal.evidence.validity" in summary["event_types"]
     assert summary["output"]["row_count"] == 4
     assert summary["output"]["class_counts"] == {"-1": 2, "1": 2}
     assert all(summary["verification_evidence"].values())
