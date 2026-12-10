@@ -36,15 +36,21 @@ class DVCDependencyComparison:
         return self.scan_resolved and not self.missing_from_dvc
 
 
-def _module_file(root: Path, module: str) -> Path | None:
+def _module_files(root: Path, module: str) -> list[Path]:
     if not module:
-        return None
+        return []
     relative = Path(*module.split("."))
-    candidates = (root / relative.with_suffix(".py"), root / relative / "__init__.py")
-    for candidate in candidates:
-        if candidate.is_file() and not candidate.is_symlink():
-            return candidate
-    return None
+    candidates = [root / relative.with_suffix(".py")]
+    parts = relative.parts
+    candidates.extend(
+        root.joinpath(*parts[:index]) / "__init__.py"
+        for index in range(1, len(parts))
+    )
+    candidates.append(root / relative / "__init__.py")
+    return [
+        candidate for candidate in candidates
+        if candidate.is_file() and not candidate.is_symlink()
+    ]
 
 
 def _resolve_import(node: ast.AST, current: Path, root: Path) -> list[Path]:
@@ -68,12 +74,10 @@ def _resolve_import(node: ast.AST, current: Path, root: Path) -> list[Path]:
         for alias in node.names:
             if alias.name != "*":
                 modules.append(".".join(part for part in (base, alias.name) if part))
-    resolved: list[Path] = []
+    resolved: set[Path] = set()
     for name in modules:
-        candidate = _module_file(root, name)
-        if candidate is not None:
-            resolved.append(candidate)
-    return resolved
+        resolved.update(_module_files(root, name))
+    return sorted(resolved)
 
 
 class _ImportVisitor(ast.NodeVisitor):
