@@ -5,10 +5,12 @@ engineering thresholds, equations, and professional decisions.
 """
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Mapping
+from json import loads as json_loads
 
 from .contracts import canonical_json
 from .ledger import EvidenceLedger, LedgerEvent
@@ -33,25 +35,26 @@ class EscalationValidation:
     errors: tuple[str, ...]
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, init=False)
 class EscalationEvent:
-    """Validated, immutable-by-copy representation of a generic escalation event."""
+    """Validated event whose canonical payload cannot be mutated after construction."""
 
-    data: Mapping[str, Any]
+    _canonical_payload: str
 
-    def __post_init__(self) -> None:
-        import json
-
-        copied = json.loads(canonical_json(dict(self.data)))
+    def __init__(self, data: Mapping[str, Any]) -> None:
+        copied = json_loads(canonical_json(dict(data)))
         result = validate_escalation_event(copied)
         if not result.valid:
             raise ValueError("invalid escalation event: " + "; ".join(result.errors))
-        object.__setattr__(self, "data", copied)
+        object.__setattr__(self, "_canonical_payload", canonical_json(copied))
+
+    @property
+    def data(self) -> Mapping[str, Any]:
+        """Return a fresh decoded copy; callers cannot mutate the validated event."""
+        return json_loads(self._canonical_payload)
 
     def to_dict(self) -> dict[str, Any]:
-        import json
-
-        return json.loads(canonical_json(dict(self.data)))
+        return json_loads(self._canonical_payload)
 
     @property
     def event_id(self) -> str:
@@ -136,17 +139,17 @@ def validate_escalation_event(data: Mapping[str, Any]) -> EscalationValidation:
         errors.append("sequence must be a positive integer")
     if not _is_timestamp(data["occurred_at"]):
         errors.append("occurred_at must be a timezone-aware ISO-8601 timestamp")
-    if data["scope"] not in _SCOPES:
+    if not isinstance(data["scope"], str) or data["scope"] not in _SCOPES:
         errors.append("scope is invalid")
     if data["scope"] == "CANDIDATE" and (
         not isinstance(data.get("candidate_id"), str) or not data["candidate_id"].strip()
     ):
         errors.append("candidate scope requires a non-empty candidate_id")
-    if data["disposition"] not in _DISPOSITIONS:
+    if not isinstance(data["disposition"], str) or data["disposition"] not in _DISPOSITIONS:
         errors.append("disposition is invalid")
-    if data["severity"] not in _SEVERITIES:
+    if not isinstance(data["severity"], str) or data["severity"] not in _SEVERITIES:
         errors.append("severity is invalid")
-    if data["workflow_action"] not in _ACTIONS:
+    if not isinstance(data["workflow_action"], str) or data["workflow_action"] not in _ACTIONS:
         errors.append("workflow_action is invalid")
 
     for key in ("candidate_manifest_sha256", "policy_manifest_sha256", "evidence_sha256"):
@@ -165,6 +168,8 @@ def validate_escalation_event(data: Mapping[str, Any]) -> EscalationValidation:
                 errors.append("metric names must be non-empty strings")
             if value is not None and type(value) not in (str, int, float, bool):
                 errors.append(f"metric {key!r} must be a scalar JSON value")
+            elif isinstance(value, float) and not math.isfinite(value):
+                errors.append(f"metric {key!r} must be finite")
 
     reason_codes = data.get("reason_codes", [])
     if (not isinstance(reason_codes, list)
@@ -176,11 +181,14 @@ def validate_escalation_event(data: Mapping[str, Any]) -> EscalationValidation:
     if not isinstance(review, Mapping):
         errors.append("human_review must be an object")
     else:
-        if review.get("status") not in {"NOT_REQUIRED", "PENDING", "COMPLETED"}:
+        status = review.get("status")
+        if not isinstance(status, str) or status not in {"NOT_REQUIRED", "PENDING", "COMPLETED"}:
             errors.append("human_review.status is invalid")
-        if review.get("decision") not in {
-            None, "ACCEPT", "REJECT", "REQUEST_CORRECTION", "AUTHORIZE_RERUN"
-        }:
+        decision = review.get("decision")
+        if decision is not None and (
+            not isinstance(decision, str)
+            or decision not in {"ACCEPT", "REJECT", "REQUEST_CORRECTION", "AUTHORIZE_RERUN"}
+        ):
             errors.append("human_review.decision is invalid")
         if review.get("reviewer") is not None and (
             not isinstance(review["reviewer"], str) or not review["reviewer"].strip()
