@@ -393,6 +393,47 @@ def append_escalation_event(
         for item in all_events
     ):
         raise ValueError("duplicate escalation event_id in CAL ledger")
+
+    supersedes_id = event.data.get("supersedes_event_id")
+    if supersedes_id is not None:
+        previous_record = next(
+            (
+                item for item in prior
+                if item.payload.get("event_id") == supersedes_id
+            ),
+            None,
+        )
+        if previous_record is None:
+            raise ValueError("recovery event must supersede a recorded event in this run")
+        previous_event = EscalationEvent(previous_record.payload)
+        if any(
+            item.sequence > previous_record.sequence
+            and item.event_type == "cal.escalation"
+            and (
+                item.payload.get("candidate_id") == previous_record.payload.get("candidate_id")
+                if previous_record.payload.get("scope") == "CANDIDATE"
+                else item.payload.get("scope") == previous_record.payload.get("scope")
+            )
+            for item in prior
+        ):
+            raise ValueError("recovery event cannot supersede an already superseded event")
+        approval_record = next(
+            (
+                item for item in existing
+                if item.event_type == "cal.human_approval"
+                and item.payload.get("escalation_event_id") == supersedes_id
+            ),
+            None,
+        )
+        if approval_record is None:
+            raise ValueError("recovery requires a recorded human approval")
+        approval = HumanApproval(**approval_record.payload)
+        valid, errors = validate_escalation_recovery(
+            previous_event, event, approval
+        )
+        if not valid:
+            raise ValueError("recovery rejected: " + "; ".join(errors))
+
     return ledger.append(
         event_type="cal.escalation",
         aggregate_id=event.run_id,
