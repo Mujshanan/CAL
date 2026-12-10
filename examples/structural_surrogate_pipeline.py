@@ -188,8 +188,8 @@ def run_gated_surrogate_pipeline(
         def get_reference() -> dict[str, Any]:
             nonlocal reference_cache, reference_calls
             if reference_cache is None:
-                reference_cache = reference_fn(spec)
                 reference_calls += 1
+                reference_cache = reference_fn(spec)
             return reference_cache
 
         if spec.contact_valid:
@@ -219,14 +219,52 @@ def run_gated_surrogate_pipeline(
             required_quantities=spec.required_quantities,
             witnesses=tuple(witnesses),
         ))
+        # Bind every witness to the step contract and to the surrogate's actual output.
+        contract_invalid = any(
+            q not in spec.allowable_bounds
+            or not math.isfinite(float(spec.allowable_bounds.get(q, float("nan"))))
+            or float(spec.allowable_bounds.get(q, 0.0)) <= 0.0
+            for q in spec.required_quantities
+        )
+        witness_mismatch = False
+        for witness in witnesses:
+            q = witness.quantity
+            if q in spec.required_quantities:
+                expected_bound = spec.allowable_bounds.get(q)
+                predicted = pred_values.get(q)
+                if (
+                    expected_bound is None
+                    or float(witness.allowable_bound) != float(expected_bound)
+                    or witness.unit != spec.units.get(q, "")
+                    or predicted is None
+                    or not math.isclose(
+                        float(witness.predicted_value), float(predicted),
+                        rel_tol=1e-12, abs_tol=1e-15
+                    )
+                ):
+                    witness_mismatch = True
+        if contract_invalid or witness_mismatch:
+            gate = QuantityGateVerdict(
+                "ABSTAIN",
+                normalized_errors=gate.normalized_errors,
+                failed_quantities=gate.failed_quantities,
+                missing_quantities=gate.missing_quantities,
+                reasons=("step_contract_or_witness_binding_mismatch",),
+            )
         if not spec.contact_valid:
             raw_verdict, abstain_reason = "ABSTAIN", "invalid_contact_or_regime"
+        elif contract_invalid or witness_mismatch:
+            raw_verdict, abstain_reason = "ABSTAIN", "step_contract_or_witness_binding_mismatch"
         else:
             raw_verdict, abstain_reason = gate.verdict, None
 
-        delta_slack, delta_drift = _compute_horizon_deltas(
-            gate.normalized_errors, spec.regime, spec.regime_ceiling_exceeded, horizon_policy
-        )
+        try:
+            delta_slack, delta_drift = _compute_horizon_deltas(
+                gate.normalized_errors, spec.regime, spec.regime_ceiling_exceeded, horizon_policy
+            )
+        except (TypeError, ValueError):
+            raw_verdict, abstain_reason = "ABSTAIN", "invalid_regime_coordinates"
+            delta_slack, delta_drift = 0.0, 0.0
         projected_slack = max(0.0, slack_before - delta_slack)
         projected_drift = drift_before + delta_drift
         horizon_breached = (
