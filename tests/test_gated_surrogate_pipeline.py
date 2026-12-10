@@ -167,3 +167,56 @@ def test_two_member_truss_reference_is_finite_and_positive():
     )
     assert set(result["values"]) == {"u", "M", "V"}
     assert all(value > 0.0 for value in result["values"].values())
+
+
+def test_witness_cannot_expand_step_allowable_bound():
+    calls = {"reference": 0}
+
+    def surrogate(_):
+        return {
+            "values": {"u": 1.0},
+            "witnesses": [witness(error=0.01, bound=0.2)],
+        }
+
+    def reference(_):
+        calls["reference"] += 1
+        return {"values": {"u": 9.0}}
+
+    results, log = run_gated_surrogate_pipeline([spec()], surrogate, reference)
+    assert results[0]["verdict"] == "ABSTAIN"
+    assert results[0]["values"]["u"] == 9.0
+    assert calls["reference"] == 1
+    assert log[0]["abstain_reason"] == "step_contract_or_witness_binding_mismatch"
+
+
+def test_invalid_contact_skips_surrogate_and_uses_reference():
+    calls = {"surrogate": 0, "reference": 0}
+
+    def surrogate(_):
+        calls["surrogate"] += 1
+        return {"values": {"u": 1.0}, "witnesses": [witness()]}
+
+    def reference(_):
+        calls["reference"] += 1
+        return {"values": {"u": 0.5}}
+
+    results, _ = run_gated_surrogate_pipeline(
+        [spec(contact_valid=False)], surrogate, reference
+    )
+    assert results[0]["verdict"] == "ABSTAIN"
+    assert calls == {"surrogate": 0, "reference": 1}
+
+
+def test_reference_failure_is_not_reported_as_success():
+    def surrogate(_):
+        return {"values": {"u": 1.0}, "witnesses": []}
+
+    def reference(_):
+        raise RuntimeError("reference unavailable")
+
+    results, log = run_gated_surrogate_pipeline([spec()], surrogate, reference)
+    assert results[0]["verdict"] == "ABSTAIN"
+    assert results[0]["solver_used"] == "none"
+    assert results[0]["fallback_status"] == "failed"
+    assert "reference unavailable" in log[0]["fallback_error"]
+    assert log[0]["reference_call_count"] == 1
