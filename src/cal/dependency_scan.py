@@ -20,6 +20,9 @@ class DependencyScanResult:
     unresolved_dynamic_imports: tuple[str, ...]
     syntax_errors: tuple[str, ...]
     unresolved_imports: tuple[str, ...] = ()
+    local_imports: tuple[str, ...] = ()
+    stdlib_imports: tuple[str, ...] = ()
+    external_imports: tuple[str, ...] = ()
 
     @property
     def statically_resolved(self) -> bool:
@@ -48,15 +51,27 @@ def _module_files(roots: tuple[Path, ...], module: str) -> list[Path]:
     if not module:
         return []
     relative = Path(*module.split("."))
-    candidates: list[Path] = []
+    found: set[Path] = set()
     for root in roots:
-        candidates.append(root / relative.with_suffix(".py"))
-        candidates.append(root / relative / "__init__.py")
-    found = {
-        candidate.resolve()
-        for candidate in candidates
-        if candidate.is_file() and not candidate.is_symlink()
-    }
+        for candidate in (
+            root / relative.with_suffix(".py"),
+            root / relative / "__init__.py",
+        ):
+            if not candidate.is_file():
+                continue
+            # Do not follow symlinked files or parent directories outside the
+            # declared import root when constructing the source inventory.
+            current = candidate
+            unsafe = False
+            while current != root and root in current.parents:
+                if current.is_symlink():
+                    unsafe = True
+                    break
+                current = current.parent
+            resolved = candidate.resolve()
+            if unsafe or (resolved != root and root not in resolved.parents):
+                continue
+            found.add(resolved)
     return sorted(found)
 
 
@@ -188,6 +203,9 @@ def scan_python_imports(
     dynamic: set[str] = set()
     syntax_errors: set[str] = set()
     unresolved: set[str] = set()
+    local_imports: set[str] = set()
+    stdlib_imports: set[str] = set()
+    external_imports: set[str] = set()
 
     def record_import(node: ast.AST, source: Path) -> None:
         location = f"{source.relative_to(root).as_posix()}:{getattr(node, 'lineno', 0)}"
@@ -208,6 +226,7 @@ def scan_python_imports(
                 unresolved.add(f"{location}: ambiguous local import {name}")
                 continue
             if local:
+                local_imports.add(name)
                 pending.extend(_include_package_initializers(local, search_roots))
                 if isinstance(node, ast.ImportFrom):
                     for alias in node.names:
@@ -218,12 +237,17 @@ def scan_python_imports(
                         if len(candidates) > 1:
                             unresolved.add(f"{location}: ambiguous local import {submodule}")
                         elif candidates:
+                            local_imports.add(submodule)
                             pending.extend(
                                 _include_package_initializers(candidates, search_roots)
                             )
                 continue
             top = name.split(".")[0] if name else ""
-            if not is_relative and (top in sys.stdlib_module_names or top in external):
+            if not is_relative and top in sys.stdlib_module_names:
+                stdlib_imports.add(name)
+                continue
+            if not is_relative and top in external:
+                external_imports.add(name)
                 continue
             unresolved.add(f"{location}: unresolved import {name or '<empty>'}")
 
@@ -260,6 +284,9 @@ def scan_python_imports(
         unresolved_dynamic_imports=tuple(sorted(dynamic)),
         syntax_errors=tuple(sorted(syntax_errors)),
         unresolved_imports=tuple(sorted(unresolved)),
+        local_imports=tuple(sorted(local_imports)),
+        stdlib_imports=tuple(sorted(stdlib_imports)),
+        external_imports=tuple(sorted(external_imports)),
     )
 
 
