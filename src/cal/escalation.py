@@ -125,7 +125,7 @@ def validate_escalation_event(data: Mapping[str, Any]) -> EscalationValidation:
     }
     unknown = set(data) - allowed
     if unknown:
-        return EscalationValidation(False, tuple(f"unknown field: {key}" for key in sorted(unknown)))
+        return EscalationValidation(False, tuple(f"unknown field: {key}" for key in sorted(unknown, key=str)))
 
     required = (
         "schema_version", "event_id", "sequence", "occurred_at", "run_id",
@@ -199,8 +199,12 @@ def validate_escalation_event(data: Mapping[str, Any]) -> EscalationValidation:
         unknown_review = set(review) - allowed_review
         if unknown_review:
             errors.extend(
-                f"unknown human_review field: {key}" for key in sorted(unknown_review)
+                f"unknown human_review field: {key}"
+                for key in sorted(unknown_review, key=str)
             )
+        for key in ("status", "decision", "reviewer", "timestamp"):
+            if key not in review:
+                errors.append(f"missing human_review field: {key}")
         status = review.get("status")
         if not isinstance(status, str) or status not in {"NOT_REQUIRED", "PENDING", "COMPLETED"}:
             errors.append("human_review.status is invalid")
