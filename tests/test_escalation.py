@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import json
+from pathlib import Path
 
 import pytest
 
@@ -253,3 +255,13 @@ def test_transition_rejects_unhashable_action():
     event = EscalationEvent(event_data())
     result = validate_escalation_transition(event, [])
     assert not result.allowed
+
+
+
+def test_published_json_schema_is_valid_json_and_declares_core_fields():
+    schema_path = Path(__file__).parents[1] / "schemas" / "escalation-event.schema.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    assert schema["$schema"].endswith("2020-12/schema")
+    assert "disposition" in schema["properties"]
+    assert "severity" in schema["properties"]
+    assert "workflow_action" in schema["properties"]
