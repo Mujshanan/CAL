@@ -120,6 +120,7 @@ from cal import (
     append_escalation_event,
     HumanApproval,
     append_human_approval,
+    validate_escalation_recovery,
 )
 
 ledger = EvidenceLedger("cal-evidence.sqlite")
@@ -145,5 +146,7 @@ append_human_approval(
     policy_manifest_sha256=policy_hash,
 )
 ```
+
+A recovery event must reference the event it supersedes. CAL requires the prior event and an event-bound engineer approval to be recorded before accepting a recovery event. A hard-stop recovery requires `AUTHORIZE_RERUN`; it never edits or erases the original disposition.
 
 This is an experimental contract, not a complete identity, authorization, digital-signature, or professional-licensure system. The caller must authenticate reviewers and authorize approval actions. The SQLite ledger is tamper-evident under its documented threat model, not WORM storage. Per-run event sequencing assumes a single writer; concurrent workflow hosts must serialize event creation.
