@@ -136,6 +136,7 @@ def test_info_event_can_continue():
 
 def test_human_approval_is_bound_to_candidate_evidence_and_policy():
     approval = HumanApproval(
+        escalation_event_id="ESC-0001",
         candidate_manifest_sha256=digest("a"),
         evidence_sha256=digest("d"),
         policy_manifest_sha256=digest("b"),
@@ -208,7 +209,9 @@ def test_non_finite_metric_is_rejected():
 
 def test_human_approval_is_recorded_as_separate_ledger_event(tmp_path):
     ledger = EvidenceLedger(tmp_path / "events.sqlite")
+    append_escalation_event(ledger, EscalationEvent(event_data()))
     approval = HumanApproval(
+        escalation_event_id="ESC-0001",
         candidate_manifest_sha256=digest("a"),
         evidence_sha256=digest("d"),
         policy_manifest_sha256=digest("b"),
@@ -265,3 +268,50 @@ def test_published_json_schema_is_valid_json_and_declares_core_fields():
     assert "disposition" in schema["properties"]
     assert "severity" in schema["properties"]
     assert "workflow_action" in schema["properties"]
+
+
+
+def test_approval_cannot_reference_unrecorded_escalation(tmp_path):
+    ledger = EvidenceLedger(tmp_path / "events.sqlite")
+    approval = HumanApproval(
+        escalation_event_id="ESC-NOT-RECORDED",
+        candidate_manifest_sha256=digest("a"),
+        evidence_sha256=digest("d"),
+        policy_manifest_sha256=digest("b"),
+        decision="ACCEPT",
+        reviewer="licensed-engineer-id",
+        timestamp=datetime.now(timezone.utc).isoformat(),
+    )
+    with pytest.raises(ValueError, match="not recorded"):
+        append_human_approval(
+            ledger,
+            run_id="run-001",
+            approval=approval,
+            candidate_manifest_sha256=digest("a"),
+            evidence_sha256=digest("d"),
+            policy_manifest_sha256=digest("b"),
+        )
+    assert ledger.replay() == ()
+
+
+def test_approval_cannot_be_reused_after_escalation_evidence_changes(tmp_path):
+    ledger = EvidenceLedger(tmp_path / "events.sqlite")
+    append_escalation_event(ledger, EscalationEvent(event_data()))
+    approval = HumanApproval(
+        escalation_event_id="ESC-0001",
+        candidate_manifest_sha256=digest("a"),
+        evidence_sha256=digest("d"),
+        policy_manifest_sha256=digest("b"),
+        decision="ACCEPT",
+        reviewer="licensed-engineer-id",
+        timestamp=datetime.now(timezone.utc).isoformat(),
+    )
+    with pytest.raises(ValueError, match="recorded escalation event"):
+        append_human_approval(
+            ledger,
+            run_id="run-001",
+            approval=approval,
+            candidate_manifest_sha256=digest("a"),
+            evidence_sha256=digest("e"),
+            policy_manifest_sha256=digest("b"),
+        )
