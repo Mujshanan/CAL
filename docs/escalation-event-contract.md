@@ -58,7 +58,7 @@ A candidate-level `FAIL` does not by itself require stopping an otherwise valid 
 
 ## Human review and approval
 
-A review decision is a separate event/state transition, not a computational disposition. Any approval must bind to the exact candidate-manifest digest and the evidence/policy versions reviewed. A changed candidate, loading, material, solver configuration, acceptance criterion, or governing policy invalidates the previous approval unless a domain-specific recertification policy explicitly establishes continued validity.
+A review decision is a separate event/state transition, not a computational disposition. Any approval must reference a previously recorded escalation event in the same run and bind to that event's exact candidate-manifest, evidence, and policy-manifest digests. An approval that references an unknown event or supplies hashes that differ from the recorded event is rejected. A changed candidate, loading, material, solver configuration, acceptance criterion, or governing policy invalidates the previous approval unless a domain-specific recertification policy explicitly establishes continued validity.
 
 An override may authorize a controlled rerun or resolve a workflow hold. It must not rewrite a failed mandatory check as `PASS` or silently bypass governing code/legal requirements.
 
