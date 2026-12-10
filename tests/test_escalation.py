@@ -1,0 +1,181 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+import pytest
+
+from cal.escalation import (
+    EscalationEvent,
+    HumanApproval,
+    append_escalation_event,
+    validate_escalation_event,
+    validate_escalation_transition,
+    validate_human_approval,
+)
+from cal.ledger import EvidenceLedger
+
+
+def digest(char: str) -> str:
+    return char * 64
+
+
+def event_data(**updates):
+    data = {
+        "schema_version": "1.0",
+        "event_id": "ESC-0001",
+        "sequence": 1,
+        "occurred_at": "2026-12-10T12:00:00Z",
+        "run_id": "run-001",
+        "candidate_id": "candidate-001",
+        "scope": "CANDIDATE",
+        "rule_id": "ESC-NEAR-LIMIT",
+        "policy_id": "ESC-001",
+        "policy_version": "1.0.0",
+        "disposition": "PASS",
+        "severity": "SOFT_HOLD",
+        "workflow_action": "REQUIRE_ENGINEER_REVIEW",
+        "candidate_manifest_sha256": digest("a"),
+        "policy_manifest_sha256": digest("b"),
+        "threshold_manifest_sha256": digest("c"),
+        "evidence_sha256": digest("d"),
+        "metrics": {"max_utilization": 0.94, "resets": 1},
+        "reason_codes": ["NEAR_LIMIT_EXACT_CONFIRMED"],
+        "required_action": "Engineer review required",
+        "human_review": {
+            "status": "PENDING",
+            "decision": None,
+            "reviewer": None,
+            "timestamp": None,
+            "approval_candidate_manifest_sha256": None,
+        },
+        "supersedes_event_id": None,
+    }
+    data.update(updates)
+    return data
+
+
+def test_valid_pass_can_be_soft_held():
+    result = validate_escalation_event(event_data())
+    assert result.valid
+    event = EscalationEvent(event_data())
+    assert event.disposition if hasattr(event, "disposition") else event.data["disposition"] == "PASS"
+
+
+def test_hard_stop_cannot_allow_continue():
+    data = event_data(
+        severity="HARD_STOP",
+        workflow_action="CONTINUE",
+        human_review={**event_data()["human_review"], "status": "PENDING"},
+    )
+    result = validate_escalation_event(data)
+    assert not result.valid
+    assert any("HARD_STOP" in error for error in result.errors)
+
+
+def test_soft_hold_requires_engineer_review_and_pending_status():
+    data = event_data(
+        workflow_action="CONTINUE",
+        human_review={**event_data()["human_review"], "status": "NOT_REQUIRED"},
+    )
+    result = validate_escalation_event(data)
+    assert not result.valid
+
+
+def test_candidate_scope_requires_candidate_id():
+    data = event_data()
+    data.pop("candidate_id")
+    assert not validate_escalation_event(data).valid
+
+
+def test_rejects_malformed_hash_and_timestamp():
+    data = event_data(candidate_manifest_sha256="bad", occurred_at="yesterday")
+    result = validate_escalation_event(data)
+    assert not result.valid
+    assert any("candidate_manifest_sha256" in error for error in result.errors)
+    assert any("occurred_at" in error for error in result.errors)
+
+
+def test_rejects_unknown_disposition_and_nested_metric():
+    data = event_data(disposition="MAYBE", metrics={"bad": {"nested": True}})
+    result = validate_escalation_event(data)
+    assert not result.valid
+    assert any("disposition" in error for error in result.errors)
+    assert any("scalar" in error for error in result.errors)
+
+
+def test_soft_hold_cannot_transition_to_continue():
+    event = EscalationEvent(event_data())
+    result = validate_escalation_transition(event, "CONTINUE")
+    assert not result.allowed
+
+
+def test_hard_stop_cannot_transition_to_continue():
+    data = event_data(
+        severity="HARD_STOP",
+        workflow_action="PAUSE_BATCH",
+        scope="BATCH",
+        candidate_id=None,
+        disposition="ABSTAIN",
+    )
+    event = EscalationEvent(data)
+    assert not validate_escalation_transition(event, "CONTINUE").allowed
+
+
+def test_info_event_can_continue():
+    data = event_data(
+        severity="INFO",
+        workflow_action="CONTINUE",
+        human_review={**event_data()["human_review"], "status": "NOT_REQUIRED"},
+    )
+    event = EscalationEvent(data)
+    assert validate_escalation_transition(event, "CONTINUE").allowed
+
+
+def test_human_approval_is_bound_to_candidate_evidence_and_policy():
+    approval = HumanApproval(
+        candidate_manifest_sha256=digest("a"),
+        evidence_sha256=digest("d"),
+        policy_manifest_sha256=digest("b"),
+        decision="ACCEPT",
+        reviewer="licensed-engineer-id",
+        timestamp=datetime.now(timezone.utc).isoformat(),
+    )
+    assert validate_human_approval(
+        approval,
+        candidate_manifest_sha256=digest("a"),
+        evidence_sha256=digest("d"),
+        policy_manifest_sha256=digest("b"),
+    )[0]
+    valid, errors = validate_human_approval(
+        approval,
+        candidate_manifest_sha256=digest("e"),
+        evidence_sha256=digest("d"),
+        policy_manifest_sha256=digest("b"),
+    )
+    assert not valid
+    assert any("candidate_manifest_sha256" in error for error in errors)
+
+
+def test_append_escalation_event_and_verify_ledger(tmp_path):
+    ledger = EvidenceLedger(tmp_path / "events.sqlite")
+    event = EscalationEvent(event_data())
+    recorded = append_escalation_event(ledger, event)
+    assert recorded.event_type == "cal.escalation"
+    assert recorded.sequence == 1
+    assert ledger.verify().valid
+
+
+def test_run_sequence_must_be_contiguous(tmp_path):
+    ledger = EvidenceLedger(tmp_path / "events.sqlite")
+    event = EscalationEvent(event_data(sequence=2))
+    with pytest.raises(ValueError, match="sequence"):
+        append_escalation_event(ledger, event)
+
+
+def test_duplicate_event_id_is_rejected(tmp_path):
+    ledger = EvidenceLedger(tmp_path / "events.sqlite")
+    first = EscalationEvent(event_data())
+    append_escalation_event(ledger, first)
+    duplicate = EscalationEvent(event_data(sequence=2))
+    with pytest.raises(ValueError, match="duplicate"):
+        append_escalation_event(ledger, duplicate)
