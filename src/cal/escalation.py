@@ -300,8 +300,13 @@ def append_escalation_event(
     expected = len(prior) + 1
     if event.sequence != expected:
         raise ValueError(f"run escalation sequence must be {expected}, got {event.sequence}")
-    if any(item.payload.get("event_id") == event.event_id for item in prior):
-        raise ValueError("duplicate escalation event_id for run")
+    all_events = ledger.replay()
+    if any(
+        item.event_type == "cal.escalation"
+        and item.payload.get("event_id") == event.event_id
+        for item in all_events
+    ):
+        raise ValueError("duplicate escalation event_id in CAL ledger")
     return ledger.append(
         event_type="cal.escalation",
         aggregate_id=event.run_id,
@@ -341,6 +346,18 @@ def append_human_approval(
     )
     if target is None:
         raise ValueError("approval references an escalation event not recorded in this run")
+    target_scope = target.payload.get("scope")
+    target_candidate = target.payload.get("candidate_id")
+    for later in recorded_events:
+        if later.event_type != "cal.escalation" or later.sequence <= target.sequence:
+            continue
+        same_scope = later.payload.get("scope") == target_scope
+        same_candidate = (
+            target_scope == "CANDIDATE"
+            and later.payload.get("candidate_id") == target_candidate
+        )
+        if same_candidate or (target_scope in {"RUN", "BATCH"} and same_scope):
+            raise ValueError("approval references a superseded escalation event")
     for field, expected in (
         ("candidate_manifest_sha256", candidate_manifest_sha256),
         ("evidence_sha256", evidence_sha256),
