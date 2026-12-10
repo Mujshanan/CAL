@@ -101,3 +101,17 @@ The imported source is a snapshot, not a history-preserving subtree migration. T
 ## Static Python dependency discovery (experimental)
 
 The experimental `cal.dependency_scan` module walks local Python imports from explicitly named entrypoints using the Python AST. It follows local modules transitively, includes package initializers, and can search explicit project-relative import roots. It classifies imports as local, Python standard-library, caller-allowlisted third-party, or unresolved; ambiguous local modules, unknown imports, wildcard imports, non-literal dynamic imports, syntax errors, and symlink escapes fail closed. `compare_dvc_dependencies` compares discovered local source files with DVC stage dependencies. The DVC experiment demonstrates both sides: an omitted imported helper is detected by CAL even when DVC reuses its cached output, while a declared helper is detected by DVC and CAL. The third-party allowlist is an assertion supplied by the caller, not proof that a package is installed. This remains a scoped static graph—not a complete runtime dependency proof. It does not discover data-file access, environment variables, native extensions, import hooks, computed file paths, network services, or dependencies loaded outside selected entrypoints. A clean scan must therefore be combined with a caller-defined bounded scope and other inventory controls before any candidate can be called complete.
+
+## Signed candidate-bound evidence (Exp011 experimental)
+
+Exp011 adds portable Ed25519 signatures over a candidate-bound evidence statement. The signed payload includes the candidate component inventory and identity, evidence dependency reference, verifier and policy identifiers/versions, verdict, evidence digest, and issue timestamp. Verification is offline and requires the caller to supply trusted public keys.
+
+Run the demonstration with:
+
+```bash
+python -m examples.signed_evidence_cal_011.run_demo
+```
+
+The signer reuses CAL's existing `Ed25519Signer`; CAL does not persist private keys. A signature establishes that the holder of a trusted key signed the exact payload. It does **not** establish that the key owner is an independent organization, that the declared dependency scope is complete, that the verifier is independent, or that the result is physically or semantically correct. Key custody, revocation, rotation policy, timestamp trust, and cross-language canonicalization remain deployment responsibilities. The current signature encoding uses CAL's Python canonical JSON profile, which is deterministic for supported values but is not RFC 8785 JCS.
+
+The API is experimental and is not a release stability commitment.
