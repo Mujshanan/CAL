@@ -116,6 +116,17 @@ def validate_escalation_event(data: Mapping[str, Any]) -> EscalationValidation:
     if not isinstance(data, Mapping):
         return EscalationValidation(False, ("event must be a mapping",))
 
+    allowed = {
+        "schema_version", "event_id", "sequence", "occurred_at", "run_id",
+        "candidate_id", "scope", "rule_id", "policy_id", "policy_version",
+        "disposition", "severity", "workflow_action", "candidate_manifest_sha256",
+        "policy_manifest_sha256", "threshold_manifest_sha256", "evidence_sha256",
+        "metrics", "reason_codes", "required_action", "human_review", "supersedes_event_id",
+    }
+    unknown = set(data) - allowed
+    if unknown:
+        return EscalationValidation(False, tuple(f"unknown field: {key}" for key in sorted(unknown)))
+
     required = (
         "schema_version", "event_id", "sequence", "occurred_at", "run_id",
         "scope", "rule_id", "policy_id", "policy_version", "disposition",
@@ -216,16 +227,18 @@ def validate_escalation_event(data: Mapping[str, Any]) -> EscalationValidation:
 def validate_escalation_transition(
     event: EscalationEvent, requested_action: str
 ) -> EscalationTransition:
-    """Reject transitions that would bypass a recorded hold or hard stop."""
+    """Prevent an existing event from being weakened or silently cleared.
+
+    Recovery is represented by a new, authorized event; this function never
+    mutates or clears the original escalation.
+    """
     errors: list[str] = []
     if requested_action not in _ACTIONS:
         errors.append("requested workflow action is invalid")
-    elif event.severity == "HARD_STOP" and requested_action == "CONTINUE":
-        errors.append("HARD_STOP cannot transition directly to CONTINUE")
-    elif event.severity == "SOFT_HOLD" and requested_action == "CONTINUE":
-        errors.append("SOFT_HOLD requires an explicit engineer disposition")
-    elif event.severity == "INFO" and requested_action in {"STOP_BATCH", "PAUSE_BATCH"}:
-        errors.append("INFO event cannot independently authorize a batch stop")
+    elif requested_action != event.workflow_action:
+        errors.append(
+            "an escalation event is immutable; recovery requires a new authorized event"
+        )
     return EscalationTransition(not errors, requested_action, tuple(errors))
 
 
