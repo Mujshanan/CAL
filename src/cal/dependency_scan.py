@@ -160,6 +160,19 @@ def scan_python_imports(
             syntax_errors.add(f"{path.relative_to(root).as_posix()}: {type(exc).__name__}")
             continue
         visitor = _ImportVisitor(path, root)
+        # Resolve import aliases before visiting calls so the result does not
+        # depend on AST traversal order or on whether imports appear first.
+        for import_node in ast.walk(tree):
+            if isinstance(import_node, ast.Import):
+                for alias in import_node.names:
+                    if alias.name == "importlib":
+                        visitor.importlib_names.add(alias.asname or "importlib")
+            elif isinstance(import_node, ast.ImportFrom) and import_node.module == "importlib":
+                visitor.import_function_names.update(
+                    alias.asname or alias.name
+                    for alias in import_node.names
+                    if alias.name == "import_module"
+                )
         visitor.visit(tree)
         dynamic.update(visitor.dynamic)
         for node in visitor.import_nodes:
