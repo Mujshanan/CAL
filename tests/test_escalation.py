@@ -422,3 +422,136 @@ def test_rule_id_must_match_contract_identifier_format():
     result = validate_escalation_event(data)
     assert not result.valid
     assert any("rule_id must use uppercase" in error for error in result.errors)
+
+
+
+def test_hard_stop_recovery_requires_recorded_authorization_and_new_event(tmp_path):
+    ledger = EvidenceLedger(tmp_path / "events.sqlite")
+    original_data = event_data(
+        disposition="ABSTAIN",
+        severity="HARD_STOP",
+        workflow_action="STOP_CANDIDATE",
+    )
+    original = EscalationEvent(original_data)
+    append_escalation_event(ledger, original)
+
+    approval = HumanApproval(
+        escalation_event_id=original.event_id,
+        candidate_manifest_sha256=digest("a"),
+        evidence_sha256=digest("d"),
+        policy_manifest_sha256=digest("b"),
+        decision="AUTHORIZE_RERUN",
+        reviewer="licensed-engineer-id",
+        timestamp=datetime.now(timezone.utc).isoformat(),
+    )
+    append_human_approval(
+        ledger,
+        run_id=original.run_id,
+        approval=approval,
+        candidate_manifest_sha256=digest("a"),
+        evidence_sha256=digest("d"),
+        policy_manifest_sha256=digest("b"),
+    )
+
+    recovery = EscalationEvent(
+        event_data(
+            event_id="ESC-0002",
+            sequence=2,
+            disposition="PASS",
+            severity="INFO",
+            workflow_action="CONTINUE",
+            supersedes_event_id=original.event_id,
+            human_review={
+                "status": "NOT_REQUIRED",
+                "decision": None,
+                "reviewer": None,
+                "timestamp": None,
+                "approval_candidate_manifest_sha256": None,
+            },
+        )
+    )
+    append_escalation_event(ledger, recovery)
+    escalation_ids = [
+        item.payload["event_id"]
+        for item in ledger.replay(aggregate_id=original.run_id)
+        if item.event_type == "cal.escalation"
+    ]
+    assert escalation_ids == ["ESC-0001", "ESC-0002"]
+    assert original.data["disposition"] == "ABSTAIN"
+    assert ledger.verify().valid
+
+
+def test_recovery_without_recorded_engineer_approval_is_rejected(tmp_path):
+    ledger = EvidenceLedger(tmp_path / "events.sqlite")
+    original = EscalationEvent(
+        event_data(
+            disposition="ABSTAIN",
+            severity="HARD_STOP",
+            workflow_action="STOP_CANDIDATE",
+        )
+    )
+    append_escalation_event(ledger, original)
+    recovery = EscalationEvent(
+        event_data(
+            event_id="ESC-0002",
+            sequence=2,
+            disposition="PASS",
+            severity="INFO",
+            workflow_action="CONTINUE",
+            supersedes_event_id=original.event_id,
+            human_review={
+                "status": "NOT_REQUIRED",
+                "decision": None,
+                "reviewer": None,
+                "timestamp": None,
+                "approval_candidate_manifest_sha256": None,
+            },
+        )
+    )
+    with pytest.raises(ValueError, match="recorded human approval"):
+        append_escalation_event(ledger, recovery)
+    assert len([
+        item for item in ledger.replay(aggregate_id=original.run_id)
+        if item.event_type == "cal.escalation"
+    ]) == 1
+
+
+def test_hard_stop_recovery_rejects_accept_without_rerun_authority():
+    original = EscalationEvent(
+        event_data(
+            disposition="ABSTAIN",
+            severity="HARD_STOP",
+            workflow_action="STOP_CANDIDATE",
+        )
+    )
+    recovery = EscalationEvent(
+        event_data(
+            event_id="ESC-0002",
+            sequence=2,
+            disposition="PASS",
+            severity="INFO",
+            workflow_action="CONTINUE",
+            supersedes_event_id=original.event_id,
+            human_review={
+                "status": "NOT_REQUIRED",
+                "decision": None,
+                "reviewer": None,
+                "timestamp": None,
+                "approval_candidate_manifest_sha256": None,
+            },
+        )
+    )
+    approval = HumanApproval(
+        escalation_event_id=original.event_id,
+        candidate_manifest_sha256=digest("a"),
+        evidence_sha256=digest("d"),
+        policy_manifest_sha256=digest("b"),
+        decision="ACCEPT",
+        reviewer="licensed-engineer-id",
+        timestamp=datetime.now(timezone.utc).isoformat(),
+    )
+    from cal.escalation import validate_escalation_recovery
+
+    valid, errors = validate_escalation_recovery(original, recovery, approval)
+    assert not valid
+    assert any("does not authorize" in error for error in errors)
