@@ -51,6 +51,55 @@ class CandidateManifest:
             "dependency_closure_complete": self.dependency_closure_complete,
         })
 
+
+    @classmethod
+    def from_dependency_scan(
+        cls,
+        project_root: str | Path,
+        scan_result: object,
+        declared_dependencies: list[str] | tuple[str, ...],
+        *,
+        additional_files: Mapping[str, str | Path] | None = None,
+        scope: str = "scanned-python-project",
+        scope_attested: bool = False,
+    ) -> "CandidateManifest":
+        """Build a candidate from scanned Python sources and extra declared files.
+
+        Complete dependency coverage is asserted only when the AST scan is
+        resolved, every discovered local source is declared in the supplied
+        dependency list, and the caller explicitly attests that the named
+        assurance scope is bounded. The scanner cannot prove runtime closure.
+        """
+        from .dependency_scan import (
+            DependencyScanResult,
+            compare_dvc_dependencies,
+        )
+
+        if not isinstance(scan_result, DependencyScanResult):
+            raise TypeError("scan_result must be a DependencyScanResult")
+        if not isinstance(scope_attested, bool):
+            raise TypeError("scope_attested must be boolean")
+
+        comparison = compare_dvc_dependencies(scan_result, declared_dependencies)
+        root = Path(project_root).resolve()
+        source_files = {
+            f"source:{relative}": root / relative
+            for relative in scan_result.discovered_files
+        }
+        extras = dict(additional_files or {})
+        collisions = set(source_files).intersection(extras)
+        if collisions:
+            raise ValueError(f"additional component keys collide with scanned sources: {sorted(collisions)}")
+        source_files.update(extras)
+
+        return cls.from_files(
+            source_files,
+            dependency_closure_complete=(
+                scope_attested and comparison.dependencies_match
+            ),
+            scope=scope,
+        )
+
     @classmethod
     def from_files(
         cls,
