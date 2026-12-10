@@ -13,6 +13,10 @@ from examples.structural_surrogate_pipeline import (
 _REQUIRED = ("drift", "moment", "axial", "derivative")
 
 
+def _finite_number(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
 @dataclass(frozen=True)
 class ScreeningPrediction:
     mass_t: float
@@ -57,7 +61,7 @@ class SweepResult:
 def geometry_gate(c: FfdCandidate) -> tuple[str, str | None]:
     if not c.required_geometry_inputs_present:
         return "ABSTAIN", "missing_geometry_witnesses"
-    if not math.isfinite(c.min_jacobian):
+    if not _finite_number(c.min_jacobian):
         return "ABSTAIN", "non_finite_jacobian"
     if c.min_jacobian <= 0:
         return "REJECT", "non_positive_jacobian"
@@ -65,7 +69,7 @@ def geometry_gate(c: FfdCandidate) -> tuple[str, str | None]:
         return "REJECT", "non_monotone_story_datums"
     if not c.interface_continuous:
         return "REJECT", "interface_discontinuity"
-    if not math.isfinite(c.shape) or not math.isfinite(c.mass_index):
+    if not _finite_number(c.shape) or not _finite_number(c.mass_index):
         return "ABSTAIN", "non_finite_geometry_parameter"
     return "PASS", None
 
@@ -78,7 +82,7 @@ def exact_reference(c: FfdCandidate) -> dict[str, Any]:
         "drift": 0.48 - 0.13 * s + 0.025 * m,
         "moment": 0.57 + 0.08 * s + 0.035 * m,
         "axial": 0.52 + 0.045 * (1.0 - s) + 0.025 * m,
-        "derivative": 0.61 + 0.16 * s * s + 0.02 * m,
+        "derivative": 0.61 + 0.42 * s * s + 0.02 * m,
     }
     if not all(math.isfinite(v) for v in values.values()):
         raise ValueError("non_finite_reference_output")
@@ -98,7 +102,8 @@ def _valid_prediction(p: ScreeningPrediction | None) -> bool:
         and p.mass_t >= 0 and p.mass_abs_error >= 0
         and all(p.utilization[q] >= 0 and p.utilization_abs_error[q] >= 0
                 for q in _REQUIRED)
-        and bool(p.model_id.strip()) and bool(p.envelope_id.strip())
+        and isinstance(p.model_id, str) and bool(p.model_id.strip())
+        and isinstance(p.envelope_id, str) and bool(p.envelope_id.strip())
     )
 
 
