@@ -122,6 +122,8 @@ from cal import (
     append_human_approval,
 )
 
+ledger = EvidenceLedger("cal-evidence.sqlite")
+# event_payload is produced by the host's versioned domain policy.
 event = EscalationEvent(event_payload)
 append_escalation_event(ledger, event)
 
