@@ -199,7 +199,10 @@ def run_gated_surrogate_pipeline(
                 reference_attempted = True
                 reference_calls += 1
                 try:
-                    reference_cache = reference_fn(spec)
+                    result = reference_fn(spec)
+                    if not isinstance(result, dict):
+                        raise TypeError("reference solver output must be a dictionary")
+                    reference_cache = result
                 except Exception as exc:
                     reference_error = f"{type(exc).__name__}: {exc}"
                     raise
@@ -346,13 +349,14 @@ def run_gated_surrogate_pipeline(
                 final_output = get_reference()
                 fallback_status = "success"
                 if verdict == "GHRS_RESET":
-                    state.horizon_id = horizon_before + 1
-                    state.slack, state.cumulative_drift = 1.0, 0.0
-                    state.anchor_step_id = spec.step_id
-                    state.anchor_digest = _canonical_hash({
+                    new_anchor_digest = _canonical_hash({
                         "step_id": spec.step_id,
                         "reference_output": final_output,
                     })
+                    state.horizon_id = horizon_before + 1
+                    state.slack, state.cumulative_drift = 1.0, 0.0
+                    state.anchor_step_id = spec.step_id
+                    state.anchor_digest = new_anchor_digest
                     reset_status = "reanchored"
             except Exception as exc:  # noqa: BLE001 - fallback failure is an explicit pipeline outcome
                 solver_used, fallback_status = "none", "failed"
