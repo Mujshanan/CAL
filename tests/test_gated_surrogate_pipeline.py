@@ -141,8 +141,9 @@ def test_reference_oracle_reuses_reference_result_on_fallback():
     results, log = run_gated_surrogate_pipeline(
         [spec()], surrogate, reference, evidence_mode="reference_oracle"
     )
-    assert results[0]["verdict"] == "PASS"
-    assert results[0]["solver_used"] == "surrogate"
+    assert results[0]["verdict"] == "FAIL_BOUNDS"
+    assert results[0]["solver_used"] == "reference"
+    assert results[0]["values"]["u"] == 2.0
     assert calls["reference"] == 1
     assert log[0]["reference_call_count"] == 1
 
