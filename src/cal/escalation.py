@@ -321,6 +321,58 @@ def validate_human_approval(
     return not errors, tuple(errors)
 
 
+
+def validate_escalation_recovery(
+    previous_event: EscalationEvent,
+    recovery_event: EscalationEvent,
+    approval: HumanApproval,
+) -> tuple[bool, tuple[str, ...]]:
+    """Validate an explicitly approved, event-linked recovery as a new event.
+
+    This never changes the previous event or turns its disposition into PASS.
+    The host must still perform the authorized rerun and independently verify
+    the new evidence before treating the new event as acceptable.
+    """
+    errors: list[str] = []
+    previous = previous_event.to_dict()
+    recovery = recovery_event.to_dict()
+
+    if recovery_event.run_id != previous_event.run_id:
+        errors.append("recovery event must belong to the same run")
+    if recovery_event.sequence <= previous_event.sequence:
+        errors.append("recovery event sequence must follow the previous event")
+    if recovery.get("supersedes_event_id") != previous_event.event_id:
+        errors.append("recovery event must reference the event it supersedes")
+    if previous.get("scope") != recovery.get("scope"):
+        errors.append("recovery event scope must match the previous event")
+    if previous.get("scope") == "CANDIDATE" and (
+        previous.get("candidate_id") != recovery.get("candidate_id")
+    ):
+        errors.append("candidate recovery must retain the same candidate identity")
+
+    valid, approval_errors = validate_human_approval(
+        approval,
+        candidate_manifest_sha256=previous["candidate_manifest_sha256"],
+        evidence_sha256=previous["evidence_sha256"],
+        policy_manifest_sha256=previous["policy_manifest_sha256"],
+    )
+    if not valid:
+        errors.extend(approval_errors)
+    if approval.escalation_event_id != previous_event.event_id:
+        errors.append("recovery approval must reference the previous escalation event")
+
+    allowed_decisions = (
+        {"AUTHORIZE_RERUN"}
+        if previous_event.severity == "HARD_STOP"
+        else {"ACCEPT", "AUTHORIZE_RERUN"}
+        if previous_event.severity == "SOFT_HOLD"
+        else set()
+    )
+    if approval.decision not in allowed_decisions:
+        errors.append("approval decision does not authorize this recovery")
+
+    return not errors, tuple(errors)
+
 def append_escalation_event(
     ledger: EvidenceLedger, event: EscalationEvent
 ) -> LedgerEvent:
