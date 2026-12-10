@@ -16,6 +16,7 @@ from .contracts import canonical_json
 from .ledger import EvidenceLedger, LedgerEvent
 
 _SHA256 = re.compile(r"^[a-fA-F0-9]{64}$")
+_RULE_ID = re.compile(r"^[A-Z][A-Z0-9_-]+$")
 _DISPOSITIONS = {"PASS", "FAIL", "ABSTAIN", "GHRS_RESET"}
 _SEVERITIES = {"INFO", "SOFT_HOLD", "HARD_STOP"}
 _SCOPES = {"CANDIDATE", "RUN", "BATCH"}
@@ -152,6 +153,8 @@ def validate_escalation_event(data: Mapping[str, Any]) -> EscalationValidation:
     for key in ("event_id", "run_id", "rule_id", "policy_id", "policy_version", "required_action"):
         if not isinstance(data[key], str) or not data[key].strip():
             errors.append(f"{key} must be a non-empty string")
+    if isinstance(data["rule_id"], str) and not _RULE_ID.fullmatch(data["rule_id"]):
+        errors.append("rule_id must use uppercase letters, digits, underscores, or hyphens")
     if type(data["sequence"]) is not int or data["sequence"] < 1:
         errors.append("sequence must be a positive integer")
     if not _is_timestamp(data["occurred_at"]):
