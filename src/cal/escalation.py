@@ -86,8 +86,9 @@ class EscalationTransition:
 
 @dataclass(frozen=True, slots=True)
 class HumanApproval:
-    """A separate engineer decision bound to exact candidate and evidence identities."""
+    """A separate engineer decision bound to one recorded escalation event."""
 
+    escalation_event_id: str
     candidate_manifest_sha256: str
     evidence_sha256: str
     policy_manifest_sha256: str
@@ -264,6 +265,8 @@ def validate_human_approval(
 ) -> tuple[bool, tuple[str, ...]]:
     """Ensure approval applies to the exact candidate, evidence, and policy reviewed."""
     errors: list[str] = []
+    if not isinstance(approval.escalation_event_id, str) or not approval.escalation_event_id.strip():
+        errors.append("escalation_event_id must be a non-empty string")
     if not isinstance(approval.decision, str) or approval.decision not in {
         "ACCEPT", "REJECT", "REQUEST_CORRECTION", "AUTHORIZE_RERUN"
     }:
@@ -327,7 +330,27 @@ def append_human_approval(
         raise ValueError("human approval rejected: " + "; ".join(errors))
     if not isinstance(run_id, str) or not run_id.strip():
         raise ValueError("run_id must be a non-empty string")
+    recorded_events = ledger.replay(aggregate_id=run_id)
+    target = next(
+        (
+            item for item in recorded_events
+            if item.event_type == "cal.escalation"
+            and item.payload.get("event_id") == approval.escalation_event_id
+        ),
+        None,
+    )
+    if target is None:
+        raise ValueError("approval references an escalation event not recorded in this run")
+    for field, expected in (
+        ("candidate_manifest_sha256", candidate_manifest_sha256),
+        ("evidence_sha256", evidence_sha256),
+        ("policy_manifest_sha256", policy_manifest_sha256),
+    ):
+        if target.payload.get(field) != expected:
+            raise ValueError(f"approval {field} does not match the recorded escalation event")
+
     payload = {
+        "escalation_event_id": approval.escalation_event_id,
         "candidate_manifest_sha256": approval.candidate_manifest_sha256,
         "evidence_sha256": approval.evidence_sha256,
         "policy_manifest_sha256": approval.policy_manifest_sha256,
