@@ -16,6 +16,7 @@ from examples.structural_surrogate_pipeline import (
     RegimeCoordinates,
     run_gated_surrogate_pipeline,
     two_member_truss_reference,
+    make_two_member_truss_surrogate,
     verify_jsonl_evidence_log,
 )
 
@@ -167,7 +168,7 @@ def test_two_member_truss_reference_is_finite_and_positive():
     result = two_member_truss_reference(
         {"span": 2.0, "rise": 1.0, "EA": 1_000_000.0, "load": 10_000.0}
     )
-    assert set(result["values"]) == {"u", "M", "V"}
+    assert set(result["values"]) == {"u", "N", "R"}
     assert all(value > 0.0 for value in result["values"].values())
 
 
@@ -251,3 +252,30 @@ def test_oracle_reference_failure_is_not_retried():
     assert results[0]["fallback_status"] == "failed"
     assert calls["reference"] == 1
     assert log[0]["reference_call_count"] == 1
+
+
+def test_two_member_truss_pipeline_checks_displacement_force_and_reactions():
+    step = PipelineStepSpec(
+        step_id="truss-001",
+        payload={"span": 2.0, "rise": 1.0, "EA": 1_000_000.0, "load": 10_000.0},
+        required_quantities=("u", "N", "R"),
+        allowable_bounds={"u": 1e-3, "N": 100.0, "R": 20.0},
+        units={"u": "m", "N": "N", "R": "N"},
+    )
+    reference_calls = {"count": 0}
+
+    def reference(specification):
+        reference_calls["count"] += 1
+        return two_member_truss_reference(specification.payload)
+
+    results, log = run_gated_surrogate_pipeline(
+        [step],
+        make_two_member_truss_surrogate({"u": 0.001, "N": 0.01, "R": 0.002}),
+        reference,
+        evidence_mode="reference_oracle",
+        initial_state=GHRSScaleHorizonState(slack_min=0.0, drift_max=100.0),
+    )
+    assert results[0]["verdict"] == "PASS"
+    assert set(results[0]["values"]) == {"u", "N", "R"}
+    assert reference_calls["count"] == 1
+    assert log[0]["normalized_errors"].keys() == {"u", "N", "R"}
