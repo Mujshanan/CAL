@@ -77,15 +77,20 @@ def evaluate_quantity_gate(
             witness.abs_error,
             witness.allowable_bound,
         )
+        try:
+            predicted_value, abs_error, allowable_bound = (float(value) for value in numbers)
+        except (TypeError, ValueError, OverflowError):
+            invalid.append(quantity)
+            continue
         if (
-            not all(math.isfinite(float(value)) for value in numbers)
-            or witness.abs_error < 0.0
-            or witness.allowable_bound <= 0.0
+            not all(math.isfinite(value) for value in (predicted_value, abs_error, allowable_bound))
+            or abs_error < 0.0
+            or allowable_bound <= 0.0
             or not witness.evidence_id
         ):
             invalid.append(quantity)
             continue
-        ratio = float(witness.abs_error) / float(witness.allowable_bound)
+        ratio = abs_error / allowable_bound
         normalized[quantity] = ratio
         if ratio > 1.0:
             failed.append(quantity)
