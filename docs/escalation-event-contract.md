@@ -64,7 +64,7 @@ An override may authorize a controlled rerun or resolve a workflow hold. It must
 
 ## Interruption and recovery
 
-A hard stop freezes the affected scope. Recovery requires a new authorized event or run referencing the prior event and documenting the corrective action. Do not resume by silently clearing the prior escalation. Partial results must identify evaluated, unevaluated, and unresolved candidates.
+A hard stop freezes the affected scope. Recovery requires a new event with `supersedes_event_id` referencing the prior event. CAL requires that the prior event and a matching engineer approval already exist in the same run ledger. A hard-stop recovery requires an `AUTHORIZE_RERUN` decision; a soft hold may be resolved by `ACCEPT` or `AUTHORIZE_RERUN`. The new event must retain the same run and scope (and the same candidate identity for candidate-scoped events). CAL rejects recovery attempts that bypass approval or target an event already superseded by a later event. Do not resume by silently clearing the prior escalation. Partial results must identify evaluated, unevaluated, and unresolved candidates.
 
 ## Storage and security qualification
 
@@ -79,6 +79,6 @@ An implementation claiming conformance should test:
 - policy/threshold digest changes;
 - event sequence and duplicate event IDs;
 - approval rejection for unknown, mismatched, or superseded escalation events;
-- hard-stop recovery without erasing the original event;
+- hard-stop recovery only after a recorded, event-bound `AUTHORIZE_RERUN` approval, without erasing the original event;
 - partial campaign results after budget interruption;
 - separation between candidate failure and campaign failure.
