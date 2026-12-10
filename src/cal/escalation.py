@@ -368,7 +368,10 @@ def validate_escalation_recovery(
         if previous_event.severity == "SOFT_HOLD"
         else set()
     )
-    if approval.decision not in allowed_decisions:
+    if (
+        not isinstance(approval.decision, str)
+        or approval.decision not in allowed_decisions
+    ):
         errors.append("approval decision does not authorize this recovery")
 
     return not errors, tuple(errors)
