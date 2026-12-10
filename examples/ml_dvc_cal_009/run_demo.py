@@ -28,8 +28,8 @@ def _run_dvc_repro(project: Path) -> subprocess.CompletedProcess[str]:
     )
     if result.returncode:
         raise RuntimeError(
-            "DVC repro failed.\\nSTDOUT:\\n"
-            + result.stdout + "\\nSTDERR:\\n" + result.stderr
+            "DVC repro failed.\nSTDOUT:\n"
+            + result.stdout + "\nSTDERR:\n" + result.stderr
         )
     return result
 
@@ -182,7 +182,7 @@ def run_demo(output_dir: str | Path) -> dict[str, Any]:
             "event_types": [event.event_type for event in events],
         }
     (workspace / "summary.json").write_text(
-        json.dumps(summary, indent=2, sort_keys=True) + "\\n", encoding="utf-8"
+        json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
     return summary
 
