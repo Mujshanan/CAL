@@ -33,3 +33,15 @@ and does not cover buckling, second-order response, connection design,
 nonlinearity, load combinations, or professional design approval.
 
 Run: python -m pytest tests/test_floor_aware_ffd_sweep.py
+
+
+## Interpretation of solver counts
+
+This benchmark uses CAL reference-oracle mode so that every shortlisted
+candidate receives an exact reference result for numerical error comparison
+and final structural assessment. Therefore its reference-call count measures
+shortlist reduction relative to the exhaustive sweep; it is not a measurement
+of certificate-mode fallback probability or a direct estimate of production
+economic break-even. A production deployment must separately validate
+independent certificates and measure fallback/reset rates before applying the
+break-even rule.
