@@ -101,3 +101,46 @@ The imported source is a snapshot, not a history-preserving subtree migration. T
 ## Static Python dependency discovery (experimental)
 
 The experimental `cal.dependency_scan` module walks local Python imports from explicitly named entrypoints using the Python AST. It follows local modules transitively, includes package initializers, and can search explicit project-relative import roots. It classifies imports as local, Python standard-library, caller-allowlisted third-party, or unresolved; ambiguous local modules, unknown imports, wildcard imports, non-literal dynamic imports, syntax errors, and symlink escapes fail closed. `compare_dvc_dependencies` compares discovered local source files with DVC stage dependencies. The DVC experiment demonstrates both sides: an omitted imported helper is detected by CAL even when DVC reuses its cached output, while a declared helper is detected by DVC and CAL. The third-party allowlist is an assertion supplied by the caller, not proof that a package is installed. This remains a scoped static graph—not a complete runtime dependency proof. It does not discover data-file access, environment variables, native extensions, import hooks, computed file paths, network services, or dependencies loaded outside selected entrypoints. A clean scan must therefore be combined with a caller-defined bounded scope and other inventory controls before any candidate can be called complete.
+
+
+## Escalation events and human approval (experimental)
+
+The experimental `cal.escalation` module validates domain-agnostic escalation records, rejects malformed or unknown fields, prevents an existing escalation event from being silently weakened, and appends events to the CAL evidence ledger. Human approval is recorded as a separate ledger event and must match the exact candidate-manifest, evidence, and policy-manifest digests reviewed.
+
+Structural rules such as FFD admissibility, drift thresholds, reset frequency, and solver budgets are intentionally not implemented in CAL. A host policy (for example, Tessera's structural workflow) evaluates those rules and submits a normalized event to CAL.
+
+The event contract is defined in [the escalation JSON Schema](schemas/escalation-event.schema.json) and [the contract specification](docs/escalation-event-contract.md). The proposed structural example is [ESC-001](examples/engineering-escalation-001/ESC-001-policy.md).
+
+Example API:
+
+```python
+from cal import (
+    EscalationEvent,
+    EvidenceLedger,
+    append_escalation_event,
+    HumanApproval,
+    append_human_approval,
+)
+
+event = EscalationEvent(event_payload)
+append_escalation_event(ledger, event)
+
+approval = HumanApproval(
+    candidate_manifest_sha256=candidate_hash,
+    evidence_sha256=evidence_hash,
+    policy_manifest_sha256=policy_hash,
+    decision="ACCEPT",
+    reviewer="reviewer-identity",
+    timestamp="2026-12-10T12:00:00Z",
+)
+append_human_approval(
+    ledger,
+    run_id=event.run_id,
+    approval=approval,
+    candidate_manifest_sha256=candidate_hash,
+    evidence_sha256=evidence_hash,
+    policy_manifest_sha256=policy_hash,
+)
+```
+
+This is an experimental contract, not a complete identity, authorization, digital-signature, or professional-licensure system. The caller must authenticate reviewers and authorize approval actions. The SQLite ledger is tamper-evident under its documented threat model, not WORM storage. Per-run event sequencing assumes a single writer; concurrent workflow hosts must serialize event creation.
