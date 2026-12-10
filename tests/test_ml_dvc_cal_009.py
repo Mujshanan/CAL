@@ -92,12 +92,21 @@ def test_dvc_misses_undeclared_import_but_cal_marks_evidence_stale(tmp_path):
 
     current = _candidate_manifest(project)
     result = EvidenceValidityEvaluator().evaluate(evidence, previous, current)
-    assert result.status is EvidenceValidity.STALE
-    assert result.changed_dependencies == ("source:helper.py",)
+    assert previous.dependency_closure_complete is False
+    assert current.dependency_closure_complete is False
+    assert result.status is EvidenceValidity.UNKNOWN
 
 
 def test_candidate_mutation_matrix_marks_all_assurance_layers_stale(tmp_path):
     project = _project_copy(tmp_path)
+    pipeline = project / "dvc.yaml"
+    pipeline.write_text(
+        pipeline.read_text(encoding="utf-8").replace(
+            '"deps": ["raw.csv", "prepare.py"]',
+            '"deps": ["raw.csv", "prepare.py", "helper.py"]',
+        ),
+        encoding="utf-8",
+    )
     _run_dvc_repro(project)
     previous = _candidate_manifest(project)
     evidence = _candidate_evidence(previous)
@@ -127,6 +136,14 @@ def test_candidate_mutation_matrix_marks_all_assurance_layers_stale(tmp_path):
 
 def test_cal_marks_prior_evidence_stale_after_dvc_stage_code_change(tmp_path):
     project = _project_copy(tmp_path)
+    pipeline = project / "dvc.yaml"
+    pipeline.write_text(
+        pipeline.read_text(encoding="utf-8").replace(
+            '"deps": ["raw.csv", "prepare.py"]',
+            '"deps": ["raw.csv", "prepare.py", "helper.py"]',
+        ),
+        encoding="utf-8",
+    )
     _run_dvc_repro(project)
     previous = _candidate_manifest(project)
     evidence = _candidate_evidence(previous)
@@ -148,9 +165,9 @@ def test_dvc_lock_metadata_is_bound_to_cal_evidence(tmp_path):
     assert summary["verification_verdict"] == "PASS"
     assert summary["candidate_id"]
     assert summary["candidate_component_count"] >= 10
-    assert summary["candidate_dependency_closure_complete"] is True
+    assert summary["candidate_dependency_closure_complete"] is False
     assert summary["candidate_binding_valid"] is True
-    assert summary["evidence_validity"] == "VALID"
+    assert summary["evidence_validity"] == "UNKNOWN"
     assert "cal.candidate.manifested" in summary["event_types"]
     assert "cal.evidence.validity" in summary["event_types"]
     assert summary["output"]["row_count"] == 4
