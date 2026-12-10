@@ -115,6 +115,12 @@ class EscalationEvent:
             "disposition", "required_action", "schema_version",
         ):
             _require_text(getattr(self, field), field)
+        if not isinstance(self.severity, EscalationSeverity):
+            raise TypeError("severity must be an EscalationSeverity")
+        if not isinstance(self.workflow_action, EscalationAction):
+            raise TypeError("workflow_action must be an EscalationAction")
+        if not isinstance(self.human_review_status, HumanReviewStatus):
+            raise TypeError("human_review_status must be a HumanReviewStatus")
         if isinstance(self.sequence, bool) or not isinstance(self.sequence, int) or self.sequence < 0:
             raise ValueError("sequence must be a non-negative integer")
         if self.candidate_id is not None:
