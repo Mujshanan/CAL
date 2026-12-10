@@ -187,37 +187,58 @@ def run_gated_surrogate_pipeline(
         surrogate_out: dict[str, Any] = {}
         reference_cache: dict[str, Any] | None = None
         reference_calls = 0
+        reference_attempted = False
+        reference_error: str | None = None
+        surrogate_error: str | None = None
 
         def get_reference() -> dict[str, Any]:
-            nonlocal reference_cache, reference_calls
-            if reference_cache is None:
+            nonlocal reference_cache, reference_calls, reference_attempted, reference_error
+            if not reference_attempted:
+                reference_attempted = True
                 reference_calls += 1
-                reference_cache = reference_fn(spec)
+                try:
+                    reference_cache = reference_fn(spec)
+                except Exception as exc:
+                    reference_error = f"{type(exc).__name__}: {exc}"
+                    raise
+            if reference_cache is None:
+                raise RuntimeError(reference_error or "reference solver produced no result")
             return reference_cache
 
         if spec.contact_valid:
-            surrogate_out = surrogate_fn(spec)
+            try:
+                raw_surrogate = surrogate_fn(spec)
+                if not isinstance(raw_surrogate, dict):
+                    raise TypeError("surrogate output must be a dictionary")
+                surrogate_out = raw_surrogate
+            except Exception as exc:
+                surrogate_error = f"{type(exc).__name__}: {exc}"
         pred_values = surrogate_out.get("values", {})
-        witnesses = list(surrogate_out.get("witnesses", ()))
+        raw_witnesses = surrogate_out.get("witnesses", ())
+        witnesses = list(raw_witnesses) if isinstance(raw_witnesses, (list, tuple)) else []
         if not isinstance(pred_values, dict):
             pred_values = {}
             witnesses = []
 
-        if evidence_mode == "reference_oracle" and spec.contact_valid:
-            ref_values = get_reference().get("values", {})
-            witnesses = []
-            for q in spec.required_quantities:
-                if q in pred_values and q in ref_values and q in spec.allowable_bounds:
-                    predicted, reference = float(pred_values[q]), float(ref_values[q])
-                    witnesses.append(QuantityWitness(
-                        quantity=q,
-                        predicted_value=predicted,
-                        abs_error=abs(predicted - reference),
-                        allowable_bound=float(spec.allowable_bounds[q]),
-                        unit=spec.units.get(q, ""),
-                        evidence_id=f"oracle:{spec.step_id}:{q}",
-                    ))
-        elif evidence_mode != "certificate":
+        oracle_reference_error: str | None = None
+        if evidence_mode == "reference_oracle" and spec.contact_valid and surrogate_error is None:
+            try:
+                ref_values = get_reference().get("values", {})
+                witnesses = []
+                for q in spec.required_quantities:
+                    if q in pred_values and q in ref_values and q in spec.allowable_bounds:
+                        predicted, reference = float(pred_values[q]), float(ref_values[q])
+                        witnesses.append(QuantityWitness(
+                            quantity=q,
+                            predicted_value=predicted,
+                            abs_error=abs(predicted - reference),
+                            allowable_bound=float(spec.allowable_bounds[q]),
+                            unit=spec.units.get(q, ""),
+                            evidence_id=f"oracle:{spec.step_id}:{q}",
+                        ))
+            except Exception as exc:
+                oracle_reference_error = f"{type(exc).__name__}: {exc}"
+        elif evidence_mode not in ("certificate", "reference_oracle"):
             raise ValueError(f"unsupported evidence_mode: {evidence_mode}")
 
         witness_types_valid = all(isinstance(w, QuantityWitness) for w in witnesses)
@@ -273,6 +294,10 @@ def run_gated_surrogate_pipeline(
             )
         if not spec.contact_valid:
             raw_verdict, abstain_reason = "ABSTAIN", "invalid_contact_or_regime"
+        elif surrogate_error is not None:
+            raw_verdict, abstain_reason = "ABSTAIN", "surrogate_execution_failed"
+        elif oracle_reference_error is not None:
+            raw_verdict, abstain_reason = "ABSTAIN", "oracle_reference_failed"
         elif contract_invalid or witness_mismatch:
             raw_verdict, abstain_reason = "ABSTAIN", "step_contract_or_witness_binding_mismatch"
         else:
@@ -341,6 +366,8 @@ def run_gated_surrogate_pipeline(
             "solver_used": solver_used,
             "fallback_status": fallback_status,
             "fallback_error": fallback_error,
+            "surrogate_error": surrogate_error,
+            "oracle_reference_error": oracle_reference_error,
             "reference_call_count": reference_calls,
             "evidence_mode": evidence_mode,
             "horizon_id_before": horizon_before,
