@@ -21,7 +21,7 @@ class BeamCase:
 
 @dataclass(frozen=True)
 class ScreeningEvidence:
-    """Predicted utilizations and independently validated absolute error bounds."""
+    """Predictions and validated error bounds; IDs are trace labels, not authentication."""
 
     predicted_utilization: Mapping[str, float]
     absolute_error_bound: Mapping[str, float]
@@ -32,12 +32,16 @@ class ScreeningEvidence:
 _REQUIRED = frozenset({"M", "V", "deflection"})
 
 
+def _finite_number(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
 def validate_case(case: BeamCase) -> tuple[bool, str | None]:
     values = (
         case.span_m, case.udl_kn_per_m, case.m_cap_knm,
         case.v_cap_kn, case.defl_lim_mm, case.ei_knm2,
     )
-    if not all(math.isfinite(value) for value in values):
+    if not all(_finite_number(value) for value in values):
         return False, "non_finite_input"
     if case.span_m <= 0 or case.m_cap_knm <= 0 or case.v_cap_kn <= 0:
         return False, "non_positive_geometry_or_capacity"
@@ -61,7 +65,11 @@ def exact_beam_utilization(case: BeamCase) -> dict[str, float]:
 
 
 def _valid_screening_evidence(evidence: ScreeningEvidence | None) -> bool:
-    if evidence is None or not evidence.model_id.strip() or not evidence.validation_id.strip():
+    if evidence is None:
+        return False
+    if not isinstance(evidence.model_id, str) or not evidence.model_id.strip():
+        return False
+    if not isinstance(evidence.validation_id, str) or not evidence.validation_id.strip():
         return False
     if set(evidence.predicted_utilization) != _REQUIRED:
         return False
@@ -70,7 +78,7 @@ def _valid_screening_evidence(evidence: ScreeningEvidence | None) -> bool:
     for quantity in _REQUIRED:
         prediction = evidence.predicted_utilization[quantity]
         error_bound = evidence.absolute_error_bound[quantity]
-        if not math.isfinite(prediction) or not math.isfinite(error_bound):
+        if not _finite_number(prediction) or not _finite_number(error_bound):
             return False
         if prediction < 0.0 or error_bound < 0.0:
             return False
@@ -87,12 +95,14 @@ def evaluate_candidate(
     """Return ABSTAIN, SCREEN_OK, PASS, or FAIL_BOUNDS.
 
     SCREEN_OK is preliminary only. Every final candidate is evaluated exactly.
-    Missing or invalid screening evidence routes to the exact calculation.
+    Missing or invalid screening evidence routes to the exact calculation. The caller
+    must independently authenticate the evidence provenance and confirm that its
+    validation envelope covers this case; the IDs below do not prove either fact.
     """
     valid, reason = validate_case(case)
     if not valid:
         return {"verdict": "ABSTAIN", "reason": reason}
-    if not math.isfinite(screen_limit) or not 0.0 < screen_limit < 1.0:
+    if not _finite_number(screen_limit) or not 0.0 < screen_limit < 1.0:
         return {"verdict": "ABSTAIN", "reason": "invalid_screen_limit"}
 
     if not final_candidate and _valid_screening_evidence(screening_evidence):
