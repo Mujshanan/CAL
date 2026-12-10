@@ -53,6 +53,11 @@ from .governance import (
     AuthorizationDenied, AuthorizationEvent, AuthorizationGrant, AuthorizationService,
     OverrideAction, OverrideController, OverrideEvent, OverrideOutcome, VersionManifest,
 )
+from .escalation import (
+    EscalationEvent, EscalationTransition, EscalationValidation, HumanApproval,
+    append_escalation_event, validate_escalation_event,
+    validate_escalation_transition, validate_human_approval,
+)
 from .ledger import (
     EvidenceLedger, LedgerEvent, LedgerVerification, ProcessClosureVerification,
     RunClosureVerification,
@@ -66,6 +71,9 @@ from .lifecycle import (
 )
 
 __all__ = [
+    "EscalationEvent", "EscalationTransition", "EscalationValidation", "HumanApproval",
+    "append_escalation_event", "validate_escalation_event",
+    "validate_escalation_transition", "validate_human_approval",
     "AdapterCapabilities", "AnchorHTTPClient", "AnchorRejected", "AnchorStore",
     "MultiAnchorHTTPClient", "MultiProviderEvidenceRecoveryResult",
     "restore_multi_provider_evidence_export", "verify_multi_provider_recovery_export",
