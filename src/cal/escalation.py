@@ -192,6 +192,15 @@ def validate_escalation_event(data: Mapping[str, Any]) -> EscalationValidation:
     if not isinstance(review, Mapping):
         errors.append("human_review must be an object")
     else:
+        allowed_review = {
+            "status", "decision", "reviewer", "timestamp",
+            "approval_candidate_manifest_sha256",
+        }
+        unknown_review = set(review) - allowed_review
+        if unknown_review:
+            errors.extend(
+                f"unknown human_review field: {key}" for key in sorted(unknown_review)
+            )
         status = review.get("status")
         if not isinstance(status, str) or status not in {"NOT_REQUIRED", "PENDING", "COMPLETED"}:
             errors.append("human_review.status is invalid")
@@ -233,7 +242,7 @@ def validate_escalation_transition(
     mutates or clears the original escalation.
     """
     errors: list[str] = []
-    if requested_action not in _ACTIONS:
+    if not isinstance(requested_action, str) or requested_action not in _ACTIONS:
         errors.append("requested workflow action is invalid")
     elif requested_action != event.workflow_action:
         errors.append(
@@ -251,9 +260,11 @@ def validate_human_approval(
 ) -> tuple[bool, tuple[str, ...]]:
     """Ensure approval applies to the exact candidate, evidence, and policy reviewed."""
     errors: list[str] = []
-    if approval.decision not in {"ACCEPT", "REJECT", "REQUEST_CORRECTION", "AUTHORIZE_RERUN"}:
+    if not isinstance(approval.decision, str) or approval.decision not in {
+        "ACCEPT", "REJECT", "REQUEST_CORRECTION", "AUTHORIZE_RERUN"
+    }:
         errors.append("approval decision is invalid")
-    if not approval.reviewer.strip():
+    if not isinstance(approval.reviewer, str) or not approval.reviewer.strip():
         errors.append("reviewer must not be empty")
     if not _is_timestamp(approval.timestamp):
         errors.append("approval timestamp must be timezone-aware ISO-8601")
@@ -288,4 +299,40 @@ def append_escalation_event(
         event_type="cal.escalation",
         aggregate_id=event.run_id,
         payload=event.to_dict(),
+    )
+
+
+
+def append_human_approval(
+    ledger: EvidenceLedger,
+    *,
+    run_id: str,
+    approval: HumanApproval,
+    candidate_manifest_sha256: str,
+    evidence_sha256: str,
+    policy_manifest_sha256: str,
+) -> LedgerEvent:
+    """Append a separate engineer decision after checking its exact evidence binding."""
+    valid, errors = validate_human_approval(
+        approval,
+        candidate_manifest_sha256=candidate_manifest_sha256,
+        evidence_sha256=evidence_sha256,
+        policy_manifest_sha256=policy_manifest_sha256,
+    )
+    if not valid:
+        raise ValueError("human approval rejected: " + "; ".join(errors))
+    if not isinstance(run_id, str) or not run_id.strip():
+        raise ValueError("run_id must be a non-empty string")
+    payload = {
+        "candidate_manifest_sha256": approval.candidate_manifest_sha256,
+        "evidence_sha256": approval.evidence_sha256,
+        "policy_manifest_sha256": approval.policy_manifest_sha256,
+        "decision": approval.decision,
+        "reviewer": approval.reviewer,
+        "timestamp": approval.timestamp,
+    }
+    return ledger.append(
+        event_type="cal.human_approval",
+        aggregate_id=run_id,
+        payload=payload,
     )
