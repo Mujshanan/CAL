@@ -9,8 +9,8 @@ structural engineering solver or a structural-policy implementation.
 The simulation records four events in one run:
 
 1. Candidate C-001: exact PASS, but near-limit and held for engineer review.
-2. Candidate C-002: GHRS_RESET, successfully re-anchored only after review; it
-   remains unresolved in this fixture because no recovery approval is supplied.
+2. Candidate C-002: GHRS_RESET; no re-anchor recovery event or approval is
+   supplied, so the candidate remains unresolved.
 3. Candidate C-003: candidate-level FAIL; the rest of the campaign is not
    automatically stopped.
 4. Run scope: solver/evaluation budget reached; pause the batch.
