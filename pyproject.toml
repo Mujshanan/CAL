@@ -23,6 +23,7 @@ dependencies = ["cryptography>=42"]
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
 dvc = ["dvc>=3,<4"]
+mlflow = ["mlflow>=2.15,<4"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
