@@ -18,12 +18,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install package, development tools, and DVC integration
+      - name: Install package, development tools, DVC, and MLflow integrations
         run: python -m pip install -e ".[dev,dvc,mlflow]"
       - name: Build distributable wheel
         run: python -m pip install build && python -m build --wheel
-      - name: Test the built wheel installation
-        run: python -m pip install --force-reinstall dist/*.whl
+      - name: Test the built wheel in a clean environment
+        run: |
+          python -m venv .venv-wheel
+          .venv-wheel/bin/python -m pip install dist/*.whl
+          .venv-wheel/bin/python -m pip check
       - name: Create isolated runtime environment for SBOM
         run: |
           python -m venv .venv-runtime
