@@ -20,14 +20,15 @@ The tests distinguish DVC cache behavior from CAL evidence validity:
 |---|---|---|
 | Declared stage source (prepare.py) | Cache invalidation and stage rerun | Prior evidence becomes STALE |
 | Imported but undeclared helper (helper.py) | May reuse cached output; helper is absent from dvc.lock deps | Prior evidence becomes STALE because helper is in the candidate manifest |
+| Imported helper declared in deps | DVC detects its digest change and reruns the stage | Prior evidence becomes STALE because helper and resulting lock/output identity changed |
 | Raw dataset | Declared DVC dependency; DVC can detect its digest change | Prior evidence becomes STALE |
 | Pipeline definition | DVC pipeline input | Prior evidence becomes STALE |
 | Python/DVC environment marker | Not part of this fixture's DVC stage dependency list | Prior evidence becomes STALE when the candidate environment digest changes |
 | CAL verifier, policy, configuration | Outside the DVC stage dependency list | Prior evidence becomes STALE when the corresponding candidate digest changes |
 
-The helper test is an actual negative-control run: it changes helper.py without changing dvc.yaml, reruns dvc repro, checks that the cached output was reused, and then checks that CAL reports STALE. The mutation matrix separately exercises the evaluator for stage source, helper, data, pipeline, environment, verifier, policy, and configuration component keys. It is a controlled unit-level digest mutation matrix, not a claim that every row was run as a separate end-to-end DVC pipeline.
+The two helper tests are paired controls. In the incomplete configuration, the test changes helper.py without changing dvc.yaml, reruns dvc repro, checks that the cached output was reused, and then checks that CAL reports STALE. In the complete configuration, it adds helper.py to deps, creates a fresh lock, changes helper.py, and verifies that DVC reruns the stage and CAL reports STALE. The mutation matrix separately exercises the evaluator for stage source, helper, data, pipeline, environment, verifier, policy, and configuration component keys. It is a controlled unit-level digest mutation matrix, not a claim that every row was run as a separate end-to-end DVC pipeline.
 
-**Operational correction:** a real pipeline should declare helper.py (and every other relevant imported dependency) in the DVC stage's deps, then regenerate dvc.lock. The intentional omission here exists only to expose the difference between DVC's declared dependency graph and CAL's caller-supplied candidate inventory.
+**Operational correction:** a real pipeline should declare helper.py (and every other relevant imported dependency) in the DVC stage's deps, then regenerate dvc.lock. The complete-dependency test demonstrates that DVC then invalidates its cache when helper.py changes. The intentionally incomplete configuration exists only to expose the difference between DVC's declared dependency graph and CAL's caller-supplied candidate inventory.
 
 ## Run
 
