@@ -87,7 +87,7 @@ def test_interrupted_campaign_preserves_partial_results_without_zero_pass_claim(
             event_id="SIM-004", sequence=4, candidate_id=None, scope="RUN",
             rule_id="ESC-BUDGET", disposition="PASS",
             severity="HARD_STOP", workflow_action="PAUSE_BATCH",
-            evidence_char="g", metrics={"evaluated": 3, "planned": 5},
+            evidence_char="1", metrics={"evaluated": 3, "planned": 5},
         ),
     ]
     for event in events:
@@ -146,7 +146,7 @@ def test_zero_pass_campaign_rule_is_only_emitted_after_completed_sweep(tmp_path)
         disposition="FAIL",
         severity="HARD_STOP",
         workflow_action="STOP_BATCH",
-        evidence_char="h",
+        evidence_char="2",
         metrics={"evaluated": 2, "planned": 2, "exact_pass": 0},
     )
     append_escalation_event(ledger, event)
