@@ -25,6 +25,7 @@ lint:
 	ruff check .
 
 build:
+	$(PYTHON) -m pip install build
 	$(PYTHON) -m build --wheel
 
 wheel-test: build
