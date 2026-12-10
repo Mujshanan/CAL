@@ -127,6 +127,9 @@ def test_reset_records_both_horizon_ids():
     assert results[0]["horizon_id_after"] == 1
     assert log[0]["slack_after"] == 1.0
     assert log[0]["cumulative_drift_after"] == 0.0
+    assert results[0]["reset_status"] == "reanchored"
+    assert results[0]["anchor_step_id"] == "s1"
+    assert results[0]["anchor_digest"]
 
 
 def test_reference_oracle_reuses_reference_result_on_fallback():
@@ -279,3 +282,25 @@ def test_two_member_truss_pipeline_checks_displacement_force_and_reactions():
     assert set(results[0]["values"]) == {"u", "N", "R"}
     assert reference_calls["count"] == 1
     assert log[0]["normalized_errors"].keys() == {"u", "N", "R"}
+
+
+def test_failed_reset_does_not_advance_horizon_or_clear_resources():
+    initial = GHRSScaleHorizonState(slack=0.6, cumulative_drift=0.1)
+
+    def surrogate(_):
+        return {"values": {"u": 1.0}, "witnesses": [witness()]}
+
+    def reference(_):
+        raise RuntimeError("cannot establish reference anchor")
+
+    results, log = run_gated_surrogate_pipeline(
+        [spec(ceiling=True)], surrogate, reference, initial_state=initial
+    )
+    assert results[0]["verdict"] == "GHRS_RESET"
+    assert results[0]["fallback_status"] == "failed"
+    assert results[0]["reset_status"] == "failed"
+    assert results[0]["horizon_id_before"] == 0
+    assert results[0]["horizon_id_after"] == 0
+    assert log[0]["slack_after"] == 0.6
+    assert log[0]["cumulative_drift_after"] == 0.1
+    assert log[0]["anchor_digest_after"] is None
