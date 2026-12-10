@@ -36,6 +36,10 @@ from .witnessing import (
     verify_checkpoint_progression, verify_witness_bundle,
 )
 from .attestation import ArtifactAttestation, ArtifactDigest, ArtifactVerification
+from .signed_evidence import (
+    SignedCandidateEvidence, SignedEvidenceVerification,
+    create_signed_candidate_evidence, verify_signed_candidate_evidence,
+)
 from .candidate import CandidateManifest
 from .dependency_scan import (
     DependencyScanResult, DVCDependencyComparison, compare_dvc_dependencies,
@@ -84,6 +88,8 @@ __all__ = [
     "Ed25519Signer", "EvidenceExport", "EvidenceExportVerification", "KeyRotationRecord",
     "LedgerCheckpoint", "append_key_rotation", "publish_checkpoint", "verify_anchor_receipt",
     "verify_checkpoint", "ArtifactAttestation", "ArtifactDigest", "ArtifactVerification",
+    "SignedCandidateEvidence", "SignedEvidenceVerification",
+    "create_signed_candidate_evidence", "verify_signed_candidate_evidence",
     "CandidateManifest", "DependencyScanResult", "DVCDependencyComparison",
     "compare_dvc_dependencies", "scan_python_imports", "EvidenceReference",
     "EvidenceValidity", "EvidenceValidityEvaluator",
