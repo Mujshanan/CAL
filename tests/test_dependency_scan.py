@@ -80,3 +80,30 @@ def test_aliased_dynamic_import_is_not_silently_treated_as_complete(tmp_path):
 
     assert scan.statically_resolved is False
     assert "non-literal dynamic import" in scan.unresolved_dynamic_imports[0]
+
+
+def test_resolves_relative_imports_and_package_initializers(tmp_path):
+    _write(tmp_path / "pkg" / "__init__.py", "from .entry import run\n")
+    _write(tmp_path / "pkg" / "entry.py", "from . import helpers\nfrom ..shared import normalize\n")
+    _write(tmp_path / "pkg" / "helpers.py", "VALUE = 1\n")
+    _write(tmp_path / "shared.py", "def normalize(x): return x\n")
+
+    scan = scan_python_imports(tmp_path, ["pkg/entry.py"])
+
+    assert scan.discovered_files == (
+        "pkg/__init__.py", "pkg/entry.py", "pkg/helpers.py", "shared.py"
+    )
+    assert scan.statically_resolved is True
+
+
+def test_detects_aliased_importlib_dynamic_import(tmp_path):
+    _write(
+        tmp_path / "prepare.py",
+        "import importlib as il\n"
+        "il.import_module(resolve_name())\n",
+    )
+
+    scan = scan_python_imports(tmp_path, ["prepare.py"])
+
+    assert scan.statically_resolved is False
+    assert "non-literal dynamic import" in scan.unresolved_dynamic_imports[0]
