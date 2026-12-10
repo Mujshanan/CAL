@@ -237,6 +237,7 @@ def validate_escalation_event(data: Mapping[str, Any]) -> EscalationValidation:
 
     if data["disposition"] == "ABSTAIN" and (
         data["severity"] != "HARD_STOP"
+        or not isinstance(data["workflow_action"], str)
         or data["workflow_action"] not in _HARD_STOP_ACTIONS
     ):
         errors.append("ABSTAIN requires HARD_STOP and a stop action")
