@@ -49,6 +49,8 @@ def test_nested_metrics_are_detached_from_caller():
     record = event(metrics=metrics)
     metrics["nested"]["value"] = 2
     assert record.to_dict()["metrics"]["nested"]["value"] == 1
+    with pytest.raises(TypeError):
+        record.metrics["nested"]["value"] = 3
 
 
 def test_event_is_frozen():
