@@ -43,7 +43,9 @@ class FfdCandidate:
 @dataclass
 class SweepResult:
     geometry_rejected: list[str] = field(default_factory=list)
+    geometry_reject_reasons: dict[str, str] = field(default_factory=dict)
     geometry_abstained: list[str] = field(default_factory=list)
+    geometry_abstain_reasons: dict[str, str] = field(default_factory=dict)
     shortlist_ids: list[str] = field(default_factory=list)
     exact_evaluated_ids: list[str] = field(default_factory=list)
     cal_verdicts: dict[str, str] = field(default_factory=dict)
@@ -90,7 +92,9 @@ def exact_reference(c: FfdCandidate) -> dict[str, Any]:
 
 
 def _valid_prediction(p: ScreeningPrediction | None) -> bool:
-    if p is None:
+    if p is None or not isinstance(p.utilization, dict) or not isinstance(p.utilization_abs_error, dict):
+        return False
+    if not _finite_number(p.mass_t) or not _finite_number(p.mass_abs_error):
         return False
     nums = [p.mass_t, p.mass_abs_error, *p.utilization.values(),
             *p.utilization_abs_error.values()]
@@ -171,6 +175,8 @@ def run_hybrid_ffd_sweep(
     screen_margin: float = 0.80,
     initial_ghrs_state: GHRSScaleHorizonState | None = None,
 ) -> SweepResult:
+    if not _finite_number(screen_margin) or not 0.0 <= screen_margin <= 1.0:
+        raise ValueError("screen_margin must be finite and between zero and one")
     result = SweepResult()
     valid: list[FfdCandidate] = []
     seen: set[str] = set()
@@ -182,8 +188,10 @@ def run_hybrid_ffd_sweep(
         status, reason = geometry_gate(c)
         if status == "REJECT":
             result.geometry_rejected.append(c.candidate_id)
+            result.geometry_reject_reasons[c.candidate_id] = reason or "geometry_rejected"
         elif status == "ABSTAIN":
             result.geometry_abstained.append(c.candidate_id)
+            result.geometry_abstain_reasons[c.candidate_id] = reason or "geometry_abstained"
         else:
             valid.append(c)
 
