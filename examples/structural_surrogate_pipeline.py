@@ -79,8 +79,8 @@ def _compute_horizon_deltas(
     coupling_phi = min(1.5, 0.35 * coords[0] + 0.40 * coords[1] + 0.35 * coords[2])
     e_u, e_m, e_v = (
         normalized_errors.get("u", 0.0),
-        normalized_errors.get("M", 0.0),
-        normalized_errors.get("V", 0.0),
+        normalized_errors.get("M", normalized_errors.get("N", 0.0)),
+        normalized_errors.get("V", normalized_errors.get("R", 0.0)),
     )
     ceiling_slack = 0.20 if regime_ceiling_exceeded else 0.0
     ceiling_drift = 0.15 if regime_ceiling_exceeded else 0.0
@@ -407,9 +407,9 @@ def two_member_truss_reference(payload: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("truss parameters and downward load must be finite and positive")
     return {"values": {
         "u": load * length / (2.0 * ea * sine * sine),
-        "M": load / (2.0 * sine),
-        "V": load / 2.0,
-    }, "units": {"u": "m", "M": "N", "V": "N"}}
+        "N": load / (2.0 * sine),
+        "R": load / 2.0,
+    }, "units": {"u": "m", "N": "N", "R": "N"}}
 
 
 def make_two_member_truss_surrogate(
