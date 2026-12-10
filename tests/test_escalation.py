@@ -58,7 +58,7 @@ def test_valid_pass_can_be_soft_held():
     result = validate_escalation_event(event_data())
     assert result.valid
     event = EscalationEvent(event_data())
-    assert event.disposition if hasattr(event, "disposition") else event.data["disposition"] == "PASS"
+    assert event.data["disposition"] == "PASS"
 
 
 def test_hard_stop_cannot_allow_continue():
@@ -179,3 +179,24 @@ def test_duplicate_event_id_is_rejected(tmp_path):
     duplicate = EscalationEvent(event_data(sequence=2))
     with pytest.raises(ValueError, match="duplicate"):
         append_escalation_event(ledger, duplicate)
+
+
+
+def test_event_payload_cannot_be_mutated_after_validation():
+    event = EscalationEvent(event_data())
+    exposed_copy = event.data
+    exposed_copy["severity"] = "INFO"
+    assert event.data["severity"] == "SOFT_HOLD"
+
+
+def test_unhashable_enum_values_are_rejected_without_raising():
+    data = event_data(disposition=["PASS"], severity=["HARD_STOP"], workflow_action=[])
+    result = validate_escalation_event(data)
+    assert not result.valid
+
+
+def test_non_finite_metric_is_rejected():
+    data = event_data(metrics={"bad": float("nan")})
+    result = validate_escalation_event(data)
+    assert not result.valid
+    assert any("finite" in error for error in result.errors)
