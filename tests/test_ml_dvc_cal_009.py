@@ -69,7 +69,7 @@ def test_dvc_repro_invalidates_cache_when_stage_code_changes(tmp_path):
     assert (project / "dataset.csv").read_bytes() == (project / "raw.csv").read_bytes()
 
 
-def test_dvc_misses_undeclared_import_but_cal_marks_evidence_stale(tmp_path):
+def test_dvc_misses_undeclared_import_and_cal_refuses_incomplete_evidence(tmp_path):
     project = _project_copy(tmp_path)
     _run_dvc_repro(project)
     before_output = (project / "dataset.csv").read_bytes()
