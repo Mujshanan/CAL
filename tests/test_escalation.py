@@ -235,6 +235,7 @@ def test_human_approval_is_recorded_as_separate_ledger_event(tmp_path):
 def test_mismatched_approval_is_not_recorded(tmp_path):
     ledger = EvidenceLedger(tmp_path / "events.sqlite")
     approval = HumanApproval(
+        escalation_event_id="ESC-0001",
         candidate_manifest_sha256=digest("a"),
         evidence_sha256=digest("d"),
         policy_manifest_sha256=digest("b"),
