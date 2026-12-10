@@ -1,0 +1,343 @@
+"""Experimental structural-surrogate adapter for CAL's generic quantity gate.
+
+VBI regime coordinates and GHRS-SCALE policy stay outside the domain-independent
+CAL core.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+from typing import Any, Callable, Literal
+
+from cal.quantity_gate import (
+    QuantityAdmissibilityRequest,
+    QuantityGateVerdict,
+    QuantityWitness,
+    evaluate_quantity_gate,
+)
+
+
+@dataclass
+class GHRSScaleHorizonState:
+    horizon_id: int = 0
+    slack: float = 1.0
+    cumulative_drift: float = 0.0
+    slack_min: float = 0.10
+    drift_max: float = 0.50
+
+
+@dataclass(frozen=True)
+class RegimeCoordinates:
+    speed_parameter_sv: float = 0.0
+    mass_ratio: float = 0.0
+    roughness_index: float = 0.0
+
+
+@dataclass(frozen=True)
+class PipelineStepSpec:
+    step_id: str
+    payload: dict[str, Any]
+    required_quantities: tuple[str, ...]
+    allowable_bounds: dict[str, float]
+    units: dict[str, str]
+    regime: RegimeCoordinates = field(default_factory=RegimeCoordinates)
+    regime_ceiling_exceeded: bool = False
+    contact_valid: bool = True
+
+
+@dataclass(frozen=True)
+class HorizonPolicy:
+    """Experimental coefficients, not a derived GHRS-SCALE theorem."""
+
+    u_slack: float = 0.08
+    m_slack: float = 0.25
+    v_slack: float = 0.35
+    coupling_slack: float = 0.15
+    u_drift: float = 0.08
+    m_drift: float = 0.22
+    v_drift: float = 0.28
+    coupling_drift: float = 0.12
+
+
+def _compute_horizon_deltas(
+    normalized_errors: dict[str, float],
+    regime: RegimeCoordinates,
+    regime_ceiling_exceeded: bool,
+    policy: HorizonPolicy,
+) -> tuple[float, float]:
+    coords = (regime.speed_parameter_sv, regime.mass_ratio, regime.roughness_index)
+    if not all(math.isfinite(x) and x >= 0.0 for x in coords):
+        raise ValueError("regime coordinates must be finite and nonnegative")
+    coupling_phi = min(1.5, 0.35 * coords[0] + 0.40 * coords[1] + 0.35 * coords[2])
+    e_u, e_m, e_v = (
+        normalized_errors.get("u", 0.0),
+        normalized_errors.get("M", 0.0),
+        normalized_errors.get("V", 0.0),
+    )
+    ceiling_slack = 0.20 if regime_ceiling_exceeded else 0.0
+    ceiling_drift = 0.15 if regime_ceiling_exceeded else 0.0
+    delta_slack = (
+        policy.u_slack * e_u + policy.m_slack * e_m + policy.v_slack * e_v
+        + policy.coupling_slack * coupling_phi + ceiling_slack
+    )
+    delta_drift = (
+        policy.u_drift * e_u + policy.m_drift * e_m + policy.v_drift * e_v
+        + policy.coupling_drift * coupling_phi + ceiling_drift
+    )
+    return delta_slack, delta_drift
+
+
+def _canonical_hash(record: dict[str, Any]) -> str:
+    body = {key: value for key, value in record.items() if key != "evidence_sha256"}
+    raw = json.dumps(
+        body, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    ).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
+
+class JsonlEvidenceLog:
+    """Single-writer hash-chained JSONL; not WORM or privileged-write protection."""
+
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.sequence, self.previous_hash = self._load_and_verify()
+
+    def _load_and_verify(self) -> tuple[int, str]:
+        if not self.path.exists():
+            return 0, "0" * 64
+        sequence, previous_hash = 0, "0" * 64
+        with self.path.open("r", encoding="utf-8") as stream:
+            for line_number, line in enumerate(stream, start=1):
+                if not line.strip():
+                    continue
+                try:
+                    record = json.loads(line)
+                except json.JSONDecodeError as exc:
+                    raise ValueError(f"invalid JSONL at line {line_number}") from exc
+                if record.get("sequence") != sequence + 1:
+                    raise ValueError(f"sequence break at line {line_number}")
+                if record.get("previous_hash") != previous_hash:
+                    raise ValueError(f"previous-hash mismatch at line {line_number}")
+                if record.get("evidence_sha256") != _canonical_hash(record):
+                    raise ValueError(f"digest mismatch at line {line_number}")
+                sequence += 1
+                previous_hash = record["evidence_sha256"]
+        return sequence, previous_hash
+
+    def append(self, entry: dict[str, Any]) -> dict[str, Any]:
+        record = dict(entry)
+        record["sequence"] = self.sequence + 1
+        record["previous_hash"] = self.previous_hash
+        record["evidence_sha256"] = _canonical_hash(record)
+        encoded = json.dumps(
+            record, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+        )
+        descriptor = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        with os.fdopen(descriptor, "a", encoding="utf-8") as stream:
+            stream.write(encoded + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        self.sequence += 1
+        self.previous_hash = record["evidence_sha256"]
+        return record
+
+
+def verify_jsonl_evidence_log(path: str | Path) -> bool:
+    JsonlEvidenceLog(path)
+    return True
+
+
+def run_gated_surrogate_pipeline(
+    steps: list[PipelineStepSpec],
+    surrogate_fn: Callable[[PipelineStepSpec], dict[str, Any]],
+    reference_fn: Callable[[PipelineStepSpec], dict[str, Any]],
+    *,
+    evidence_mode: Literal["certificate", "reference_oracle"] = "certificate",
+    initial_state: GHRSScaleHorizonState | None = None,
+    horizon_policy: HorizonPolicy = HorizonPolicy(),
+    evidence_log: JsonlEvidenceLog | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Run fail-closed; certificate mode calls the reference solver only on fallback.
+
+    The surrogate returns values and, in certificate mode, independently
+    produced QuantityWitness objects under the witnesses key. Oracle mode
+    computes benchmark witnesses from one cached reference solve per step.
+    """
+    state = GHRSScaleHorizonState(**asdict(initial_state)) if initial_state else GHRSScaleHorizonState()
+    if not all(math.isfinite(x) for x in (
+        state.slack, state.cumulative_drift, state.slack_min, state.drift_max
+    )) or min(state.slack, state.cumulative_drift, state.slack_min, state.drift_max) < 0.0:
+        raise ValueError("invalid initial GHRS-SCALE state")
+
+    results: list[dict[str, Any]] = []
+    entries: list[dict[str, Any]] = []
+
+    for spec in steps:
+        horizon_before = state.horizon_id
+        slack_before, drift_before = state.slack, state.cumulative_drift
+        surrogate_out: dict[str, Any] = {}
+        reference_cache: dict[str, Any] | None = None
+        reference_calls = 0
+
+        def get_reference() -> dict[str, Any]:
+            nonlocal reference_cache, reference_calls
+            if reference_cache is None:
+                reference_cache = reference_fn(spec)
+                reference_calls += 1
+            return reference_cache
+
+        if spec.contact_valid:
+            surrogate_out = surrogate_fn(spec)
+        pred_values = surrogate_out.get("values", {})
+        witnesses = list(surrogate_out.get("witnesses", ()))
+
+        if evidence_mode == "reference_oracle" and spec.contact_valid:
+            ref_values = get_reference().get("values", {})
+            witnesses = []
+            for q in spec.required_quantities:
+                if q in pred_values and q in ref_values and q in spec.allowable_bounds:
+                    predicted, reference = float(pred_values[q]), float(ref_values[q])
+                    witnesses.append(QuantityWitness(
+                        quantity=q,
+                        predicted_value=predicted,
+                        abs_error=abs(predicted - reference),
+                        allowable_bound=float(spec.allowable_bounds[q]),
+                        unit=spec.units.get(q, ""),
+                        evidence_id=f"oracle:{spec.step_id}:{q}",
+                    ))
+        elif evidence_mode != "certificate":
+            raise ValueError(f"unsupported evidence_mode: {evidence_mode}")
+
+        gate: QuantityGateVerdict = evaluate_quantity_gate(QuantityAdmissibilityRequest(
+            step_id=spec.step_id,
+            required_quantities=spec.required_quantities,
+            witnesses=tuple(witnesses),
+        ))
+        if not spec.contact_valid:
+            raw_verdict, abstain_reason = "ABSTAIN", "invalid_contact_or_regime"
+        else:
+            raw_verdict, abstain_reason = gate.verdict, None
+
+        delta_slack, delta_drift = _compute_horizon_deltas(
+            gate.normalized_errors, spec.regime, spec.regime_ceiling_exceeded, horizon_policy
+        )
+        projected_slack = max(0.0, slack_before - delta_slack)
+        projected_drift = drift_before + delta_drift
+        horizon_breached = (
+            projected_drift > state.drift_max
+            or projected_slack < state.slack_min
+            or spec.regime_ceiling_exceeded
+        )
+
+        # Explicit precedence: ABSTAIN -> GHRS_RESET -> FAIL_BOUNDS -> PASS.
+        if raw_verdict == "ABSTAIN":
+            verdict = "ABSTAIN"
+            state.slack, state.cumulative_drift = slack_before, drift_before
+        elif horizon_breached:
+            verdict = "GHRS_RESET"
+            state.horizon_id += 1
+            state.slack, state.cumulative_drift = 1.0, 0.0
+        elif raw_verdict == "FAIL_BOUNDS":
+            verdict = "FAIL_BOUNDS"
+            state.slack, state.cumulative_drift = projected_slack, projected_drift
+        else:
+            verdict = "PASS"
+            state.slack, state.cumulative_drift = projected_slack, projected_drift
+
+        solver_used = "surrogate" if verdict == "PASS" else "reference"
+        final_output: dict[str, Any] = surrogate_out if verdict == "PASS" else {}
+        fallback_status = "not_needed" if verdict == "PASS" else "pending"
+        fallback_error = None
+        if verdict != "PASS":
+            try:
+                final_output = get_reference()
+                fallback_status = "success"
+            except Exception as exc:
+                solver_used, fallback_status = "none", "failed"
+                fallback_error = f"{type(exc).__name__}: {exc}"
+                final_output = {}
+
+        result = {
+            "step_id": spec.step_id,
+            "verdict": verdict,
+            "solver_used": solver_used,
+            "fallback_status": fallback_status,
+            "horizon_id_before": horizon_before,
+            "horizon_id_after": state.horizon_id,
+            "values": final_output.get("values", {}),
+        }
+        results.append(result)
+
+        entry = {
+            "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+            "step_id": spec.step_id,
+            "verdict": verdict,
+            "gate_raw_verdict": raw_verdict,
+            "abstain_reason": abstain_reason,
+            "solver_used": solver_used,
+            "fallback_status": fallback_status,
+            "fallback_error": fallback_error,
+            "reference_call_count": reference_calls,
+            "evidence_mode": evidence_mode,
+            "horizon_id_before": horizon_before,
+            "horizon_id_after": state.horizon_id,
+            "slack_before": slack_before,
+            "slack_after": state.slack,
+            "cumulative_drift_before": drift_before,
+            "cumulative_drift_after": state.cumulative_drift,
+            "delta_slack": delta_slack,
+            "delta_drift": delta_drift,
+            "missing_quantities": list(gate.missing_quantities),
+            "failed_quantities": list(gate.failed_quantities),
+            "normalized_errors": dict(gate.normalized_errors),
+        }
+        if evidence_log is not None:
+            entry = evidence_log.append(entry)
+        else:
+            entry["sequence"] = len(entries) + 1
+            entry["previous_hash"] = entries[-1]["evidence_sha256"] if entries else "0" * 64
+            entry["evidence_sha256"] = _canonical_hash(entry)
+        entries.append(entry)
+
+    return results, entries
+
+
+def two_member_truss_reference(payload: dict[str, Any]) -> dict[str, Any]:
+    """Closed-form symmetric two-bar truss under a downward apex load."""
+    span, rise, ea, load = (
+        float(payload["span"]), float(payload["rise"]),
+        float(payload["EA"]), float(payload["load"]),
+    )
+    length = math.hypot(span / 2.0, rise)
+    sine = rise / length
+    if min(span, rise, ea, load) <= 0.0 or not all(
+        math.isfinite(x) for x in (span, rise, ea, load)
+    ):
+        raise ValueError("truss parameters and downward load must be finite and positive")
+    return {"values": {
+        "u": load * length / (2.0 * ea * sine * sine),
+        "M": load / (2.0 * sine),
+        "V": load / 2.0,
+    }, "units": {"u": "m", "M": "N", "V": "N"}}
+
+
+def make_two_member_truss_surrogate(
+    relative_bias: dict[str, float] | None = None,
+) -> Callable[[PipelineStepSpec], dict[str, Any]]:
+    bias = relative_bias or {}
+
+    def surrogate(spec: PipelineStepSpec) -> dict[str, Any]:
+        reference = two_member_truss_reference(spec.payload)
+        values = {
+            key: value * (1.0 + float(bias.get(key, 0.0)))
+            for key, value in reference["values"].items()
+        }
+        return {"values": values}
+
+    return surrogate
