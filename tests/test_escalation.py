@@ -8,6 +8,7 @@ from cal.escalation import (
     EscalationEvent,
     HumanApproval,
     append_escalation_event,
+    append_human_approval,
     validate_escalation_event,
     validate_escalation_transition,
     validate_human_approval,
@@ -200,3 +201,55 @@ def test_non_finite_metric_is_rejected():
     result = validate_escalation_event(data)
     assert not result.valid
     assert any("finite" in error for error in result.errors)
+
+
+
+def test_human_approval_is_recorded_as_separate_ledger_event(tmp_path):
+    ledger = EvidenceLedger(tmp_path / "events.sqlite")
+    approval = HumanApproval(
+        candidate_manifest_sha256=digest("a"),
+        evidence_sha256=digest("d"),
+        policy_manifest_sha256=digest("b"),
+        decision="ACCEPT",
+        reviewer="licensed-engineer-id",
+        timestamp=datetime.now(timezone.utc).isoformat(),
+    )
+    recorded = append_human_approval(
+        ledger,
+        run_id="run-001",
+        approval=approval,
+        candidate_manifest_sha256=digest("a"),
+        evidence_sha256=digest("d"),
+        policy_manifest_sha256=digest("b"),
+    )
+    assert recorded.event_type == "cal.human_approval"
+    assert recorded.payload["candidate_manifest_sha256"] == digest("a")
+    assert ledger.verify().valid
+
+
+def test_mismatched_approval_is_not_recorded(tmp_path):
+    ledger = EvidenceLedger(tmp_path / "events.sqlite")
+    approval = HumanApproval(
+        candidate_manifest_sha256=digest("a"),
+        evidence_sha256=digest("d"),
+        policy_manifest_sha256=digest("b"),
+        decision="ACCEPT",
+        reviewer="licensed-engineer-id",
+        timestamp=datetime.now(timezone.utc).isoformat(),
+    )
+    with pytest.raises(ValueError, match="candidate_manifest_sha256"):
+        append_human_approval(
+            ledger,
+            run_id="run-001",
+            approval=approval,
+            candidate_manifest_sha256=digest("e"),
+            evidence_sha256=digest("d"),
+            policy_manifest_sha256=digest("b"),
+        )
+    assert ledger.replay() == ()
+
+
+def test_transition_rejects_unhashable_action():
+    event = EscalationEvent(event_data())
+    result = validate_escalation_transition(event, [])
+    assert not result.allowed
