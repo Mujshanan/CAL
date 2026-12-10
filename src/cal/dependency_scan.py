@@ -60,14 +60,32 @@ def _module_files(roots: tuple[Path, ...], module: str) -> list[Path]:
     return sorted(found)
 
 
+def _include_package_initializers(
+    paths: list[Path], roots: tuple[Path, ...]
+) -> list[Path]:
+    """Include every regular package initializer between a module and its root."""
+    included = set(paths)
+    for path in paths:
+        source_root = next(
+            (root for root in roots if path == root or root in path.parents), None
+        )
+        if source_root is None:
+            continue
+        directory = path.parent
+        while directory != source_root and source_root in directory.parents:
+            initializer = directory / "__init__.py"
+            if initializer.is_file() and not initializer.is_symlink():
+                included.add(initializer.resolve())
+            directory = directory.parent
+    return sorted(included)
+
+
 def _relative_module(node: ast.ImportFrom, current: Path, roots: tuple[Path, ...]) -> str:
     source_root = next((root for root in roots if current == root or root in current.parents), None)
     if source_root is None:
         return ""
     module_path = current.relative_to(source_root).with_suffix("")
     package_parts = list(module_path.parent.parts)
-    if module_path.name == "__init__":
-        package_parts = list(module_path.parent.parts)
     if node.level:
         keep = len(package_parts) - node.level + 1
         if keep < 0:
@@ -190,7 +208,7 @@ def scan_python_imports(
                 unresolved.add(f"{location}: ambiguous local import {name}")
                 continue
             if local:
-                pending.extend(local)
+                pending.extend(_include_package_initializers(local, search_roots))
                 if isinstance(node, ast.ImportFrom):
                     for alias in node.names:
                         if alias.name == "*":
@@ -200,7 +218,9 @@ def scan_python_imports(
                         if len(candidates) > 1:
                             unresolved.add(f"{location}: ambiguous local import {submodule}")
                         elif candidates:
-                            pending.extend(candidates)
+                            pending.extend(
+                                _include_package_initializers(candidates, search_roots)
+                            )
                 continue
             top = name.split(".")[0] if name else ""
             if not is_relative and (top in sys.stdlib_module_names or top in external):
