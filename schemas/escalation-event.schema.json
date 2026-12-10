@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cal.example/schemas/escalation-event.schema.json",
+  "title": "CAL Escalation Event",
+  "description": "Domain-agnostic, evidence-bound record of an automated workflow escalation. Domain policies define their own rule IDs and metrics.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "event_id",
+    "sequence",
+    "occurred_at",
+    "run_id",
+    "scope",
+    "rule_id",
+    "policy_id",
+    "policy_version",
+    "disposition",
+    "severity",
+    "workflow_action",
+    "candidate_manifest_sha256",
+    "policy_manifest_sha256",
+    "evidence_sha256",
+    "metrics",
+    "required_action",
+    "human_review"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "event_id": { "type": "string", "minLength": 1 },
+    "sequence": { "type": "integer", "minimum": 1 },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "run_id": { "type": "string", "minLength": 1 },
+    "candidate_id": { "type": ["string", "null"] },
+    "scope": { "enum": ["CANDIDATE", "RUN", "BATCH"] },
+    "rule_id": { "type": "string", "pattern": "^[A-Z][A-Z0-9_-]+$" },
+    "policy_id": { "type": "string", "minLength": 1 },
+    "policy_version": { "type": "string", "minLength": 1 },
+    "disposition": {
+      "enum": ["PASS", "FAIL", "ABSTAIN", "GHRS_RESET"]
+    },
+    "severity": { "enum": ["INFO", "SOFT_HOLD", "HARD_STOP"] },
+    "workflow_action": {
+      "enum": [
+        "CONTINUE",
+        "REQUIRE_ENGINEER_REVIEW",
+        "STOP_CANDIDATE",
+        "PAUSE_BATCH",
+        "DISABLE_SURROGATE",
+        "EXACT_ONLY",
+        "STOP_BATCH"
+      ]
+    },
+    "candidate_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "policy_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "threshold_manifest_sha256": {
+      "type": ["string", "null"],
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "evidence_sha256": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "metrics": {
+      "type": "object",
+      "description": "Domain-defined scalar metrics; units and semantics belong to the referenced policy.",
+      "additionalProperties": {
+        "type": ["number", "integer", "string", "boolean", "null"]
+      }
+    },
+    "reason_codes": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "required_action": { "type": "string", "minLength": 1 },
+    "human_review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "decision", "reviewer", "timestamp"],
+      "properties": {
+        "status": { "enum": ["NOT_REQUIRED", "PENDING", "COMPLETED"] },
+        "decision": {
+          "type": ["string", "null"],
+          "enum": [
+            "ACCEPT",
+            "REJECT",
+            "REQUEST_CORRECTION",
+            "AUTHORIZE_RERUN",
+            null
+          ]
+        },
+        "reviewer": { "type": ["string", "null"] },
+        "timestamp": { "type": ["string", "null"], "format": "date-time" },
+        "approval_candidate_manifest_sha256": {
+          "type": ["string", "null"],
+          "pattern": "^[a-fA-F0-9]{64}$"
+        }
+      }
+    },
+    "supersedes_event_id": { "type": ["string", "null"] }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "scope": { "const": "CANDIDATE" } } },
+      "then": { "required": ["candidate_id"] }
+    },
+    {
+      "if": { "properties": { "severity": { "const": "HARD_STOP" } } },
+      "then": {
+        "properties": {
+          "workflow_action": {
+            "enum": [
+              "STOP_CANDIDATE",
+              "PAUSE_BATCH",
+              "DISABLE_SURROGATE",
+              "EXACT_ONLY",
+              "STOP_BATCH"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "severity": { "const": "SOFT_HOLD" } } },
+      "then": {
+        "properties": {
+          "workflow_action": { "const": "REQUIRE_ENGINEER_REVIEW" }
+        },
+        "properties": {
+          "human_review": {
+            "properties": { "status": { "const": "PENDING" } }
+          }
+        }
+      }
+    }
+  ]
+}
