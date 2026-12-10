@@ -10,10 +10,12 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from ruamel.yaml import YAML
+
 from cal import (
     ArtifactAttestation, AuthorizationGrant, AuthorizationService, CALEngine,
     CandidateManifest, EvidenceLedger, EvidenceReference, EvidenceValidityEvaluator,
-    RegistryExecutor, TaskSpec, VersionManifest,
+    RegistryExecutor, TaskSpec, VersionManifest, scan_python_imports,
 )
 from examples.ml_dvc_cal_009.adapter import summarize_dataset
 from examples.ml_dvc_cal_009.verifier import DVCVerifier
@@ -35,10 +37,14 @@ def _run_dvc_repro(project: Path) -> subprocess.CompletedProcess[str]:
 
 
 def _candidate_manifest(project: Path) -> CandidateManifest:
-    """Bind the scoped DVC stage, imported helper, CAL controls and runtime identity."""
-    files = {
-        "source:prepare.py": project / "prepare.py",
-        "source:helper.py": project / "helper.py",
+    """Bind the DVC stage and CAL controls to a statically scanned candidate."""
+    pipeline = YAML(typ="safe").load(
+        (project / "dvc.yaml").read_text(encoding="utf-8")
+    )
+    stage = pipeline.get("stages", {}).get("prepare", {})
+    declared_dependencies = stage.get("deps", [])
+    scan = scan_python_imports(project, ["prepare.py"])
+    additional_files = {
         "data:raw.csv": project / "raw.csv",
         "pipeline:dvc.yaml": project / "dvc.yaml",
         "pipeline:dvc.lock": project / "dvc.lock",
@@ -50,6 +56,7 @@ def _candidate_manifest(project: Path) -> CandidateManifest:
         "cal:configuration.json": HERE / "configuration.json",
         "cal:contracts.py": HERE.parents[1] / "src" / "cal" / "contracts.py",
         "cal:candidate.py": HERE.parents[1] / "src" / "cal" / "candidate.py",
+        "cal:dependency_scan.py": HERE.parents[1] / "src" / "cal" / "dependency_scan.py",
         "cal:evidence_validity.py": HERE.parents[1] / "src" / "cal" / "evidence_validity.py",
         "cal:engine.py": HERE.parents[1] / "src" / "cal" / "engine.py",
         "cal:ledger.py": HERE.parents[1] / "src" / "cal" / "ledger.py",
@@ -57,10 +64,13 @@ def _candidate_manifest(project: Path) -> CandidateManifest:
         "cal:governance.py": HERE.parents[1] / "src" / "cal" / "governance.py",
         "cal:pyproject.toml": HERE.parents[1] / "pyproject.toml",
     }
-    manifest = CandidateManifest.from_files(
-        files,
-        dependency_closure_complete=True,
+    manifest = CandidateManifest.from_dependency_scan(
+        project,
+        scan,
+        declared_dependencies,
+        additional_files=additional_files,
         scope="dvc-prepare-stage-and-cal-verification",
+        scope_attested=True,
     )
     components = dict(manifest.components)
     dvc_version = subprocess.run(
@@ -77,8 +87,8 @@ def _candidate_manifest(project: Path) -> CandidateManifest:
     ).hexdigest()
     return CandidateManifest(
         components,
-        dependency_closure_complete=True,
-        scope="dvc-prepare-stage-and-cal-verification",
+        dependency_closure_complete=manifest.dependency_closure_complete,
+        scope=manifest.scope,
     )
 
 
@@ -86,7 +96,7 @@ def _candidate_evidence(candidate: CandidateManifest) -> EvidenceReference:
     return EvidenceReference(
         candidate_id=candidate.candidate_id,
         dependency_keys=tuple(sorted(candidate.components)),
-        dependency_closure_complete=True,
+        dependency_closure_complete=candidate.dependency_closure_complete,
     )
 
 
@@ -196,7 +206,8 @@ def main() -> None:
     if (
         summary["execution_status"] != "SUCCEEDED"
         or summary["verification_verdict"] != "PASS"
-        or summary["evidence_validity"] != "VALID"
+        or summary["candidate_dependency_closure_complete"] is not False
+        or summary["evidence_validity"] != "UNKNOWN"
         or not summary["ledger_valid"] or not summary["run_closure_valid"]
         or summary["incomplete_runs"] != 0
     ):
