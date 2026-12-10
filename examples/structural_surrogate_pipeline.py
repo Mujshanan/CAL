@@ -73,6 +73,9 @@ def _compute_horizon_deltas(
     coords = (regime.speed_parameter_sv, regime.mass_ratio, regime.roughness_index)
     if not all(math.isfinite(x) and x >= 0.0 for x in coords):
         raise ValueError("regime coordinates must be finite and nonnegative")
+    policy_values = tuple(asdict(policy).values())
+    if not all(math.isfinite(x) and x >= 0.0 for x in policy_values):
+        raise ValueError("horizon policy coefficients must be finite and nonnegative")
     coupling_phi = min(1.5, 0.35 * coords[0] + 0.40 * coords[1] + 0.35 * coords[2])
     e_u, e_m, e_v = (
         normalized_errors.get("u", 0.0),
@@ -196,6 +199,9 @@ def run_gated_surrogate_pipeline(
             surrogate_out = surrogate_fn(spec)
         pred_values = surrogate_out.get("values", {})
         witnesses = list(surrogate_out.get("witnesses", ()))
+        if not isinstance(pred_values, dict):
+            pred_values = {}
+            witnesses = []
 
         if evidence_mode == "reference_oracle" and spec.contact_valid:
             ref_values = get_reference().get("values", {})
@@ -214,11 +220,16 @@ def run_gated_surrogate_pipeline(
         elif evidence_mode != "certificate":
             raise ValueError(f"unsupported evidence_mode: {evidence_mode}")
 
-        gate: QuantityGateVerdict = evaluate_quantity_gate(QuantityAdmissibilityRequest(
-            step_id=spec.step_id,
-            required_quantities=spec.required_quantities,
-            witnesses=tuple(witnesses),
-        ))
+        witness_types_valid = all(isinstance(w, QuantityWitness) for w in witnesses)
+        gate: QuantityGateVerdict = (
+            evaluate_quantity_gate(QuantityAdmissibilityRequest(
+                step_id=spec.step_id,
+                required_quantities=spec.required_quantities,
+                witnesses=tuple(witnesses),
+            ))
+            if witness_types_valid
+            else QuantityGateVerdict("ABSTAIN", reasons=("malformed_witness_object",))
+        )
         # Bind every witness to the step contract and to the surrogate's actual output.
         contract_invalid = False
         try:
@@ -233,6 +244,9 @@ def run_gated_surrogate_pipeline(
         try:
             for witness in witnesses:
                 q = witness.quantity
+                if q not in spec.required_quantities:
+                    witness_mismatch = True
+                    continue
                 if q in spec.required_quantities:
                     expected_bound = float(spec.allowable_bounds[q])
                     predicted = pred_values.get(q)
@@ -246,7 +260,7 @@ def run_gated_surrogate_pipeline(
                         )
                     ):
                         witness_mismatch = True
-        except (KeyError, TypeError, ValueError):
+        except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
             witness_mismatch = True
 
         if contract_invalid or witness_mismatch:
