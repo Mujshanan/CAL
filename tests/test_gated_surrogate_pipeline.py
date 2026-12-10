@@ -139,7 +139,8 @@ def test_reference_oracle_reuses_reference_result_on_fallback():
         return {"values": {"u": 2.0}}
 
     results, log = run_gated_surrogate_pipeline(
-        [spec()], surrogate, reference, evidence_mode="reference_oracle"
+        [spec()], surrogate, reference, evidence_mode="reference_oracle",
+        initial_state=GHRSScaleHorizonState(slack_min=0.0, drift_max=100.0)
     )
     assert results[0]["verdict"] == "FAIL_BOUNDS"
     assert results[0]["solver_used"] == "reference"
@@ -220,4 +221,33 @@ def test_reference_failure_is_not_reported_as_success():
     assert results[0]["solver_used"] == "none"
     assert results[0]["fallback_status"] == "failed"
     assert "reference unavailable" in log[0]["fallback_error"]
+    assert log[0]["reference_call_count"] == 1
+
+
+def test_surrogate_exception_abstains_and_falls_back():
+    def surrogate(_):
+        raise RuntimeError("surrogate crashed")
+
+    results, log = run_gated_surrogate_pipeline(
+        [spec()], surrogate, lambda _: {"values": {"u": 0.75}}
+    )
+    assert results[0]["verdict"] == "ABSTAIN"
+    assert results[0]["values"]["u"] == 0.75
+    assert log[0]["surrogate_error"] == "RuntimeError: surrogate crashed"
+
+
+def test_oracle_reference_failure_is_not_retried():
+    calls = {"reference": 0}
+
+    def reference(_):
+        calls["reference"] += 1
+        raise RuntimeError("oracle unavailable")
+
+    results, log = run_gated_surrogate_pipeline(
+        [spec()], lambda _: {"values": {"u": 1.0}}, reference,
+        evidence_mode="reference_oracle"
+    )
+    assert results[0]["verdict"] == "ABSTAIN"
+    assert results[0]["fallback_status"] == "failed"
+    assert calls["reference"] == 1
     assert log[0]["reference_call_count"] == 1
