@@ -202,7 +202,7 @@ def test_package_initializer_can_be_a_scan_entrypoint(tmp_path):
         "pkg/__init__.py",
         "pkg/api.py",
     )
-    assert scan.local_imports == ("pkg.api",)
+    assert scan.local_imports == ("pkg", "pkg.api")
     assert scan.statically_resolved is True
 
 
