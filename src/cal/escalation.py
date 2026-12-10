@@ -153,10 +153,20 @@ def validate_escalation_event(data: Mapping[str, Any]) -> EscalationValidation:
         errors.append("occurred_at must be a timezone-aware ISO-8601 timestamp")
     if not isinstance(data["scope"], str) or data["scope"] not in _SCOPES:
         errors.append("scope is invalid")
+    candidate_id = data.get("candidate_id")
+    if candidate_id is not None and (
+        not isinstance(candidate_id, str) or not candidate_id.strip()
+    ):
+        errors.append("candidate_id must be null or a non-empty string")
     if data["scope"] == "CANDIDATE" and (
-        not isinstance(data.get("candidate_id"), str) or not data["candidate_id"].strip()
+        not isinstance(candidate_id, str) or not candidate_id.strip()
     ):
         errors.append("candidate scope requires a non-empty candidate_id")
+    supersedes_event_id = data.get("supersedes_event_id")
+    if supersedes_event_id is not None and (
+        not isinstance(supersedes_event_id, str) or not supersedes_event_id.strip()
+    ):
+        errors.append("supersedes_event_id must be null or a non-empty string")
     if not isinstance(data["disposition"], str) or data["disposition"] not in _DISPOSITIONS:
         errors.append("disposition is invalid")
     if not isinstance(data["severity"], str) or data["severity"] not in _SEVERITIES:
@@ -225,6 +235,15 @@ def validate_escalation_event(data: Mapping[str, Any]) -> EscalationValidation:
         if approval_hash is not None and not _is_digest(approval_hash):
             errors.append("approval candidate digest is malformed")
 
+    if data["disposition"] == "ABSTAIN" and (
+        data["severity"] != "HARD_STOP"
+        or data["workflow_action"] not in _HARD_STOP_ACTIONS
+    ):
+        errors.append("ABSTAIN requires HARD_STOP and a stop action")
+    if data["disposition"] == "GHRS_RESET" and (
+        data["severity"] == "INFO" or data["workflow_action"] == "CONTINUE"
+    ):
+        errors.append("GHRS_RESET requires a hold or stop action")
     if data["severity"] == "HARD_STOP" and (not isinstance(data["workflow_action"], str) or data["workflow_action"] not in _HARD_STOP_ACTIONS):
         errors.append("HARD_STOP cannot permit continuation or soft review only")
     if data["severity"] == "SOFT_HOLD":
