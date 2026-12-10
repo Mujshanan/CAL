@@ -68,3 +68,15 @@ def test_syntax_error_fails_closed(tmp_path):
 
     assert scan.statically_resolved is False
     assert scan.syntax_errors == ("prepare.py: SyntaxError",)
+
+def test_aliased_dynamic_import_is_not_silently_treated_as_complete(tmp_path):
+    _write(
+        tmp_path / "prepare.py",
+        "from importlib import import_module as load\\n"
+        "load(compute_module_name())\\n",
+    )
+
+    scan = scan_python_imports(tmp_path, ["prepare.py"])
+
+    assert scan.statically_resolved is False
+    assert "non-literal dynamic import" in scan.unresolved_dynamic_imports[0]
