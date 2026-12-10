@@ -49,6 +49,7 @@ class SweepResult:
     shortlist_ids: list[str] = field(default_factory=list)
     exact_evaluated_ids: list[str] = field(default_factory=list)
     cal_verdicts: dict[str, str] = field(default_factory=dict)
+    screening_provenance: dict[str, dict[str, str]] = field(default_factory=dict)
     structural_failures: list[str] = field(default_factory=list)
     abstained: list[str] = field(default_factory=list)
     ghrs_resets: list[str] = field(default_factory=list)
@@ -197,6 +198,13 @@ def run_hybrid_ffd_sweep(
 
     shortlist = build_shortlist(valid, near_boundary_lower=screen_margin)
     result.shortlist_ids = [c.candidate_id for c in shortlist]
+    result.screening_provenance = {
+        c.candidate_id: {
+            "model_id": c.prediction.model_id,
+            "envelope_id": c.prediction.envelope_id,
+        }
+        for c in shortlist if _valid_prediction(c.prediction)
+    }
     by_id = {c.candidate_id: c for c in shortlist}
     reference_cache: dict[str, dict[str, Any]] = {}
 
