@@ -58,7 +58,7 @@ A candidate-level `FAIL` does not by itself require stopping an otherwise valid 
 
 ## Human review and approval
 
-A review decision is a separate event/state transition, not a computational disposition. Any approval must reference a previously recorded escalation event in the same run and bind to that event's exact candidate-manifest, evidence, and policy-manifest digests. An approval that references an unknown event or supplies hashes that differ from the recorded event is rejected. A changed candidate, loading, material, solver configuration, acceptance criterion, or governing policy invalidates the previous approval unless a domain-specific recertification policy explicitly establishes continued validity.
+A review decision is a separate event/state transition, not a computational disposition. Any approval must reference a previously recorded escalation event in the same run and bind to that event's exact candidate-manifest, evidence, and policy-manifest digests. An approval that references an unknown event or supplies hashes that differ from the recorded event is rejected. A later escalation for the same candidate supersedes approval of the earlier event; run- and batch-scoped approvals are similarly superseded by later events at the same scope. The host must obtain a new decision against the current event. A changed candidate, loading, material, solver configuration, acceptance criterion, or governing policy invalidates the previous approval unless a domain-specific recertification policy explicitly establishes continued validity.
 
 An override may authorize a controlled rerun or resolve a workflow hold. It must not rewrite a failed mandatory check as `PASS` or silently bypass governing code/legal requirements.
 
@@ -74,10 +74,11 @@ An append-only application convention and hash-linked event history are useful t
 
 An implementation claiming conformance should test:
 - malformed hashes, missing required fields, unknown enum values, and invalid scope;
+- `ABSTAIN` cannot be represented as a continuation; `GHRS_RESET` cannot be silently continued;
 - PASS + SOFT_HOLD combinations;
 - policy/threshold digest changes;
 - event sequence and duplicate event IDs;
-- candidate approval invalidation after candidate-manifest change;
+- approval rejection for unknown, mismatched, or superseded escalation events;
 - hard-stop recovery without erasing the original event;
 - partial campaign results after budget interruption;
 - separation between candidate failure and campaign failure.
