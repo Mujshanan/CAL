@@ -72,8 +72,8 @@ def test_syntax_error_fails_closed(tmp_path):
 def test_aliased_dynamic_import_is_not_silently_treated_as_complete(tmp_path):
     _write(
         tmp_path / "prepare.py",
-        "from importlib import import_module as load\\n"
-        "load(compute_module_name())\\n",
+        "from importlib import import_module as load\n"
+        "load(compute_module_name())\n",
     )
 
     scan = scan_python_imports(tmp_path, ["prepare.py"])
