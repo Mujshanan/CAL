@@ -28,16 +28,17 @@ def _run_dvc_repro(project: Path) -> subprocess.CompletedProcess[str]:
     )
     if result.returncode:
         raise RuntimeError(
-            "DVC repro failed.\nSTDOUT:\n"
-            + result.stdout + "\nSTDERR:\n" + result.stderr
+            "DVC repro failed.\\nSTDOUT:\\n"
+            + result.stdout + "\\nSTDERR:\\n" + result.stderr
         )
     return result
 
 
 def _candidate_manifest(project: Path) -> CandidateManifest:
-    """Bind the scoped DVC stage, CAL adapter, verifier, policy and runtime identity."""
+    """Bind the scoped DVC stage, imported helper, CAL controls and runtime identity."""
     files = {
         "source:prepare.py": project / "prepare.py",
+        "source:helper.py": project / "helper.py",
         "data:raw.csv": project / "raw.csv",
         "pipeline:dvc.yaml": project / "dvc.yaml",
         "pipeline:dvc.lock": project / "dvc.lock",
@@ -130,26 +131,20 @@ def run_demo(output_dir: str | Path) -> dict[str, Any]:
     })
     with EvidenceLedger(workspace / "cal-evidence.sqlite") as ledger:
         ledger.append(
-            event_type="cal.candidate.manifested",
-            aggregate_id=task.task_id,
+            event_type="cal.candidate.manifested", aggregate_id=task.task_id,
             payload={
-                "task_id": task.task_id,
-                "input_hash": task.input_hash,
-                "candidate_id": candidate.candidate_id,
-                "scope": candidate.scope,
+                "task_id": task.task_id, "input_hash": task.input_hash,
+                "candidate_id": candidate.candidate_id, "scope": candidate.scope,
                 "components": dict(candidate.components),
                 "dependency_closure_complete": candidate.dependency_closure_complete,
             },
         )
         ledger.append(
-            event_type="cal.evidence.validity",
-            aggregate_id=task.task_id,
+            event_type="cal.evidence.validity", aggregate_id=task.task_id,
             payload={
-                "task_id": task.task_id,
-                "input_hash": task.input_hash,
+                "task_id": task.task_id, "input_hash": task.input_hash,
                 "evidence_candidate_id": _candidate_evidence(candidate).candidate_id,
-                "candidate_id": candidate.candidate_id,
-                "status": validity.status.value,
+                "candidate_id": candidate.candidate_id, "status": validity.status.value,
                 "reasons": list(validity.reasons),
                 "changed_dependencies": list(validity.changed_dependencies),
             },
@@ -187,7 +182,7 @@ def run_demo(output_dir: str | Path) -> dict[str, Any]:
             "event_types": [event.event_type for event in events],
         }
     (workspace / "summary.json").write_text(
-        json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        json.dumps(summary, indent=2, sort_keys=True) + "\\n", encoding="utf-8"
     )
     return summary
 
