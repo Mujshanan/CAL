@@ -301,7 +301,7 @@ def test_approval_cannot_be_reused_after_escalation_evidence_changes(tmp_path):
     approval = HumanApproval(
         escalation_event_id="ESC-0001",
         candidate_manifest_sha256=digest("a"),
-        evidence_sha256=digest("d"),
+        evidence_sha256=digest("e"),
         policy_manifest_sha256=digest("b"),
         decision="ACCEPT",
         reviewer="licensed-engineer-id",
