@@ -220,29 +220,35 @@ def run_gated_surrogate_pipeline(
             witnesses=tuple(witnesses),
         ))
         # Bind every witness to the step contract and to the surrogate's actual output.
-        contract_invalid = any(
-            q not in spec.allowable_bounds
-            or not math.isfinite(float(spec.allowable_bounds.get(q, float("nan"))))
-            or float(spec.allowable_bounds.get(q, 0.0)) <= 0.0
-            for q in spec.required_quantities
-        )
+        contract_invalid = False
+        try:
+            for q in spec.required_quantities:
+                bound = float(spec.allowable_bounds[q])
+                if not math.isfinite(bound) or bound <= 0.0:
+                    contract_invalid = True
+        except (KeyError, TypeError, ValueError):
+            contract_invalid = True
+
         witness_mismatch = False
-        for witness in witnesses:
-            q = witness.quantity
-            if q in spec.required_quantities:
-                expected_bound = spec.allowable_bounds.get(q)
-                predicted = pred_values.get(q)
-                if (
-                    expected_bound is None
-                    or float(witness.allowable_bound) != float(expected_bound)
-                    or witness.unit != spec.units.get(q, "")
-                    or predicted is None
-                    or not math.isclose(
-                        float(witness.predicted_value), float(predicted),
-                        rel_tol=1e-12, abs_tol=1e-15
-                    )
-                ):
-                    witness_mismatch = True
+        try:
+            for witness in witnesses:
+                q = witness.quantity
+                if q in spec.required_quantities:
+                    expected_bound = float(spec.allowable_bounds[q])
+                    predicted = pred_values.get(q)
+                    if (
+                        float(witness.allowable_bound) != expected_bound
+                        or witness.unit != spec.units.get(q, "")
+                        or predicted is None
+                        or not math.isclose(
+                            float(witness.predicted_value), float(predicted),
+                            rel_tol=1e-12, abs_tol=1e-15
+                        )
+                    ):
+                        witness_mismatch = True
+        except (KeyError, TypeError, ValueError):
+            witness_mismatch = True
+
         if contract_invalid or witness_mismatch:
             gate = QuantityGateVerdict(
                 "ABSTAIN",
