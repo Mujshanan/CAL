@@ -37,6 +37,10 @@ from .witnessing import (
 )
 from .attestation import ArtifactAttestation, ArtifactDigest, ArtifactVerification
 from .candidate import CandidateManifest
+from .dependency_scan import (
+    DependencyScanResult, DVCDependencyComparison, compare_dvc_dependencies,
+    scan_python_imports,
+)
 from .evidence_validity import (
     EvidenceReference, EvidenceValidity, EvidenceValidityEvaluator, EvidenceValidityResult,
 )
@@ -80,7 +84,9 @@ __all__ = [
     "Ed25519Signer", "EvidenceExport", "EvidenceExportVerification", "KeyRotationRecord",
     "LedgerCheckpoint", "append_key_rotation", "publish_checkpoint", "verify_anchor_receipt",
     "verify_checkpoint", "ArtifactAttestation", "ArtifactDigest", "ArtifactVerification",
-    "CandidateManifest", "EvidenceReference", "EvidenceValidity", "EvidenceValidityEvaluator",
+    "CandidateManifest", "DependencyScanResult", "DVCDependencyComparison",
+    "compare_dvc_dependencies", "scan_python_imports", "EvidenceReference",
+    "EvidenceValidity", "EvidenceValidityEvaluator",
     "EvidenceValidityResult", "AuthorizationDenied", "AuthorizationEvent", "AuthorizationGrant",
     "AuthorizationService", "BundleFile", "CALEngine", "ExecutionBundle", "ExecutionReceipt",
     "ExecutionResult", "ExecutionStatus", "EvidenceLedger", "IncompleteRun", "InvalidTransition",
