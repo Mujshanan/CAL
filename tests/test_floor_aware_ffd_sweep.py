@@ -57,6 +57,9 @@ def test_exact_reference_and_cal_gate_drive_verified_front():
         cand("folded", 0.5, 0.7, jac=-0.1),
     ])
     assert "folded" in result.geometry_rejected
+    assert result.geometry_reject_reasons["folded"] == "non_positive_jacobian"
+    assert result.shortlist_preserves_exact_front is True
+    assert result.reference_calls == len(result.exact_evaluated_ids)
     assert result.verified_pareto
     assert result.exhaustive_reference_calls == 4
     assert result.reference_calls <= result.exhaustive_reference_calls
@@ -67,6 +70,12 @@ def test_derivative_sensitive_breach_blocks_verified_pareto():
     result = run_hybrid_ffd_sweep([c])
     assert "derivative-sensitive" in result.structural_failures
     assert result.verified_pareto == []
+
+
+def test_bad_screen_margin_is_rejected():
+    import pytest
+    with pytest.raises(ValueError):
+        run_hybrid_ffd_sweep([], screen_margin=1.5)
 
 
 def test_ghrs_reset_is_not_treated_as_pass():
