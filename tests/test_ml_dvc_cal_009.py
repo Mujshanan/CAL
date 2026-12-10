@@ -3,6 +3,7 @@ import shutil
 from ruamel.yaml import YAML
 from cal import (
     CandidateManifest, EvidenceValidity, EvidenceValidityEvaluator, TaskSpec, Verdict,
+    compare_dvc_dependencies, scan_python_imports,
 )
 from examples.ml_dvc_cal_009.adapter import summarize_dataset
 from examples.ml_dvc_cal_009.run_demo import (
@@ -258,8 +259,6 @@ def test_declared_import_invalidates_dvc_cache_and_cal_evidence(tmp_path):
     assert validity.status is EvidenceValidity.STALE
     assert "source:helper.py" in validity.changed_dependencies
 
-
-from cal.dependency_scan import compare_dvc_dependencies, scan_python_imports
 
 
 def test_static_scanner_finds_fixture_helper_missing_from_dvc_deps(tmp_path):
