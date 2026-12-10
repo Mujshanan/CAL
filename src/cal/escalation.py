@@ -1,0 +1,270 @@
+"""Domain-agnostic escalation-event validation and CAL ledger integration.
+
+CAL validates workflow-control records. Domain policies remain responsible for
+engineering thresholds, equations, and professional decisions.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any, Mapping
+
+from .contracts import canonical_json
+from .ledger import EvidenceLedger, LedgerEvent
+
+_SHA256 = re.compile(r"^[a-fA-F0-9]{64}$")
+_DISPOSITIONS = {"PASS", "FAIL", "ABSTAIN", "GHRS_RESET"}
+_SEVERITIES = {"INFO", "SOFT_HOLD", "HARD_STOP"}
+_SCOPES = {"CANDIDATE", "RUN", "BATCH"}
+_ACTIONS = {
+    "CONTINUE", "REQUIRE_ENGINEER_REVIEW", "STOP_CANDIDATE",
+    "PAUSE_BATCH", "DISABLE_SURROGATE", "EXACT_ONLY", "STOP_BATCH",
+}
+_HARD_STOP_ACTIONS = {
+    "STOP_CANDIDATE", "PAUSE_BATCH", "DISABLE_SURROGATE",
+    "EXACT_ONLY", "STOP_BATCH",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class EscalationValidation:
+    valid: bool
+    errors: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class EscalationEvent:
+    """Validated, immutable-by-copy representation of a generic escalation event."""
+
+    data: Mapping[str, Any]
+
+    def __post_init__(self) -> None:
+        import json
+
+        copied = json.loads(canonical_json(dict(self.data)))
+        result = validate_escalation_event(copied)
+        if not result.valid:
+            raise ValueError("invalid escalation event: " + "; ".join(result.errors))
+        object.__setattr__(self, "data", copied)
+
+    def to_dict(self) -> dict[str, Any]:
+        import json
+
+        return json.loads(canonical_json(dict(self.data)))
+
+    @property
+    def event_id(self) -> str:
+        return str(self.data["event_id"])
+
+    @property
+    def run_id(self) -> str:
+        return str(self.data["run_id"])
+
+    @property
+    def sequence(self) -> int:
+        return int(self.data["sequence"])
+
+    @property
+    def severity(self) -> str:
+        return str(self.data["severity"])
+
+    @property
+    def workflow_action(self) -> str:
+        return str(self.data["workflow_action"])
+
+
+@dataclass(frozen=True, slots=True)
+class EscalationTransition:
+    allowed: bool
+    action: str
+    errors: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class HumanApproval:
+    """A separate engineer decision bound to exact candidate and evidence identities."""
+
+    candidate_manifest_sha256: str
+    evidence_sha256: str
+    policy_manifest_sha256: str
+    decision: str
+    reviewer: str
+    timestamp: str
+
+
+def _is_timestamp(value: Any) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return parsed.tzinfo is not None
+
+
+def _is_digest(value: Any) -> bool:
+    return isinstance(value, str) and bool(_SHA256.fullmatch(value))
+
+
+def validate_escalation_event(data: Mapping[str, Any]) -> EscalationValidation:
+    """Validate the core event contract without importing domain-specific policy."""
+    errors: list[str] = []
+    if not isinstance(data, Mapping):
+        return EscalationValidation(False, ("event must be a mapping",))
+
+    required = (
+        "schema_version", "event_id", "sequence", "occurred_at", "run_id",
+        "scope", "rule_id", "policy_id", "policy_version", "disposition",
+        "severity", "workflow_action", "candidate_manifest_sha256",
+        "policy_manifest_sha256", "evidence_sha256", "metrics",
+        "required_action", "human_review",
+    )
+    for key in required:
+        if key not in data:
+            errors.append(f"missing required field: {key}")
+
+    if errors:
+        return EscalationValidation(False, tuple(errors))
+
+    if data["schema_version"] != "1.0":
+        errors.append("unsupported schema_version")
+    for key in ("event_id", "run_id", "rule_id", "policy_id", "policy_version", "required_action"):
+        if not isinstance(data[key], str) or not data[key].strip():
+            errors.append(f"{key} must be a non-empty string")
+    if type(data["sequence"]) is not int or data["sequence"] < 1:
+        errors.append("sequence must be a positive integer")
+    if not _is_timestamp(data["occurred_at"]):
+        errors.append("occurred_at must be a timezone-aware ISO-8601 timestamp")
+    if data["scope"] not in _SCOPES:
+        errors.append("scope is invalid")
+    if data["scope"] == "CANDIDATE" and (
+        not isinstance(data.get("candidate_id"), str) or not data["candidate_id"].strip()
+    ):
+        errors.append("candidate scope requires a non-empty candidate_id")
+    if data["disposition"] not in _DISPOSITIONS:
+        errors.append("disposition is invalid")
+    if data["severity"] not in _SEVERITIES:
+        errors.append("severity is invalid")
+    if data["workflow_action"] not in _ACTIONS:
+        errors.append("workflow_action is invalid")
+
+    for key in ("candidate_manifest_sha256", "policy_manifest_sha256", "evidence_sha256"):
+        if not _is_digest(data[key]):
+            errors.append(f"{key} must be a 64-character hexadecimal SHA-256 digest")
+    threshold = data.get("threshold_manifest_sha256")
+    if threshold is not None and not _is_digest(threshold):
+        errors.append("threshold_manifest_sha256 must be null or a SHA-256 digest")
+
+    metrics = data["metrics"]
+    if not isinstance(metrics, Mapping):
+        errors.append("metrics must be an object")
+    else:
+        for key, value in metrics.items():
+            if not isinstance(key, str) or not key:
+                errors.append("metric names must be non-empty strings")
+            if value is not None and type(value) not in (str, int, float, bool):
+                errors.append(f"metric {key!r} must be a scalar JSON value")
+
+    reason_codes = data.get("reason_codes", [])
+    if (not isinstance(reason_codes, list)
+            or any(not isinstance(item, str) or not item for item in reason_codes)
+            or len(set(reason_codes)) != len(reason_codes)):
+        errors.append("reason_codes must be a list of unique non-empty strings")
+
+    review = data["human_review"]
+    if not isinstance(review, Mapping):
+        errors.append("human_review must be an object")
+    else:
+        if review.get("status") not in {"NOT_REQUIRED", "PENDING", "COMPLETED"}:
+            errors.append("human_review.status is invalid")
+        if review.get("decision") not in {
+            None, "ACCEPT", "REJECT", "REQUEST_CORRECTION", "AUTHORIZE_RERUN"
+        }:
+            errors.append("human_review.decision is invalid")
+        if review.get("reviewer") is not None and (
+            not isinstance(review["reviewer"], str) or not review["reviewer"].strip()
+        ):
+            errors.append("human_review.reviewer must be null or non-empty")
+        if review.get("timestamp") is not None and not _is_timestamp(review["timestamp"]):
+            errors.append("human_review.timestamp must be null or timezone-aware ISO-8601")
+        approval_hash = review.get("approval_candidate_manifest_sha256")
+        if approval_hash is not None and not _is_digest(approval_hash):
+            errors.append("approval candidate digest is malformed")
+
+    if data["severity"] == "HARD_STOP" and data["workflow_action"] not in _HARD_STOP_ACTIONS:
+        errors.append("HARD_STOP cannot permit continuation or soft review only")
+    if data["severity"] == "SOFT_HOLD":
+        if data["workflow_action"] != "REQUIRE_ENGINEER_REVIEW":
+            errors.append("SOFT_HOLD requires REQUIRE_ENGINEER_REVIEW")
+        if not isinstance(review, Mapping) or review.get("status") != "PENDING":
+            errors.append("SOFT_HOLD requires human_review.status=PENDING")
+    if data["severity"] == "INFO" and data["workflow_action"] != "CONTINUE":
+        errors.append("INFO requires CONTINUE")
+
+    return EscalationValidation(not errors, tuple(errors))
+
+
+def validate_escalation_transition(
+    event: EscalationEvent, requested_action: str
+) -> EscalationTransition:
+    """Reject transitions that would bypass a recorded hold or hard stop."""
+    errors: list[str] = []
+    if requested_action not in _ACTIONS:
+        errors.append("requested workflow action is invalid")
+    elif event.severity == "HARD_STOP" and requested_action == "CONTINUE":
+        errors.append("HARD_STOP cannot transition directly to CONTINUE")
+    elif event.severity == "SOFT_HOLD" and requested_action == "CONTINUE":
+        errors.append("SOFT_HOLD requires an explicit engineer disposition")
+    elif event.severity == "INFO" and requested_action in {"STOP_BATCH", "PAUSE_BATCH"}:
+        errors.append("INFO event cannot independently authorize a batch stop")
+    return EscalationTransition(not errors, requested_action, tuple(errors))
+
+
+def validate_human_approval(
+    approval: HumanApproval,
+    *,
+    candidate_manifest_sha256: str,
+    evidence_sha256: str,
+    policy_manifest_sha256: str,
+) -> tuple[bool, tuple[str, ...]]:
+    """Ensure approval applies to the exact candidate, evidence, and policy reviewed."""
+    errors: list[str] = []
+    if approval.decision not in {"ACCEPT", "REJECT", "REQUEST_CORRECTION", "AUTHORIZE_RERUN"}:
+        errors.append("approval decision is invalid")
+    if not approval.reviewer.strip():
+        errors.append("reviewer must not be empty")
+    if not _is_timestamp(approval.timestamp):
+        errors.append("approval timestamp must be timezone-aware ISO-8601")
+    expected = {
+        "candidate_manifest_sha256": candidate_manifest_sha256,
+        "evidence_sha256": evidence_sha256,
+        "policy_manifest_sha256": policy_manifest_sha256,
+    }
+    for field, current in expected.items():
+        recorded = getattr(approval, field)
+        if not _is_digest(recorded) or recorded != current:
+            errors.append(f"approval {field} does not match current reviewed state")
+    return not errors, tuple(errors)
+
+
+def append_escalation_event(
+    ledger: EvidenceLedger, event: EscalationEvent
+) -> LedgerEvent:
+    """Append an escalation event to the CAL ledger.
+
+    Sequence is per run. This helper assumes a single writer per run; deployments
+    with concurrent writers should serialize event creation at the workflow host.
+    """
+    existing = ledger.replay(aggregate_id=event.run_id)
+    prior = [item for item in existing if item.event_type == "cal.escalation"]
+    expected = len(prior) + 1
+    if event.sequence != expected:
+        raise ValueError(f"run escalation sequence must be {expected}, got {event.sequence}")
+    if any(item.payload.get("event_id") == event.event_id for item in prior):
+        raise ValueError("duplicate escalation event_id for run")
+    return ledger.append(
+        event_type="cal.escalation",
+        aggregate_id=event.run_id,
+        payload=event.to_dict(),
+    )
