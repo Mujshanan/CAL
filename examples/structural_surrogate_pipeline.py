@@ -211,7 +211,7 @@ def run_gated_surrogate_pipeline(
                 if not isinstance(raw_surrogate, dict):
                     raise TypeError("surrogate output must be a dictionary")
                 surrogate_out = raw_surrogate
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - fail closed at the user callback boundary
                 surrogate_error = f"{type(exc).__name__}: {exc}"
         pred_values = surrogate_out.get("values", {})
         raw_witnesses = surrogate_out.get("witnesses", ())
@@ -236,7 +236,7 @@ def run_gated_surrogate_pipeline(
                             unit=spec.units.get(q, ""),
                             evidence_id=f"oracle:{spec.step_id}:{q}",
                         ))
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - record external solver failure
                 oracle_reference_error = f"{type(exc).__name__}: {exc}"
         elif evidence_mode not in ("certificate", "reference_oracle"):
             raise ValueError(f"unsupported evidence_mode: {evidence_mode}")
@@ -341,7 +341,7 @@ def run_gated_surrogate_pipeline(
             try:
                 final_output = get_reference()
                 fallback_status = "success"
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - fallback failure is an explicit pipeline outcome
                 solver_used, fallback_status = "none", "failed"
                 fallback_error = f"{type(exc).__name__}: {exc}"
                 final_output = {}
