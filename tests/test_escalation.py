@@ -370,3 +370,47 @@ def test_approval_is_rejected_after_same_candidate_is_re_escalated(tmp_path):
             evidence_sha256=digest("d"),
             policy_manifest_sha256=digest("b"),
         )
+
+
+
+def test_abstain_requires_hard_stop():
+    data = event_data(
+        disposition="ABSTAIN",
+        severity="INFO",
+        workflow_action="CONTINUE",
+        human_review={
+            "status": "NOT_REQUIRED",
+            "decision": None,
+            "reviewer": None,
+            "timestamp": None,
+            "approval_candidate_manifest_sha256": None,
+        },
+    )
+    result = validate_escalation_event(data)
+    assert not result.valid
+    assert any("ABSTAIN requires HARD_STOP" in error for error in result.errors)
+
+
+def test_ghrs_reset_cannot_silently_continue():
+    data = event_data(
+        disposition="GHRS_RESET",
+        severity="INFO",
+        workflow_action="CONTINUE",
+        human_review={
+            "status": "NOT_REQUIRED",
+            "decision": None,
+            "reviewer": None,
+            "timestamp": None,
+            "approval_candidate_manifest_sha256": None,
+        },
+    )
+    result = validate_escalation_event(data)
+    assert not result.valid
+    assert any("GHRS_RESET requires" in error for error in result.errors)
+
+
+def test_optional_candidate_id_must_be_null_or_non_empty_string():
+    data = event_data(scope="RUN", candidate_id=[])
+    result = validate_escalation_event(data)
+    assert not result.valid
+    assert any("candidate_id must be null" in error for error in result.errors)
