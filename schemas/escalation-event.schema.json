@@ -26,20 +26,65 @@
     "human_review"
   ],
   "properties": {
-    "schema_version": { "const": "1.0" },
-    "event_id": { "type": "string", "minLength": 1 },
-    "sequence": { "type": "integer", "minimum": 1 },
-    "occurred_at": { "type": "string", "format": "date-time" },
-    "run_id": { "type": "string", "minLength": 1 },
-    "candidate_id": { "type": ["string", "null"] },
-    "scope": { "enum": ["CANDIDATE", "RUN", "BATCH"] },
-    "rule_id": { "type": "string", "pattern": "^[A-Z][A-Z0-9_-]+$" },
-    "policy_id": { "type": "string", "minLength": 1 },
-    "policy_version": { "type": "string", "minLength": 1 },
-    "disposition": {
-      "enum": ["PASS", "FAIL", "ABSTAIN", "GHRS_RESET"]
+    "schema_version": {
+      "const": "1.0"
     },
-    "severity": { "enum": ["INFO", "SOFT_HOLD", "HARD_STOP"] },
+    "event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "candidate_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "scope": {
+      "enum": [
+        "CANDIDATE",
+        "RUN",
+        "BATCH"
+      ]
+    },
+    "rule_id": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_-]+$"
+    },
+    "policy_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "policy_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "disposition": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "ABSTAIN",
+        "GHRS_RESET"
+      ]
+    },
+    "severity": {
+      "enum": [
+        "INFO",
+        "SOFT_HOLD",
+        "HARD_STOP"
+      ]
+    },
     "workflow_action": {
       "enum": [
         "CONTINUE",
@@ -60,7 +105,10 @@
       "pattern": "^[a-fA-F0-9]{64}$"
     },
     "threshold_manifest_sha256": {
-      "type": ["string", "null"],
+      "type": [
+        "string",
+        "null"
+      ],
       "pattern": "^[a-fA-F0-9]{64}$"
     },
     "evidence_sha256": {
@@ -71,23 +119,49 @@
       "type": "object",
       "description": "Domain-defined scalar metrics; units and semantics belong to the referenced policy.",
       "additionalProperties": {
-        "type": ["number", "integer", "string", "boolean", "null"]
+        "type": [
+          "number",
+          "integer",
+          "string",
+          "boolean",
+          "null"
+        ]
       }
     },
     "reason_codes": {
       "type": "array",
-      "items": { "type": "string", "minLength": 1 },
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
       "uniqueItems": true
     },
-    "required_action": { "type": "string", "minLength": 1 },
+    "required_action": {
+      "type": "string",
+      "minLength": 1
+    },
     "human_review": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["status", "decision", "reviewer", "timestamp"],
+      "required": [
+        "status",
+        "decision",
+        "reviewer",
+        "timestamp"
+      ],
       "properties": {
-        "status": { "enum": ["NOT_REQUIRED", "PENDING", "COMPLETED"] },
+        "status": {
+          "enum": [
+            "NOT_REQUIRED",
+            "PENDING",
+            "COMPLETED"
+          ]
+        },
         "decision": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "enum": [
             "ACCEPT",
             "REJECT",
@@ -96,23 +170,64 @@
             null
           ]
         },
-        "reviewer": { "type": ["string", "null"] },
-        "timestamp": { "type": ["string", "null"], "format": "date-time" },
+        "reviewer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "timestamp": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
         "approval_candidate_manifest_sha256": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "pattern": "^[a-fA-F0-9]{64}$"
         }
       }
     },
-    "supersedes_event_id": { "type": ["string", "null"] }
+    "supersedes_event_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
   },
   "allOf": [
     {
-      "if": { "properties": { "scope": { "const": "CANDIDATE" } } },
-      "then": { "required": ["candidate_id"], "properties": { "candidate_id": { "type": "string", "minLength": 1 } } }
+      "if": {
+        "properties": {
+          "scope": {
+            "const": "CANDIDATE"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "candidate_id"
+        ],
+        "properties": {
+          "candidate_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
     },
     {
-      "if": { "properties": { "severity": { "const": "HARD_STOP" } } },
+      "if": {
+        "properties": {
+          "severity": {
+            "const": "HARD_STOP"
+          }
+        }
+      },
       "then": {
         "properties": {
           "workflow_action": {
@@ -128,12 +243,78 @@
       }
     },
     {
-      "if": { "properties": { "severity": { "const": "SOFT_HOLD" } } },
+      "if": {
+        "properties": {
+          "severity": {
+            "const": "SOFT_HOLD"
+          }
+        }
+      },
       "then": {
         "properties": {
-          "workflow_action": { "const": "REQUIRE_ENGINEER_REVIEW" },
+          "workflow_action": {
+            "const": "REQUIRE_ENGINEER_REVIEW"
+          },
           "human_review": {
-            "properties": { "status": { "const": "PENDING" } }
+            "properties": {
+              "status": {
+                "const": "PENDING"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "disposition": {
+            "const": "ABSTAIN"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "severity": {
+            "const": "HARD_STOP"
+          },
+          "workflow_action": {
+            "enum": [
+              "STOP_CANDIDATE",
+              "PAUSE_BATCH",
+              "DISABLE_SURROGATE",
+              "EXACT_ONLY",
+              "STOP_BATCH"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "disposition": {
+            "const": "GHRS_RESET"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "severity": {
+            "enum": [
+              "SOFT_HOLD",
+              "HARD_STOP"
+            ]
+          },
+          "workflow_action": {
+            "enum": [
+              "REQUIRE_ENGINEER_REVIEW",
+              "STOP_CANDIDATE",
+              "PAUSE_BATCH",
+              "DISABLE_SURROGATE",
+              "EXACT_ONLY",
+              "STOP_BATCH"
+            ]
           }
         }
       }
