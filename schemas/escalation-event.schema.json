@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://cal.example/schemas/escalation-event.schema.json",
+  "$id": "urn:cal:schema:escalation-event:1.0",
   "title": "CAL Escalation Event",
   "description": "Domain-agnostic, evidence-bound record of an automated workflow escalation. Domain policies define their own rule IDs and metrics.",
   "type": "object",
@@ -109,7 +109,7 @@
   "allOf": [
     {
       "if": { "properties": { "scope": { "const": "CANDIDATE" } } },
-      "then": { "required": ["candidate_id"] }
+      "then": { "required": ["candidate_id"], "properties": { "candidate_id": { "type": "string", "minLength": 1 } } }
     },
     {
       "if": { "properties": { "severity": { "const": "HARD_STOP" } } },
@@ -131,9 +131,7 @@
       "if": { "properties": { "severity": { "const": "SOFT_HOLD" } } },
       "then": {
         "properties": {
-          "workflow_action": { "const": "REQUIRE_ENGINEER_REVIEW" }
-        },
-        "properties": {
+          "workflow_action": { "const": "REQUIRE_ENGINEER_REVIEW" },
           "human_review": {
             "properties": { "status": { "const": "PENDING" } }
           }
