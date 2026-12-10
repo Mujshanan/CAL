@@ -1,0 +1,5 @@
+{
+  "model_family": "ordinary_least_squares",
+  "feature": "x",
+  "target": "y"
+}
