@@ -97,3 +97,7 @@ The CI matrix also builds a wheel, installs that wheel, and tests the installed 
 ## Historical implementation import
 
 The imported source is a snapshot, not a history-preserving subtree migration. The historical test inventory has been imported selectively; the complete history and all historical design documents have not been migrated. See the provenance and ownership gates before considering a release.
+
+## Static Python dependency discovery (experimental)
+
+The experimental `cal.dependency_scan` module walks local Python imports from explicitly named entrypoints using the Python AST. It follows local modules transitively, compares discovered source files with a DVC stage's declared dependencies, and reports wildcard imports, non-literal dynamic imports, or syntax errors as an incomplete scan. This is a scoped static graph—not a complete runtime dependency proof. It does not discover data-file access, environment variables, native extensions, import hooks, computed file paths, network services, or dependencies loaded outside the selected entrypoints. A clean scan must therefore be combined with a caller-defined scope and other inventory controls before any candidate can be called complete.
