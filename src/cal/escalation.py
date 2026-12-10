@@ -200,7 +200,7 @@ def validate_escalation_event(data: Mapping[str, Any]) -> EscalationValidation:
         if approval_hash is not None and not _is_digest(approval_hash):
             errors.append("approval candidate digest is malformed")
 
-    if data["severity"] == "HARD_STOP" and data["workflow_action"] not in _HARD_STOP_ACTIONS:
+    if data["severity"] == "HARD_STOP" and (not isinstance(data["workflow_action"], str) or data["workflow_action"] not in _HARD_STOP_ACTIONS):
         errors.append("HARD_STOP cannot permit continuation or soft review only")
     if data["severity"] == "SOFT_HOLD":
         if data["workflow_action"] != "REQUIRE_ENGINEER_REVIEW":
