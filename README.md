@@ -128,6 +128,7 @@ event = EscalationEvent(event_payload)
 append_escalation_event(ledger, event)
 
 approval = HumanApproval(
+    escalation_event_id=event.event_id,
     candidate_manifest_sha256=candidate_hash,
     evidence_sha256=evidence_hash,
     policy_manifest_sha256=policy_hash,
