@@ -26,7 +26,7 @@ def test_mlflow_run_is_bound_to_recomputable_cal_candidate_and_artifact_digests(
     assert summary["cal_ledger_valid"] is True
 
 
-def test_mlflow_finished_run_does_not_make_changed_evaluation_evidence_valid(tmp_path):
+def test_mlflow_finished_run_does_not_make_changed_candidate_evidence_valid(tmp_path):
     summary = run_demo(tmp_path)
     previous = CandidateManifest(
         summary["candidate_components"],
@@ -38,23 +38,33 @@ def test_mlflow_finished_run_does_not_make_changed_evaluation_evidence_valid(tmp
         dependency_keys=tuple(sorted(previous.components)),
         dependency_closure_complete=True,
     )
-    changed = dict(previous.components)
-    changed["source:evaluate.py"] = hashlib.sha256(
-        b"modified evaluation implementation"
-    ).hexdigest()
-    current = CandidateManifest(
-        changed,
-        dependency_closure_complete=True,
-        scope=previous.scope,
-    )
-
-    validity = EvidenceValidityEvaluator().evaluate(evidence, previous, current)
     client = MlflowClient(tracking_uri=summary["tracking_uri"])
     historical_run = client.get_run(summary["mlflow_run_id"])
-
     assert historical_run.info.status == "FINISHED"
-    assert validity.status is EvidenceValidity.STALE
-    assert "source:evaluate.py" in validity.changed_dependencies
+
+    changed_components = (
+        "source:evaluate.py",
+        "source:pipeline.py",
+        "data:train.csv",
+        "config:params.json",
+        "model:model.json",
+        "evaluation:metrics.json",
+    )
+    for component in changed_components:
+        changed = dict(previous.components)
+        changed[component] = hashlib.sha256(
+            (component + ":modified").encode("utf-8")
+        ).hexdigest()
+        current = CandidateManifest(
+            changed,
+            dependency_closure_complete=True,
+            scope=previous.scope,
+        )
+        validity = EvidenceValidityEvaluator().evaluate(evidence, previous, current)
+        assert validity.status is EvidenceValidity.STALE, component
+        assert component in validity.changed_dependencies, component
+
+    assert client.get_run(summary["mlflow_run_id"]).info.status == "FINISHED"
 
 
 def test_mlflow_metadata_tampering_is_detected_by_independent_verifier(tmp_path):
