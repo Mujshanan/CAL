@@ -1,6 +1,9 @@
+import hashlib
 import shutil
 from ruamel.yaml import YAML
-from cal import EvidenceValidity, EvidenceValidityEvaluator, TaskSpec, Verdict
+from cal import (
+    CandidateManifest, EvidenceValidity, EvidenceValidityEvaluator, TaskSpec, Verdict,
+)
 from examples.ml_dvc_cal_009.adapter import summarize_dataset
 from examples.ml_dvc_cal_009.run_demo import (
     PROJECT_TEMPLATE, _candidate_evidence, _candidate_manifest, _run_dvc_repro, run_demo,
@@ -52,7 +55,7 @@ def test_dvc_repro_invalidates_cache_when_stage_code_changes(tmp_path):
     )
     script = project / "prepare.py"
     script.write_text(
-        script.read_text(encoding="utf-8") + "\n# cache invalidation probe\n",
+        script.read_text(encoding="utf-8") + "\\n# cache invalidation probe\\n",
         encoding="utf-8",
     )
     result = _run_dvc_repro(project)
@@ -66,6 +69,62 @@ def test_dvc_repro_invalidates_cache_when_stage_code_changes(tmp_path):
     assert (project / "dataset.csv").read_bytes() == (project / "raw.csv").read_bytes()
 
 
+def test_dvc_misses_undeclared_import_but_cal_marks_evidence_stale(tmp_path):
+    project = _project_copy(tmp_path)
+    _run_dvc_repro(project)
+    before_output = (project / "dataset.csv").read_bytes()
+    previous = _candidate_manifest(project)
+    evidence = _candidate_evidence(previous)
+
+    helper = project / "helper.py"
+    helper.write_text(
+        "def transform_dataset(data: bytes) -> bytes:\\n"
+        "    return data.replace(b'0', b'0.0')\\n",
+        encoding="utf-8",
+    )
+    _run_dvc_repro(project)
+
+    lock = _load_lock(project)
+    dependency_paths = {item["path"] for item in lock["stages"]["prepare"]["deps"]}
+    assert "helper.py" not in dependency_paths
+    assert (project / "dataset.csv").read_bytes() == before_output
+    assert b"0.0" not in (project / "dataset.csv").read_bytes()
+
+    current = _candidate_manifest(project)
+    result = EvidenceValidityEvaluator().evaluate(evidence, previous, current)
+    assert result.status is EvidenceValidity.STALE
+    assert result.changed_dependencies == ("source:helper.py",)
+
+
+def test_candidate_mutation_matrix_marks_all_assurance_layers_stale(tmp_path):
+    project = _project_copy(tmp_path)
+    _run_dvc_repro(project)
+    previous = _candidate_manifest(project)
+    evidence = _candidate_evidence(previous)
+    changed_components = (
+        "source:prepare.py",
+        "source:helper.py",
+        "data:raw.csv",
+        "pipeline:dvc.yaml",
+        "environment:python",
+        "environment:dvc",
+        "cal:verifier.py",
+        "cal:policy.json",
+        "cal:configuration.json",
+    )
+    for key in changed_components:
+        mutated = dict(previous.components)
+        mutated[key] = hashlib.sha256((key + ":changed").encode("utf-8")).hexdigest()
+        current = CandidateManifest(
+            mutated,
+            dependency_closure_complete=True,
+            scope=previous.scope,
+        )
+        result = EvidenceValidityEvaluator().evaluate(evidence, previous, current)
+        assert result.status is EvidenceValidity.STALE, key
+        assert key in result.changed_dependencies, key
+
+
 def test_cal_marks_prior_evidence_stale_after_dvc_stage_code_change(tmp_path):
     project = _project_copy(tmp_path)
     _run_dvc_repro(project)
@@ -73,7 +132,7 @@ def test_cal_marks_prior_evidence_stale_after_dvc_stage_code_change(tmp_path):
     evidence = _candidate_evidence(previous)
     script = project / "prepare.py"
     script.write_text(
-        script.read_text(encoding="utf-8") + "\n# candidate identity change\n",
+        script.read_text(encoding="utf-8") + "\\n# candidate identity change\\n",
         encoding="utf-8",
     )
     _run_dvc_repro(project)
@@ -133,7 +192,7 @@ def test_dvc_verifier_rejects_modified_materialized_file(tmp_path):
     dataset = project / "dataset.csv"
     original = dataset.read_bytes()
     try:
-        dataset.write_bytes(original + b"2,2,1\n")
+        dataset.write_bytes(original + b"2,2,1\\n")
         result = DVCVerifier().verify(task, output)
     finally:
         dataset.write_bytes(original)
