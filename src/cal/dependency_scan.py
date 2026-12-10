@@ -86,24 +86,34 @@ class _ImportVisitor(ast.NodeVisitor):
         self.root = root
         self.import_nodes: list[ast.AST] = []
         self.dynamic: list[str] = []
+        self.importlib_names = {"importlib"}
+        self.import_function_names = {"__import__"}
 
     def visit_Import(self, node: ast.Import) -> None:
         self.import_nodes.append(node)
+        for alias in node.names:
+            if alias.name == "importlib":
+                self.importlib_names.add(alias.asname or "importlib")
 
     def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
         self.import_nodes.append(node)
+        if node.module == "importlib":
+            self.import_function_names.update(
+                alias.asname or alias.name
+                for alias in node.names if alias.name == "import_module"
+            )
         if any(alias.name == "*" for alias in node.names):
             self.dynamic.append(f"{self.path}:{node.lineno}: wildcard import")
 
     def visit_Call(self, node: ast.Call) -> None:
         function = node.func
         is_import_call = (
-            isinstance(function, ast.Name) and function.id == "__import__"
+            isinstance(function, ast.Name) and function.id in self.import_function_names
         ) or (
             isinstance(function, ast.Attribute)
             and function.attr == "import_module"
             and isinstance(function.value, ast.Name)
-            and function.value.id == "importlib"
+            and function.value.id in self.importlib_names
         )
         if is_import_call:
             if not node.args or not isinstance(node.args[0], ast.Constant) or not isinstance(node.args[0].value, str):
