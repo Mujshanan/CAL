@@ -414,3 +414,11 @@ def test_optional_candidate_id_must_be_null_or_non_empty_string():
     result = validate_escalation_event(data)
     assert not result.valid
     assert any("candidate_id must be null" in error for error in result.errors)
+
+
+
+def test_rule_id_must_match_contract_identifier_format():
+    data = event_data(rule_id="near-limit")
+    result = validate_escalation_event(data)
+    assert not result.valid
+    assert any("rule_id must use uppercase" in error for error in result.errors)
