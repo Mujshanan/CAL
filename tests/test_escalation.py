@@ -316,3 +316,57 @@ def test_approval_cannot_be_reused_after_escalation_evidence_changes(tmp_path):
             evidence_sha256=digest("e"),
             policy_manifest_sha256=digest("b"),
         )
+
+
+
+def test_event_id_is_unique_across_runs(tmp_path):
+    ledger = EvidenceLedger(tmp_path / "events.sqlite")
+    append_escalation_event(ledger, EscalationEvent(event_data()))
+    second_run_duplicate = EscalationEvent(
+        event_data(run_id="run-002", candidate_id="candidate-002")
+    )
+    with pytest.raises(ValueError, match="duplicate escalation event_id"):
+        append_escalation_event(ledger, second_run_duplicate)
+
+
+def test_approval_is_rejected_after_same_candidate_is_re_escalated(tmp_path):
+    ledger = EvidenceLedger(tmp_path / "events.sqlite")
+    append_escalation_event(ledger, EscalationEvent(event_data()))
+    append_escalation_event(
+        ledger,
+        EscalationEvent(
+            event_data(
+                event_id="ESC-0002",
+                sequence=2,
+                evidence_sha256=digest("e"),
+                disposition="ABSTAIN",
+                severity="HARD_STOP",
+                workflow_action="STOP_CANDIDATE",
+                human_review={
+                    "status": "PENDING",
+                    "decision": None,
+                    "reviewer": None,
+                    "timestamp": None,
+                    "approval_candidate_manifest_sha256": None,
+                },
+            )
+        ),
+    )
+    approval = HumanApproval(
+        escalation_event_id="ESC-0001",
+        candidate_manifest_sha256=digest("a"),
+        evidence_sha256=digest("d"),
+        policy_manifest_sha256=digest("b"),
+        decision="ACCEPT",
+        reviewer="licensed-engineer-id",
+        timestamp=datetime.now(timezone.utc).isoformat(),
+    )
+    with pytest.raises(ValueError, match="superseded"):
+        append_human_approval(
+            ledger,
+            run_id="run-001",
+            approval=approval,
+            candidate_manifest_sha256=digest("a"),
+            evidence_sha256=digest("d"),
+            policy_manifest_sha256=digest("b"),
+        )
