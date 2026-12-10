@@ -126,7 +126,12 @@ def validate_escalation_event(data: Mapping[str, Any]) -> EscalationValidation:
     }
     unknown = set(data) - allowed
     if unknown:
-        return EscalationValidation(False, tuple(f"unknown field: {key}" for key in sorted(unknown, key=str)))
+        return EscalationValidation(
+            False,
+            tuple(
+                f"unknown field: {key}" for key in sorted(unknown, key=str)
+            ),
+        )
 
     required = (
         "schema_version", "event_id", "sequence", "occurred_at", "run_id",
@@ -245,7 +250,10 @@ def validate_escalation_event(data: Mapping[str, Any]) -> EscalationValidation:
         data["severity"] == "INFO" or data["workflow_action"] == "CONTINUE"
     ):
         errors.append("GHRS_RESET requires a hold or stop action")
-    if data["severity"] == "HARD_STOP" and (not isinstance(data["workflow_action"], str) or data["workflow_action"] not in _HARD_STOP_ACTIONS):
+    if data["severity"] == "HARD_STOP" and (
+        not isinstance(data["workflow_action"], str)
+        or data["workflow_action"] not in _HARD_STOP_ACTIONS
+    ):
         errors.append("HARD_STOP cannot permit continuation or soft review only")
     if data["severity"] == "SOFT_HOLD":
         if data["workflow_action"] != "REQUIRE_ENGINEER_REVIEW":
@@ -285,7 +293,10 @@ def validate_human_approval(
 ) -> tuple[bool, tuple[str, ...]]:
     """Ensure approval applies to the exact candidate, evidence, and policy reviewed."""
     errors: list[str] = []
-    if not isinstance(approval.escalation_event_id, str) or not approval.escalation_event_id.strip():
+    if (
+        not isinstance(approval.escalation_event_id, str)
+        or not approval.escalation_event_id.strip()
+    ):
         errors.append("escalation_event_id must be a non-empty string")
     if not isinstance(approval.decision, str) or approval.decision not in {
         "ACCEPT", "REJECT", "REQUEST_CORRECTION", "AUTHORIZE_RERUN"
