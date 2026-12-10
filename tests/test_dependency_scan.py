@@ -135,6 +135,8 @@ def test_classifies_stdlib_and_allowlisted_external_imports_as_resolved(tmp_path
 
     assert scan.statically_resolved is True
     assert scan.unresolved_imports == ()
+    assert scan.stdlib_imports == ("json",)
+    assert scan.external_imports == ("numpy.linalg",)
 
 
 def test_unknown_import_fails_closed_and_is_exposed_in_comparison(tmp_path):
@@ -186,3 +188,32 @@ def test_relative_import_that_escapes_package_root_fails_closed(tmp_path):
 
     assert scan.statically_resolved is False
     assert "invalid relative import" in scan.unresolved_imports[0]
+
+
+def test_package_initializer_can_be_a_scan_entrypoint(tmp_path):
+    _write(tmp_path / "pkg" / "__init__.py", "from .api import run\n")
+    _write(tmp_path / "pkg" / "api.py", "def run(): return 1\n")
+    _write(tmp_path / "pkg" / "models" / "__init__.py", "from .item import Item\n")
+    _write(tmp_path / "pkg" / "models" / "item.py", "class Item: pass\n")
+
+    scan = scan_python_imports(tmp_path, ["pkg/__init__.py"])
+
+    assert scan.discovered_files == (
+        "pkg/__init__.py",
+        "pkg/api.py",
+    )
+    assert scan.local_imports == ("pkg.api",)
+    assert scan.statically_resolved is True
+
+
+def test_local_import_through_symlinked_directory_is_not_followed(tmp_path):
+    outside = tmp_path.parent / (tmp_path.name + "-outside")
+    _write(outside / "helper.py", "VALUE = 1\n")
+    (tmp_path / "linked").symlink_to(outside, target_is_directory=True)
+    _write(tmp_path / "prepare.py", "import linked.helper\n")
+
+    scan = scan_python_imports(tmp_path, ["prepare.py"])
+
+    assert scan.statically_resolved is False
+    assert "unresolved import linked.helper" in scan.unresolved_imports[0]
+    assert not any("outside" in item for item in scan.discovered_files)
