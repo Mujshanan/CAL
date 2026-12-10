@@ -11,6 +11,7 @@ from enum import StrEnum
 import hashlib
 import json
 import re
+from types import MappingProxyType
 from typing import Any, Mapping
 
 
@@ -53,6 +54,22 @@ def _json_object(value: Mapping[str, Any], field: str) -> dict[str, Any]:
     if not isinstance(result, dict):
         raise ValueError(f"{field} must serialize to a JSON object")
     return result
+
+
+def _freeze_json(value: Any) -> Any:
+    if isinstance(value, dict):
+        return MappingProxyType({key: _freeze_json(item) for key, item in value.items()})
+    if isinstance(value, list):
+        return tuple(_freeze_json(item) for item in value)
+    return value
+
+
+def _thaw_json(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {key: _thaw_json(item) for key, item in value.items()}
+    if isinstance(value, tuple):
+        return [_thaw_json(item) for item in value]
+    return value
 
 
 def _require_text(value: str, field: str) -> None:
@@ -108,7 +125,7 @@ class EscalationEvent:
         _require_sha256(self.policy_manifest_sha256, "policy_manifest_sha256")
         _require_sha256(self.candidate_manifest_sha256, "candidate_manifest_sha256", optional=True)
         _require_sha256(self.evidence_sha256, "evidence_sha256", optional=True)
-        object.__setattr__(self, "metrics", _json_object(self.metrics or {}, "metrics"))
+        object.__setattr__(self, "metrics", _freeze_json(_json_object(self.metrics or {}, "metrics")))
         if self.created_at is not None:
             self._validate_timestamp(self.created_at, "created_at")
         if self.reviewed_at is not None:
@@ -143,7 +160,7 @@ class EscalationEvent:
             "disposition": self.disposition,
             "severity": self.severity.value,
             "workflow_action": self.workflow_action.value,
-            "metrics": dict(self.metrics or {}),
+            "metrics": _thaw_json(self.metrics or {}),
             "input_sha256": self.input_sha256,
             "candidate_manifest_sha256": self.candidate_manifest_sha256,
             "policy_manifest_sha256": self.policy_manifest_sha256,
