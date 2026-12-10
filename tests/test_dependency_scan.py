@@ -69,6 +69,7 @@ def test_syntax_error_fails_closed(tmp_path):
     assert scan.statically_resolved is False
     assert scan.syntax_errors == ("prepare.py: SyntaxError",)
 
+
 def test_aliased_dynamic_import_is_not_silently_treated_as_complete(tmp_path):
     _write(
         tmp_path / "prepare.py",
@@ -107,3 +108,81 @@ def test_detects_aliased_importlib_dynamic_import(tmp_path):
 
     assert scan.statically_resolved is False
     assert "non-literal dynamic import" in scan.unresolved_dynamic_imports[0]
+
+
+def test_resolves_from_package_subpackage_import(tmp_path):
+    _write(tmp_path / "prepare.py", "from pkg.subpkg import helper\n")
+    _write(tmp_path / "pkg" / "__init__.py", "")
+    _write(tmp_path / "pkg" / "subpkg" / "__init__.py", "")
+    _write(tmp_path / "pkg" / "subpkg" / "helper.py", "VALUE = 1\n")
+
+    scan = scan_python_imports(tmp_path, ["prepare.py"])
+
+    assert scan.discovered_files == (
+        "pkg/__init__.py",
+        "pkg/subpkg/__init__.py",
+        "pkg/subpkg/helper.py",
+        "prepare.py",
+    )
+    assert scan.statically_resolved is True
+
+
+def test_classifies_stdlib_and_allowlisted_external_imports_as_resolved(tmp_path):
+    _write(tmp_path / "prepare.py", "import json\nimport numpy.linalg\n")
+    scan = scan_python_imports(
+        tmp_path, ["prepare.py"], external_packages=["numpy"]
+    )
+
+    assert scan.statically_resolved is True
+    assert scan.unresolved_imports == ()
+
+
+def test_unknown_import_fails_closed_and_is_exposed_in_comparison(tmp_path):
+    _write(tmp_path / "prepare.py", "import package_that_is_not_declared\n")
+
+    scan = scan_python_imports(tmp_path, ["prepare.py"])
+    comparison = compare_dvc_dependencies(scan, ["prepare.py"])
+
+    assert scan.statically_resolved is False
+    assert "unresolved import package_that_is_not_declared" in scan.unresolved_imports[0]
+    assert comparison.scan_resolved is False
+    assert comparison.dependencies_match is False
+    assert comparison.unresolved_imports == scan.unresolved_imports
+
+
+def test_ambiguous_local_import_across_roots_fails_closed(tmp_path):
+    _write(tmp_path / "prepare.py", "import helper\n")
+    _write(tmp_path / "src" / "helper.py", "VALUE = 'src'\n")
+    _write(tmp_path / "vendor" / "helper.py", "VALUE = 'vendor'\n")
+
+    scan = scan_python_imports(
+        tmp_path,
+        ["prepare.py"],
+        import_roots=["src", "vendor"],
+    )
+
+    assert scan.statically_resolved is False
+    assert "ambiguous local import helper" in scan.unresolved_imports[0]
+
+
+def test_import_roots_find_transitive_local_modules(tmp_path):
+    _write(tmp_path / "prepare.py", "from app.helpers import normalize\n")
+    _write(tmp_path / "src" / "app" / "__init__.py", "")
+    _write(tmp_path / "src" / "app" / "helpers.py", "def normalize(x): return x\n")
+
+    scan = scan_python_imports(
+        tmp_path, ["prepare.py"], import_roots=["src"]
+    )
+
+    assert "src/app/helpers.py" in scan.discovered_files
+    assert scan.statically_resolved is True
+
+
+def test_relative_import_that_escapes_package_root_fails_closed(tmp_path):
+    _write(tmp_path / "pkg" / "__init__.py", "")
+    _write(tmp_path / "pkg" / "entry.py", "from ...outside import value\n")
+
+    scan = scan_python_imports(tmp_path, ["pkg/entry.py"])
+
+    assert scan.statically_resolved is False
+    assert "invalid relative import" in scan.unresolved_imports[0]
