@@ -29,6 +29,8 @@ class GHRSScaleHorizonState:
     cumulative_drift: float = 0.0
     slack_min: float = 0.10
     drift_max: float = 0.50
+    anchor_step_id: str | None = None
+    anchor_digest: str | None = None
 
 
 @dataclass(frozen=True)
@@ -323,9 +325,8 @@ def run_gated_surrogate_pipeline(
             verdict = "ABSTAIN"
             state.slack, state.cumulative_drift = slack_before, drift_before
         elif horizon_breached:
+            # Reset is pending until the reference re-anchor succeeds.
             verdict = "GHRS_RESET"
-            state.horizon_id += 1
-            state.slack, state.cumulative_drift = 1.0, 0.0
         elif raw_verdict == "FAIL_BOUNDS":
             verdict = "FAIL_BOUNDS"
             state.slack, state.cumulative_drift = projected_slack, projected_drift
@@ -337,14 +338,28 @@ def run_gated_surrogate_pipeline(
         final_output: dict[str, Any] = surrogate_out if verdict == "PASS" else {}
         fallback_status = "not_needed" if verdict == "PASS" else "pending"
         fallback_error = None
+        reset_status = "not_requested"
+        anchor_step_id_before = state.anchor_step_id
+        anchor_digest_before = state.anchor_digest
         if verdict != "PASS":
             try:
                 final_output = get_reference()
                 fallback_status = "success"
+                if verdict == "GHRS_RESET":
+                    state.horizon_id = horizon_before + 1
+                    state.slack, state.cumulative_drift = 1.0, 0.0
+                    state.anchor_step_id = spec.step_id
+                    state.anchor_digest = _canonical_hash({
+                        "step_id": spec.step_id,
+                        "reference_output": final_output,
+                    })
+                    reset_status = "reanchored"
             except Exception as exc:  # noqa: BLE001 - fallback failure is an explicit pipeline outcome
                 solver_used, fallback_status = "none", "failed"
                 fallback_error = f"{type(exc).__name__}: {exc}"
                 final_output = {}
+                if verdict == "GHRS_RESET":
+                    reset_status = "failed"
 
         result = {
             "step_id": spec.step_id,
@@ -353,6 +368,9 @@ def run_gated_surrogate_pipeline(
             "fallback_status": fallback_status,
             "horizon_id_before": horizon_before,
             "horizon_id_after": state.horizon_id,
+            "reset_status": reset_status,
+            "anchor_step_id": state.anchor_step_id,
+            "anchor_digest": state.anchor_digest,
             "values": final_output.get("values", {}),
         }
         results.append(result)
@@ -372,6 +390,11 @@ def run_gated_surrogate_pipeline(
             "evidence_mode": evidence_mode,
             "horizon_id_before": horizon_before,
             "horizon_id_after": state.horizon_id,
+            "reset_status": reset_status,
+            "anchor_step_id_before": anchor_step_id_before,
+            "anchor_step_id_after": state.anchor_step_id,
+            "anchor_digest_before": anchor_digest_before,
+            "anchor_digest_after": state.anchor_digest,
             "slack_before": slack_before,
             "slack_after": state.slack,
             "cumulative_drift_before": drift_before,
