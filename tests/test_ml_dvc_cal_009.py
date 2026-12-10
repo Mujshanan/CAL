@@ -240,3 +240,25 @@ def test_declared_import_invalidates_dvc_cache_and_cal_evidence(tmp_path):
     validity = EvidenceValidityEvaluator().evaluate(evidence, previous, current)
     assert validity.status is EvidenceValidity.STALE
     assert "source:helper.py" in validity.changed_dependencies
+
+
+from cal.dependency_scan import compare_dvc_dependencies, scan_python_imports
+
+
+def test_static_scanner_finds_fixture_helper_missing_from_dvc_deps(tmp_path):
+    project = _project_copy(tmp_path)
+    scan = scan_python_imports(project, ["prepare.py"])
+    comparison = compare_dvc_dependencies(scan, ["raw.csv", "prepare.py"])
+    assert "helper.py" in comparison.missing_from_dvc
+    assert comparison.scan_resolved is True
+    assert comparison.dependencies_match is False
+
+
+def test_static_scanner_matches_fixture_when_helper_is_declared(tmp_path):
+    project = _project_copy(tmp_path)
+    scan = scan_python_imports(project, ["prepare.py"])
+    comparison = compare_dvc_dependencies(
+        scan, ["raw.csv", "prepare.py", "helper.py"]
+    )
+    assert comparison.missing_from_dvc == ()
+    assert comparison.dependencies_match is True
