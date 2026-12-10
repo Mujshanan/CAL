@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import platform
 import shutil
@@ -25,10 +24,6 @@ from examples.mlflow_cal_010.verifier import verify_run
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[1]
-
-
-def _hash_text(value: str) -> str:
-    return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
 def _candidate(workspace: Path) -> CandidateManifest:
