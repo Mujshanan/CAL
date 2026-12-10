@@ -78,3 +78,15 @@ def test_closed_form_reference_values_are_consistent():
     values = exact_beam_utilization(case())
     assert round(values["M"] * 220.0, 3) == 81.0
     assert round(values["V"] * 140.0, 3) == 54.0
+
+
+def test_malformed_runtime_types_fail_closed_to_abstain_or_exact():
+    assert evaluate_candidate(case(span_m="six"))["verdict"] == "ABSTAIN"
+    malformed = ScreeningEvidence(
+        predicted_utilization={"M": "bad", "V": 0.1, "deflection": 0.1},
+        absolute_error_bound={"M": 0.0, "V": 0.0, "deflection": 0.0},
+        model_id="linear-screen-v1",
+        validation_id="heldout-regime-2026-01",
+    )
+    result = evaluate_candidate(case(), screening_evidence=malformed)
+    assert result["source"] == "closed_form_exact_for_stated_beam_case"
