@@ -1,12 +1,14 @@
 """Bounded static discovery of local Python imports for candidate inventories.
 
-This scanner reports a scoped AST import graph. It is not a proof of runtime
-dependency closure: dynamic behavior, data files, native libraries, import hooks,
-and external services remain outside its model.
+The scanner classifies imports only within explicit project roots and a
+caller-supplied external-package allowlist. It is not a proof of runtime
+dependency closure: dynamic behavior, data files, native libraries, import
+hooks, and external services remain outside its model.
 """
 from __future__ import annotations
 
 import ast
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,10 +19,15 @@ class DependencyScanResult:
     discovered_files: tuple[str, ...]
     unresolved_dynamic_imports: tuple[str, ...]
     syntax_errors: tuple[str, ...]
+    unresolved_imports: tuple[str, ...] = ()
 
     @property
     def statically_resolved(self) -> bool:
-        return not self.unresolved_dynamic_imports and not self.syntax_errors
+        return not (
+            self.unresolved_dynamic_imports
+            or self.syntax_errors
+            or self.unresolved_imports
+        )
 
 
 @dataclass(frozen=True)
@@ -30,60 +37,50 @@ class DVCDependencyComparison:
     missing_from_dvc: tuple[str, ...]
     extra_in_dvc: tuple[str, ...]
     scan_resolved: bool
+    unresolved_imports: tuple[str, ...] = ()
 
     @property
     def dependencies_match(self) -> bool:
         return self.scan_resolved and not self.missing_from_dvc
 
 
-def _module_files(root: Path, module: str) -> list[Path]:
+def _module_files(roots: tuple[Path, ...], module: str) -> list[Path]:
     if not module:
         return []
     relative = Path(*module.split("."))
-    candidates = [root / relative.with_suffix(".py")]
-    parts = relative.parts
-    candidates.extend(
-        root.joinpath(*parts[:index]) / "__init__.py"
-        for index in range(1, len(parts))
-    )
-    candidates.append(root / relative / "__init__.py")
-    return [
-        candidate for candidate in candidates
+    candidates: list[Path] = []
+    for root in roots:
+        candidates.append(root / relative.with_suffix(".py"))
+        candidates.append(root / relative / "__init__.py")
+    found = {
+        candidate.resolve()
+        for candidate in candidates
         if candidate.is_file() and not candidate.is_symlink()
-    ]
+    }
+    return sorted(found)
 
 
-def _resolve_import(node: ast.AST, current: Path, root: Path) -> list[Path]:
-    modules: list[str] = []
-    if isinstance(node, ast.Import):
-        modules.extend(alias.name for alias in node.names)
-    elif isinstance(node, ast.ImportFrom):
-        current_module = current.relative_to(root).with_suffix("")
-        if current_module.name == "__init__":
-            package_parts = list(current_module.parent.parts)
-        else:
-            package_parts = list(current_module.parts[:-1])
-        if node.level:
-            keep = max(0, len(package_parts) - node.level + 1)
-            package_parts = package_parts[:keep]
-        if node.module:
-            modules.append(".".join(package_parts + node.module.split(".")))
-        else:
-            modules.append(".".join(package_parts))
-        base = modules[-1]
-        for alias in node.names:
-            if alias.name != "*":
-                modules.append(".".join(part for part in (base, alias.name) if part))
-    resolved: set[Path] = set()
-    for name in modules:
-        resolved.update(_module_files(root, name))
-    return sorted(resolved)
+def _relative_module(node: ast.ImportFrom, current: Path, roots: tuple[Path, ...]) -> str:
+    source_root = next((root for root in roots if current == root or root in current.parents), None)
+    if source_root is None:
+        return ""
+    module_path = current.relative_to(source_root).with_suffix("")
+    package_parts = list(module_path.parent.parts)
+    if module_path.name == "__init__":
+        package_parts = list(module_path.parent.parts)
+    if node.level:
+        keep = len(package_parts) - node.level + 1
+        if keep < 0:
+            return ""
+        package_parts = package_parts[:keep]
+    if node.module:
+        package_parts.extend(node.module.split("."))
+    return ".".join(package_parts)
 
 
 class _ImportVisitor(ast.NodeVisitor):
-    def __init__(self, path: Path, root: Path) -> None:
+    def __init__(self, path: Path) -> None:
         self.path = path
-        self.root = root
         self.import_nodes: list[ast.AST] = []
         self.dynamic: list[str] = []
         self.importlib_names = {"importlib"}
@@ -126,15 +123,38 @@ class _ImportVisitor(ast.NodeVisitor):
 
 
 def scan_python_imports(
-    project_root: str | Path, entrypoints: tuple[str, ...] | list[str]
+    project_root: str | Path,
+    entrypoints: tuple[str, ...] | list[str],
+    *,
+    import_roots: tuple[str, ...] | list[str] | None = None,
+    external_packages: tuple[str, ...] | list[str] = (),
 ) -> DependencyScanResult:
-    """Discover local .py imports reachable from explicitly scoped entrypoints."""
+    """Discover local imports; unknown or ambiguous imports fail closed.
+
+    import_roots are project-root-relative directories searched for local
+    modules. external_packages is an explicit allowlist of top-level package
+    names; it is not proof that those packages are installed at runtime.
+    """
     root = Path(project_root).resolve()
     if not root.is_dir():
         raise ValueError("project_root must be an existing directory")
     normalized = tuple(sorted({Path(item).as_posix() for item in entrypoints}))
     if not normalized:
         raise ValueError("at least one Python entrypoint is required")
+
+    root_names = import_roots if import_roots is not None else [""]
+    roots: list[Path] = []
+    for item in root_names:
+        candidate = (root / item).resolve()
+        if candidate != root and root not in candidate.parents:
+            raise ValueError(f"import root escapes project_root: {item}")
+        if not candidate.is_dir():
+            raise ValueError(f"import root must be an existing directory: {item}")
+        roots.append(candidate)
+    search_roots = tuple(dict.fromkeys(roots))
+    external = {name.split(".")[0] for name in external_packages}
+    if any(not name or not name.isidentifier() for name in external):
+        raise ValueError("external package names must be valid top-level identifiers")
 
     pending: list[Path] = []
     for item in normalized:
@@ -149,6 +169,44 @@ def scan_python_imports(
     visited: set[Path] = set()
     dynamic: set[str] = set()
     syntax_errors: set[str] = set()
+    unresolved: set[str] = set()
+
+    def record_import(node: ast.AST, source: Path) -> None:
+        location = f"{source.relative_to(root).as_posix()}:{getattr(node, 'lineno', 0)}"
+        if isinstance(node, ast.Import):
+            names = [(alias.name, False) for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            base = _relative_module(node, source, search_roots) if node.level else (node.module or "")
+            if node.level and not base:
+                unresolved.add(f"{location}: invalid relative import")
+                return
+            names = [(base, bool(node.level))]
+        else:
+            return
+
+        for name, is_relative in names:
+            local = _module_files(search_roots, name)
+            if len(local) > 1:
+                unresolved.add(f"{location}: ambiguous local import {name}")
+                continue
+            if local:
+                pending.extend(local)
+                if isinstance(node, ast.ImportFrom):
+                    for alias in node.names:
+                        if alias.name == "*":
+                            continue
+                        submodule = f"{name}.{alias.name}" if name else alias.name
+                        candidates = _module_files(search_roots, submodule)
+                        if len(candidates) > 1:
+                            unresolved.add(f"{location}: ambiguous local import {submodule}")
+                        elif candidates:
+                            pending.extend(candidates)
+                continue
+            top = name.split(".")[0] if name else ""
+            if not is_relative and (top in sys.stdlib_module_names or top in external):
+                continue
+            unresolved.add(f"{location}: unresolved import {name or '<empty>'}")
+
     while pending:
         path = pending.pop()
         if path in visited:
@@ -159,9 +217,7 @@ def scan_python_imports(
         except (OSError, UnicodeError, SyntaxError) as exc:
             syntax_errors.add(f"{path.relative_to(root).as_posix()}: {type(exc).__name__}")
             continue
-        visitor = _ImportVisitor(path, root)
-        # Resolve import aliases before visiting calls so the result does not
-        # depend on AST traversal order or on whether imports appear first.
+        visitor = _ImportVisitor(path)
         for import_node in ast.walk(tree):
             if isinstance(import_node, ast.Import):
                 for alias in import_node.names:
@@ -176,20 +232,21 @@ def scan_python_imports(
         visitor.visit(tree)
         dynamic.update(visitor.dynamic)
         for node in visitor.import_nodes:
-            pending.extend(_resolve_import(node, path, root))
+            record_import(node, path)
 
     return DependencyScanResult(
         entrypoints=normalized,
         discovered_files=tuple(sorted(path.relative_to(root).as_posix() for path in visited)),
         unresolved_dynamic_imports=tuple(sorted(dynamic)),
         syntax_errors=tuple(sorted(syntax_errors)),
+        unresolved_imports=tuple(sorted(unresolved)),
     )
 
 
 def compare_dvc_dependencies(
     scan: DependencyScanResult, declared_dependencies: tuple[str, ...] | list[str]
 ) -> DVCDependencyComparison:
-    """Compare statically discovered local source files with DVC stage deps."""
+    """Compare discovered local source files with DVC stage dependencies."""
     declared = tuple(sorted({Path(item).as_posix() for item in declared_dependencies}))
     discovered = scan.discovered_files
     missing = tuple(sorted(set(discovered) - set(declared)))
@@ -200,4 +257,5 @@ def compare_dvc_dependencies(
         missing_from_dvc=missing,
         extra_in_dvc=extra,
         scan_resolved=scan.statically_resolved,
+        unresolved_imports=scan.unresolved_imports,
     )
