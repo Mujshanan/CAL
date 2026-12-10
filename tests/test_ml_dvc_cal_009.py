@@ -198,3 +198,45 @@ def test_dvc_verifier_rejects_modified_materialized_file(tmp_path):
         dataset.write_bytes(original)
     assert result.verdict is Verdict.FAIL
     assert result.evidence["dvc_output_md5_matches"] is False
+
+
+def test_declared_import_invalidates_dvc_cache_and_cal_evidence(tmp_path):
+    project = _project_copy(tmp_path)
+    pipeline = project / "dvc.yaml"
+    pipeline_text = pipeline.read_text(encoding="utf-8")
+    pipeline.write_text(
+        pipeline_text.replace(
+            '"deps": ["raw.csv", "prepare.py"]',
+            '"deps": ["raw.csv", "prepare.py", "helper.py"]',
+        ),
+        encoding="utf-8",
+    )
+    _run_dvc_repro(project)
+    before_lock = _load_lock(project)
+    before_helper_hash = next(
+        item["md5"] for item in before_lock["stages"]["prepare"]["deps"]
+        if item["path"] == "helper.py"
+    )
+    previous = _candidate_manifest(project)
+    evidence = _candidate_evidence(previous)
+    before_output = (project / "dataset.csv").read_bytes()
+
+    helper = project / "helper.py"
+    helper.write_text(
+        helper.read_text(encoding="utf-8") + "\n# declared dependency changed\n",
+        encoding="utf-8",
+    )
+    result = _run_dvc_repro(project)
+    after_lock = _load_lock(project)
+    after_helper_hash = next(
+        item["md5"] for item in after_lock["stages"]["prepare"]["deps"]
+        if item["path"] == "helper.py"
+    )
+    assert after_helper_hash != before_helper_hash
+    assert "Running stage" in result.stdout
+    assert (project / "dataset.csv").read_bytes() == before_output
+
+    current = _candidate_manifest(project)
+    validity = EvidenceValidityEvaluator().evaluate(evidence, previous, current)
+    assert validity.status is EvidenceValidity.STALE
+    assert "source:helper.py" in validity.changed_dependencies
