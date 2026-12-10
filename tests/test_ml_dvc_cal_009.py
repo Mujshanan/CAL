@@ -55,7 +55,7 @@ def test_dvc_repro_invalidates_cache_when_stage_code_changes(tmp_path):
     )
     script = project / "prepare.py"
     script.write_text(
-        script.read_text(encoding="utf-8") + "\\n# cache invalidation probe\\n",
+        script.read_text(encoding="utf-8") + "\n# cache invalidation probe\n",
         encoding="utf-8",
     )
     result = _run_dvc_repro(project)
@@ -78,8 +78,8 @@ def test_dvc_misses_undeclared_import_but_cal_marks_evidence_stale(tmp_path):
 
     helper = project / "helper.py"
     helper.write_text(
-        "def transform_dataset(data: bytes) -> bytes:\\n"
-        "    return data.replace(b'0', b'0.0')\\n",
+        "def transform_dataset(data: bytes) -> bytes:\n"
+        "    return data.replace(b'0', b'0.0')\n",
         encoding="utf-8",
     )
     _run_dvc_repro(project)
@@ -132,7 +132,7 @@ def test_cal_marks_prior_evidence_stale_after_dvc_stage_code_change(tmp_path):
     evidence = _candidate_evidence(previous)
     script = project / "prepare.py"
     script.write_text(
-        script.read_text(encoding="utf-8") + "\\n# candidate identity change\\n",
+        script.read_text(encoding="utf-8") + "\n# candidate identity change\n",
         encoding="utf-8",
     )
     _run_dvc_repro(project)
@@ -192,7 +192,7 @@ def test_dvc_verifier_rejects_modified_materialized_file(tmp_path):
     dataset = project / "dataset.csv"
     original = dataset.read_bytes()
     try:
-        dataset.write_bytes(original + b"2,2,1\\n")
+        dataset.write_bytes(original + b"2,2,1\n")
         result = DVCVerifier().verify(task, output)
     finally:
         dataset.write_bytes(original)
