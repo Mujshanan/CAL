@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import math
-from typing import Iterable
 
 
 @dataclass(frozen=True)
