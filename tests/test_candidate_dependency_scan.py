@@ -73,7 +73,7 @@ def test_candidate_remains_incomplete_for_unresolved_dynamic_import(tmp_path):
 
 
 def test_candidate_remains_incomplete_for_unknown_import_even_with_scope_attestation(tmp_path):
-    _write(tmp_path / "prepare.py", "import undeclared_external_package\\n")
+    _write(tmp_path / "prepare.py", "import undeclared_external_package\n")
     scan = scan_python_imports(tmp_path, ["prepare.py"])
 
     candidate = CandidateManifest.from_dependency_scan(
