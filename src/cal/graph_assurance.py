@@ -91,6 +91,10 @@ class GraphRunBinding:
             task_id=self.run_id,
             operation="tessera.graph.execute",
             inputs={
+                "project_id": self.project_id,
+                "revision_id": self.revision_id,
+                "run_id": self.run_id,
+                "adapter_version": self.adapter_version,
                 "graph_fingerprint": self.graph_fingerprint,
                 "graph_snapshot": dict(self.graph_snapshot),
                 "external_inputs": dict(self.external_inputs),
