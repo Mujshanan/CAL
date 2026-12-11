@@ -47,6 +47,8 @@ def main() -> int:
             "verdict": rust.get("verdict"), "reason": rust.get("reason")
         }:
             failures.append(f"{case_id}: Python/Rust parity mismatch")
+        if py["verdict"] != "ABSTAIN" and py["evidence"] != rust.get("evidence"):
+            failures.append(f"{case_id}: Python/Rust evidence mismatch")
     if failures:
         print("\n".join(failures), file=sys.stderr)
         return 1
