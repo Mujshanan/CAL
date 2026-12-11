@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from cal.contracts import content_hash
@@ -20,14 +22,9 @@ def make_binding() -> GraphRunBinding:
         external_inputs={"load_case": "ULS-01", "scale": 1.0},
         runtime_snapshot={"python": "3.12", "tessera": "0.1.0"},
         nodes=(
-            GraphNodeBinding(
-                "n1", "tessera.input", "1.0", "deterministic",
-                "strict", (), "required",
-            ),
-            GraphNodeBinding(
-                "n2", "solver.linear-static", "2.1", "deterministic",
-                "strict", ("solver.linear",), "required",
-            ),
+            GraphNodeBinding("n1", "tessera.input", "1.0", "deterministic", "strict", (), "required"),
+            GraphNodeBinding("n2", "solver.linear-static", "2.1", "deterministic", "strict",
+                             ("solver.linear",), "required"),
         ),
         adapter_version="0.1.0",
     )
@@ -35,15 +32,22 @@ def make_binding() -> GraphRunBinding:
 
 def test_graph_fingerprint_and_binding_are_content_bound() -> None:
     binding = make_binding()
-    changed = GraphRunBinding(
-        **{
-            **binding.__dict__,
-            "external_inputs": {"load_case": "SLS-01", "scale": 1.0},
-        }
-    )
+    changed = replace(binding, external_inputs={"load_case": "SLS-01", "scale": 1.0})
     assert binding.graph_fingerprint == content_hash(dict(binding.graph_snapshot))
     assert binding.binding_hash != changed.binding_hash
     assert binding.task.input_hash != changed.task.input_hash
+
+
+def test_graph_snapshot_is_detached_from_caller_mutation() -> None:
+    graph = {"nodes": [{"id": "n1"}]}
+    binding = GraphRunBinding(
+        "p", "r", "run", graph, {}, {}, 
+        (GraphNodeBinding("n1", "impl", "1", "deterministic", "strict", (), "required"),),
+        "1",
+    )
+    original = binding.graph_fingerprint
+    graph["nodes"][0]["id"] = "tampered"
+    assert binding.graph_fingerprint == original
 
 
 def test_admission_request_maps_to_existing_cal_protocol() -> None:
@@ -68,11 +72,8 @@ def test_admission_request_maps_to_existing_cal_protocol() -> None:
 def test_verification_request_binds_exact_node_set_and_output() -> None:
     binding = make_binding()
     request = binding.verification_request(
-        request_id="verify-1",
-        admission_id="admission-1",
-        cal_binding_hash="c" * 64,
-        status="SUCCEEDED",
-        return_code=0,
+        request_id="verify-1", admission_id="admission-1", cal_binding_hash="c" * 64,
+        status="SUCCEEDED", return_code=0,
         node_results={
             "n1": {"status": "SUCCEEDED", "output_hash": "d" * 64},
             "n2": {"status": "SUCCEEDED", "output_hash": "e" * 64},
@@ -85,12 +86,11 @@ def test_verification_request_binds_exact_node_set_and_output() -> None:
     assert request["payload"]["binding_hash"] == "c" * 64
 
 
-def test_missing_or_extra_node_result_abstains_at_adapter_boundary() -> None:
+def test_missing_or_extra_node_result_is_rejected() -> None:
     binding = make_binding()
     args = dict(
-        request_id="verify-1", admission_id="admission-1",
-        cal_binding_hash="c" * 64, status="SUCCEEDED", return_code=0,
-        outputs={},
+        request_id="verify-1", admission_id="admission-1", cal_binding_hash="c" * 64,
+        status="SUCCEEDED", return_code=0, outputs={},
     )
     with pytest.raises(ValueError, match="exactly"):
         binding.verification_request(**args, node_results={"n1": {"status": "SUCCEEDED"}})
@@ -108,8 +108,8 @@ def test_failed_node_cannot_be_reported_as_successful_graph_run() -> None:
     binding = make_binding()
     with pytest.raises(ValueError, match="every admitted node"):
         binding.verification_request(
-            request_id="verify-1", admission_id="admission-1",
-            cal_binding_hash="c" * 64, status="SUCCEEDED", return_code=0,
+            request_id="verify-1", admission_id="admission-1", cal_binding_hash="c" * 64,
+            status="SUCCEEDED", return_code=0,
             node_results={
                 "n1": {"status": "SUCCEEDED"},
                 "n2": {"status": "FAILED", "error_code": "SOLVER_FAILED"},
@@ -122,11 +122,10 @@ def test_failed_graph_run_must_contain_a_failed_or_skipped_node() -> None:
     binding = make_binding()
     with pytest.raises(ValueError, match="non-successful"):
         binding.verification_request(
-            request_id="verify-1", admission_id="admission-1",
-            cal_binding_hash="c" * 64, status="FAILED", return_code=0,
+            request_id="verify-1", admission_id="admission-1", cal_binding_hash="c" * 64,
+            status="FAILED", return_code=0,
             node_results={
-                "n1": {"status": "SUCCEEDED"},
-                "n2": {"status": "SUCCEEDED"},
+                "n1": {"status": "SUCCEEDED"}, "n2": {"status": "SUCCEEDED"},
             },
             outputs={},
         )
@@ -136,8 +135,8 @@ def test_non_finite_graph_outputs_are_rejected() -> None:
     binding = make_binding()
     with pytest.raises(ValueError, match="finite"):
         binding.verification_request(
-            request_id="verify-1", admission_id="admission-1",
-            cal_binding_hash="c" * 64, status="SUCCEEDED", return_code=0,
+            request_id="verify-1", admission_id="admission-1", cal_binding_hash="c" * 64,
+            status="SUCCEEDED", return_code=0,
             node_results={
                 "n1": {"status": "SUCCEEDED"}, "n2": {"status": "SUCCEEDED"},
             },
