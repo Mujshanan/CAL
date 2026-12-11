@@ -9,16 +9,38 @@ from cal.external_assurance import PROTOCOL
 from cal.graph_assurance import GraphNodeBinding, GraphRunBinding
 
 
+def graph_snapshot() -> dict:
+    return {
+        "schema": "TESSERA-WORKFLOW-GRAPH-0.2",
+        "graph_id": "graph-1",
+        "nodes": [
+            {"node_id": "n1", "type_id": "tessera.input", "type_version": "1.0"},
+            {"node_id": "n2", "type_id": "solver.linear-static", "type_version": "2.1"},
+        ],
+        "node_types": [
+            {
+                "type_id": "tessera.input", "version": "1.0",
+                "implementation_ref": "tessera.input",
+                "execution_class": "deterministic", "determinism_policy": "strict",
+                "required_capabilities": [], "cal_policy": "required",
+            },
+            {
+                "type_id": "solver.linear-static", "version": "2.1",
+                "implementation_ref": "solver.linear-static",
+                "execution_class": "deterministic", "determinism_policy": "strict",
+                "required_capabilities": ["solver.linear"], "cal_policy": "required",
+            },
+        ],
+        "edges": [{"source_node": "n1", "target_node": "n2"}],
+    }
+
+
 def make_binding() -> GraphRunBinding:
     return GraphRunBinding(
         project_id="project-1",
         revision_id="revision-4",
         run_id="run-9",
-        graph_snapshot={
-            "schema_version": 1,
-            "nodes": [{"id": "n1"}, {"id": "n2"}],
-            "edges": [{"source": "n1", "target": "n2"}],
-        },
+        graph_snapshot=graph_snapshot(),
         external_inputs={"load_case": "ULS-01", "scale": 1.0},
         runtime_snapshot={"python": "3.12", "tessera": "0.1.0"},
         nodes=(
@@ -39,15 +61,44 @@ def test_graph_fingerprint_and_binding_are_content_bound() -> None:
 
 
 def test_graph_snapshot_is_detached_from_caller_mutation() -> None:
-    graph = {"nodes": [{"id": "n1"}]}
+    graph = graph_snapshot()
     binding = GraphRunBinding(
-        "p", "r", "run", graph, {}, {}, 
-        (GraphNodeBinding("n1", "impl", "1", "deterministic", "strict", (), "required"),),
+        "p", "r", "run", graph, {}, {},
+        (GraphNodeBinding("n1", "tessera.input", "1.0", "deterministic",
+                          "strict", (), "required"),
+         GraphNodeBinding("n2", "solver.linear-static", "2.1", "deterministic",
+                          "strict", ("solver.linear",), "required")),
         "1",
     )
     original = binding.graph_fingerprint
-    graph["nodes"][0]["id"] = "tampered"
+    graph["nodes"][0]["node_id"] = "tampered"
     assert binding.graph_fingerprint == original
+
+
+def test_graph_node_ids_must_match_canonical_snapshot() -> None:
+    graph = graph_snapshot()
+    graph["nodes"].pop()
+    with pytest.raises(ValueError, match="match the canonical graph node IDs"):
+        GraphRunBinding(
+            "p", "r", "run", graph, {}, {},
+            (
+                GraphNodeBinding("n1", "tessera.input", "1.0", "deterministic",
+                                 "strict", (), "required"),
+                GraphNodeBinding("n2", "solver.linear-static", "2.1", "deterministic",
+                                 "strict", ("solver.linear",), "required"),
+            ),
+            "1",
+        )
+
+
+def test_node_policy_must_match_canonical_node_type_manifest() -> None:
+    nodes = list(make_binding().nodes)
+    nodes[1] = GraphNodeBinding(
+        "n2", "solver.linear-static", "2.1", "nondeterministic", "strict",
+        ("solver.linear",), "required",
+    )
+    with pytest.raises(ValueError, match="does not match canonical manifest"):
+        replace(make_binding(), nodes=tuple(nodes))
 
 
 def test_admission_request_maps_to_existing_cal_protocol() -> None:
