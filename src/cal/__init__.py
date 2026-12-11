@@ -49,6 +49,7 @@ from .ledger import (
     EvidenceLedger, LedgerEvent, LedgerVerification, ProcessClosureVerification,
     RunClosureVerification,
 )
+from .graph_assurance import GraphNodeBinding, GraphRunBinding
 from .runtime import RuntimeAttestation, RuntimeFileMeasurement, RuntimeVerification
 from .supervisor import (
     BundleFile, ExecutionBundle, ExecutionReceipt, StagedBundle, SupervisedProcessRunner,
@@ -75,15 +76,17 @@ __all__ = [
     "AnchorUnavailable", "EvidenceRecoveryResult", "RollbackDetected", "restore_evidence_export",
     "serve_anchor_store", "verify_recovery_export", "AnchorProvider", "AnchorReceipt", "Ed25519Signer",
     "EvidenceExport", "EvidenceExportVerification", "KeyRotationRecord", "LedgerCheckpoint",
-    "append_key_rotation", "publish_checkpoint", "verify_anchor_receipt", "verify_checkpoint", "ArtifactAttestation", "ArtifactDigest", "ArtifactVerification",
+    "append_key_rotation", "publish_checkpoint", "verify_anchor_receipt", "verify_checkpoint",
+    "ArtifactAttestation", "ArtifactDigest", "ArtifactVerification",
     "AuthorizationDenied", "AuthorizationEvent", "AuthorizationGrant", "AuthorizationService",
     "BundleFile", "CALEngine", "ExecutionBundle", "ExecutionReceipt", "ExecutionResult",
     "ExecutionStatus", "EvidenceLedger", "IncompleteRun", "InvalidTransition", "LedgerEvent",
-    "LedgerVerification", "ProcessClosureVerification", "LifecycleEvent", "OverrideAction", "OverrideController",
-    "OverrideEvent", "OverrideOutcome", "RegistryExecutor", "RetryPolicy", "RunClosureVerification",
-    "RunRecord", "RuntimeAttestation", "RuntimeFileMeasurement", "RuntimeVerification",
-    "StagedBundle", "SupervisedProcessRunner", "TaskLifecycle", "TaskSpec", "TaskState",
-    "Verdict", "VerificationResult", "VersionManifest", "Verifier", "content_hash",
+    "LedgerVerification", "ProcessClosureVerification", "LifecycleEvent", "OverrideAction",
+    "OverrideController", "OverrideEvent", "OverrideOutcome", "RegistryExecutor", "RetryPolicy",
+    "RunClosureVerification", "RunRecord", "RuntimeAttestation", "RuntimeFileMeasurement",
+    "RuntimeVerification", "StagedBundle", "SupervisedProcessRunner", "TaskLifecycle",
+    "TaskSpec", "TaskState", "Verdict", "VerificationResult", "VersionManifest", "Verifier",
+    "GraphNodeBinding", "GraphRunBinding", "content_hash",
 ]
 
 __version__ = "0.19.0"
