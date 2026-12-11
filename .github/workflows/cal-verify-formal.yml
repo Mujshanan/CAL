@@ -17,12 +17,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build pinned Lean/Mathlib package
+      - name: Install pinned Lean toolchain
         uses: leanprover/lean-action@v1
         with:
           lake-package-directory: cal-verify/formal
-          use-mathlib-cache: true
-          build: true
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: false
+      - name: Resolve pinned Mathlib dependency
+        working-directory: cal-verify/formal
+        run: lake update
+      - name: Download Mathlib build cache
+        working-directory: cal-verify/formal
+        run: lake exe cache get
       - name: Reject admitted proofs
         working-directory: cal-verify/formal
         run: |
@@ -30,3 +39,6 @@ jobs:
             echo "Unfinished Lean proof found"
             exit 1
           fi
+      - name: Build Lean proof package
+        working-directory: cal-verify/formal
+        run: lake build
