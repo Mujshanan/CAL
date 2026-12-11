@@ -1,0 +1,35 @@
+name: CAL-VERIFY-FORMAL-001
+
+on:
+  push:
+    branches: ["feature/cal-verify-formal-001"]
+    paths:
+      - "cal-verify/formal/**"
+      - ".github/workflows/cal-verify-formal.yml"
+  pull_request:
+    paths:
+      - "cal-verify/formal/**"
+      - ".github/workflows/cal-verify-formal.yml"
+  workflow_dispatch:
+
+jobs:
+  lean-proof:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cal-verify/formal
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          use-mathlib-cache: true
+      - name: Resolve pinned dependencies
+        run: lake update
+      - name: Reject admitted proofs
+        run: |
+          if grep -R -n -E '\\b(sorry|admit)\\b' --include='*.lean' .; then
+            echo "Unfinished Lean proof found"
+            exit 1
+          fi
+      - name: Build Lean proof package
+        run: lake build
