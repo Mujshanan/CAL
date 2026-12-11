@@ -15,21 +15,18 @@ on:
 jobs:
   lean-proof:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: cal-verify/formal
     steps:
       - uses: actions/checkout@v4
-      - uses: leanprover/lean-action@v1
+      - name: Build pinned Lean/Mathlib package
+        uses: leanprover/lean-action@v1
         with:
+          lake-package-directory: cal-verify/formal
           use-mathlib-cache: true
-      - name: Resolve pinned dependencies
-        run: lake update
+          build: true
       - name: Reject admitted proofs
+        working-directory: cal-verify/formal
         run: |
           if grep -R -n -E '\\b(sorry|admit)\\b' --include='*.lean' .; then
             echo "Unfinished Lean proof found"
             exit 1
           fi
-      - name: Build Lean proof package
-        run: lake build
