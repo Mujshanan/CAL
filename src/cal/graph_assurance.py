@@ -7,7 +7,7 @@ artifact-attestation, verifier, and evidence-ledger lifecycle.
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from typing import Any, Mapping
 
 from .contracts import TaskSpec, canonical_json, content_hash
@@ -40,6 +40,17 @@ class GraphNodeBinding:
             raise ValueError("required_capabilities entries must be non-empty")
         object.__setattr__(self, "required_capabilities", capabilities)
 
+    def to_payload(self) -> dict[str, Any]:
+        return {
+            "node_id": self.node_id,
+            "implementation_ref": self.implementation_ref,
+            "implementation_version": self.implementation_version,
+            "execution_class": self.execution_class,
+            "determinism_policy": self.determinism_policy,
+            "required_capabilities": list(self.required_capabilities),
+            "cal_policy": self.cal_policy,
+        }
+
 
 @dataclass(frozen=True, slots=True)
 class GraphRunBinding:
@@ -65,7 +76,6 @@ class GraphRunBinding:
         node_ids = [node.node_id for node in nodes]
         if len(set(node_ids)) != len(node_ids):
             raise ValueError("graph node IDs must be unique")
-        # Detach nested caller-owned mappings so hashes cannot drift after admission.
         object.__setattr__(self, "graph_snapshot", json.loads(canonical_json(dict(self.graph_snapshot))))
         object.__setattr__(self, "external_inputs", json.loads(canonical_json(dict(self.external_inputs))))
         object.__setattr__(self, "runtime_snapshot", json.loads(canonical_json(dict(self.runtime_snapshot))))
@@ -85,13 +95,13 @@ class GraphRunBinding:
                 "graph_snapshot": dict(self.graph_snapshot),
                 "external_inputs": dict(self.external_inputs),
                 "runtime_snapshot": dict(self.runtime_snapshot),
-                "nodes": [asdict(node) for node in self.nodes],
+                "nodes": [node.to_payload() for node in self.nodes],
             },
         )
 
     @property
     def node_policy_hash(self) -> str:
-        return content_hash([asdict(node) for node in self.nodes])
+        return content_hash([node.to_payload() for node in self.nodes])
 
     @property
     def binding_hash(self) -> str:
