@@ -54,7 +54,7 @@ class GraphNodeBinding:
 
 @dataclass(frozen=True, slots=True)
 class GraphRunBinding:
-    """Immutable identity snapshot for one Tessera graph execution."""
+    """Immutable identity snapshot for one Tessera canonical workflow graph."""
 
     project_id: str
     revision_id: str
@@ -80,6 +80,35 @@ class GraphRunBinding:
         object.__setattr__(self, "external_inputs", json.loads(canonical_json(dict(self.external_inputs))))
         object.__setattr__(self, "runtime_snapshot", json.loads(canonical_json(dict(self.runtime_snapshot))))
         object.__setattr__(self, "nodes", nodes)
+
+        graph_nodes = self.graph_snapshot.get("nodes")
+        node_types = self.graph_snapshot.get("node_types")
+        if not isinstance(graph_nodes, list) or not isinstance(node_types, list):
+            raise ValueError("graph_snapshot must contain canonical nodes and node_types arrays")
+        instances = {item.get("node_id"): item for item in graph_nodes if isinstance(item, dict)}
+        if len(instances) != len(graph_nodes) or set(instances) != set(node_ids):
+            raise ValueError("node bindings must match the canonical graph node IDs exactly")
+        manifests = {
+            (item.get("type_id"), item.get("version")): item
+            for item in node_types if isinstance(item, dict)
+        }
+        if len(manifests) != len(node_types):
+            raise ValueError("canonical graph node type manifests must be unique objects")
+        for binding in nodes:
+            instance = instances[binding.node_id]
+            manifest = manifests.get((instance.get("type_id"), instance.get("type_version")))
+            if manifest is None:
+                raise ValueError(f"missing canonical node type manifest for {binding.node_id}")
+            expected = {
+                "implementation_ref": binding.implementation_ref,
+                "version": binding.implementation_version,
+                "execution_class": binding.execution_class,
+                "determinism_policy": binding.determinism_policy,
+                "required_capabilities": list(binding.required_capabilities),
+                "cal_policy": binding.cal_policy,
+            }
+            if any(manifest.get(key) != value for key, value in expected.items()):
+                raise ValueError(f"node policy binding does not match canonical manifest: {binding.node_id}")
 
     @property
     def graph_fingerprint(self) -> str:
