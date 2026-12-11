@@ -2,7 +2,7 @@ name: CAL-VERIFY-FORMAL-001
 
 on:
   push:
-    branches: ["feature/cal-verify-formal-001"]
+    branches: ["feature/cal-verify-formal-001", "feature/cal-verify-formal-002"]
     paths:
       - "lean-toolchain"
       - "cal-verify/formal/**"
