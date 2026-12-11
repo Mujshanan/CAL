@@ -6,10 +6,11 @@ artifact-attestation, verifier, and evidence-ledger lifecycle.
 """
 from __future__ import annotations
 
+import json
 from dataclasses import asdict, dataclass
 from typing import Any, Mapping
 
-from .contracts import TaskSpec, content_hash
+from .contracts import TaskSpec, canonical_json, content_hash
 from .external_assurance import PROTOCOL
 
 
@@ -32,10 +33,12 @@ class GraphNodeBinding:
             raise ValueError("graph node identity and policy fields must be non-empty")
         if self.cal_policy not in {"required", "exempt"}:
             raise ValueError("cal_policy must be 'required' or 'exempt'")
-        if len(set(self.required_capabilities)) != len(self.required_capabilities):
+        capabilities = tuple(self.required_capabilities)
+        if len(set(capabilities)) != len(capabilities):
             raise ValueError("required_capabilities must be unique")
-        if any(not value.strip() for value in self.required_capabilities):
+        if any(not value.strip() for value in capabilities):
             raise ValueError("required_capabilities entries must be non-empty")
+        object.__setattr__(self, "required_capabilities", capabilities)
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,15 +59,17 @@ class GraphRunBinding:
             self.project_id, self.revision_id, self.run_id, self.adapter_version
         )):
             raise ValueError("project, revision, run, and adapter identities are required")
-        if not self.nodes:
+        nodes = tuple(self.nodes)
+        if not nodes:
             raise ValueError("a graph run must contain at least one node")
-        node_ids = [node.node_id for node in self.nodes]
+        node_ids = [node.node_id for node in nodes]
         if len(set(node_ids)) != len(node_ids):
             raise ValueError("graph node IDs must be unique")
-        # Validate JSON-compatible, finite, detached snapshots at construction time.
-        content_hash(dict(self.graph_snapshot))
-        content_hash(dict(self.external_inputs))
-        content_hash(dict(self.runtime_snapshot))
+        # Detach nested caller-owned mappings so hashes cannot drift after admission.
+        object.__setattr__(self, "graph_snapshot", json.loads(canonical_json(dict(self.graph_snapshot))))
+        object.__setattr__(self, "external_inputs", json.loads(canonical_json(dict(self.external_inputs))))
+        object.__setattr__(self, "runtime_snapshot", json.loads(canonical_json(dict(self.runtime_snapshot))))
+        object.__setattr__(self, "nodes", nodes)
 
     @property
     def graph_fingerprint(self) -> str:
@@ -184,7 +189,6 @@ class GraphRunBinding:
             "node_results": normalized,
             "outputs": dict(outputs),
         }
-        # content_hash rejects NaN, non-string keys, and non-JSON runtime objects.
         content_hash(output)
         return {
             "protocol": PROTOCOL,
