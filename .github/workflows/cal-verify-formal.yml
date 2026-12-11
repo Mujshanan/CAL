@@ -4,10 +4,12 @@ on:
   push:
     branches: ["feature/cal-verify-formal-001"]
     paths:
+      - "lean-toolchain"
       - "cal-verify/formal/**"
       - ".github/workflows/cal-verify-formal.yml"
   pull_request:
     paths:
+      - "lean-toolchain"
       - "cal-verify/formal/**"
       - ".github/workflows/cal-verify-formal.yml"
   workflow_dispatch:
@@ -20,7 +22,6 @@ jobs:
       - name: Install pinned Lean toolchain
         uses: leanprover/lean-action@v1
         with:
-          lake-package-directory: cal-verify/formal
           auto-config: false
           build: false
           test: false
