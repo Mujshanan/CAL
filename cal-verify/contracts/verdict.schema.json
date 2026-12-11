@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CAL-VERIFY-001 verdict",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["verdict", "reason", "evidence"],
+  "properties": {
+    "verdict": {"enum": ["PASS", "FAIL", "ABSTAIN"]},
+    "reason": {"type": "string", "minLength": 1},
+    "evidence": {"type": "object"}
+  }
+}
