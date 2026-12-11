@@ -1,0 +1,33 @@
+name: CAL-VERIFY-001
+
+on:
+  push:
+    branches: ["feature/cal-verify-001"]
+    paths:
+      - "cal-verify/**"
+      - ".github/workflows/cal-verify.yml"
+  pull_request:
+    paths:
+      - "cal-verify/**"
+      - ".github/workflows/cal-verify.yml"
+  workflow_dispatch:
+
+jobs:
+  python-and-rust-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Python test runner
+        run: python -m pip install pytest
+      - name: Run Python verifier tests
+        run: python -m pytest cal-verify/tests -q
+      - name: Test Rust verifier
+        run: cargo test --manifest-path cal-verify/rust/Cargo.toml
+      - name: Build Rust verifier
+        run: cargo build --release --manifest-path cal-verify/rust/Cargo.toml
+      - name: Run frozen cross-language vectors
+        run: python cal-verify/python/run_vectors.py --rust-binary cal-verify/rust/target/release/cal-verify
