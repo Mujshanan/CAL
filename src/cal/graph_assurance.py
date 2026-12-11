@@ -1,0 +1,206 @@
+"""Typed Tessera graph envelope over CAL's existing external-assurance protocol.
+
+This adapter does not execute graphs or verify engineering semantics. It binds a
+canonical graph/runtime snapshot and node results into the existing CAL admission,
+artifact-attestation, verifier, and evidence-ledger lifecycle.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from typing import Any, Mapping
+
+from .contracts import TaskSpec, content_hash
+from .external_assurance import PROTOCOL
+
+
+@dataclass(frozen=True, slots=True)
+class GraphNodeBinding:
+    node_id: str
+    implementation_ref: str
+    implementation_version: str
+    execution_class: str
+    determinism_policy: str
+    required_capabilities: tuple[str, ...]
+    cal_policy: str
+
+    def __post_init__(self) -> None:
+        required = (
+            self.node_id, self.implementation_ref, self.implementation_version,
+            self.execution_class, self.determinism_policy, self.cal_policy,
+        )
+        if any(not value.strip() for value in required):
+            raise ValueError("graph node identity and policy fields must be non-empty")
+        if self.cal_policy not in {"required", "exempt"}:
+            raise ValueError("cal_policy must be 'required' or 'exempt'")
+        if len(set(self.required_capabilities)) != len(self.required_capabilities):
+            raise ValueError("required_capabilities must be unique")
+        if any(not value.strip() for value in self.required_capabilities):
+            raise ValueError("required_capabilities entries must be non-empty")
+
+
+@dataclass(frozen=True, slots=True)
+class GraphRunBinding:
+    """Immutable identity snapshot for one Tessera graph execution."""
+
+    project_id: str
+    revision_id: str
+    run_id: str
+    graph_snapshot: Mapping[str, Any]
+    external_inputs: Mapping[str, Any]
+    runtime_snapshot: Mapping[str, Any]
+    nodes: tuple[GraphNodeBinding, ...]
+    adapter_version: str
+
+    def __post_init__(self) -> None:
+        if any(not value.strip() for value in (
+            self.project_id, self.revision_id, self.run_id, self.adapter_version
+        )):
+            raise ValueError("project, revision, run, and adapter identities are required")
+        if not self.nodes:
+            raise ValueError("a graph run must contain at least one node")
+        node_ids = [node.node_id for node in self.nodes]
+        if len(set(node_ids)) != len(node_ids):
+            raise ValueError("graph node IDs must be unique")
+        # Validate JSON-compatible, finite, detached snapshots at construction time.
+        content_hash(dict(self.graph_snapshot))
+        content_hash(dict(self.external_inputs))
+        content_hash(dict(self.runtime_snapshot))
+
+    @property
+    def graph_fingerprint(self) -> str:
+        return content_hash(dict(self.graph_snapshot))
+
+    @property
+    def task(self) -> TaskSpec:
+        return TaskSpec(
+            task_id=self.run_id,
+            operation="tessera.graph.execute",
+            inputs={
+                "graph_fingerprint": self.graph_fingerprint,
+                "graph_snapshot": dict(self.graph_snapshot),
+                "external_inputs": dict(self.external_inputs),
+                "runtime_snapshot": dict(self.runtime_snapshot),
+                "nodes": [asdict(node) for node in self.nodes],
+            },
+        )
+
+    @property
+    def node_policy_hash(self) -> str:
+        return content_hash([asdict(node) for node in self.nodes])
+
+    @property
+    def binding_hash(self) -> str:
+        return content_hash({
+            "project_id": self.project_id,
+            "revision_id": self.revision_id,
+            "run_id": self.run_id,
+            "graph_fingerprint": self.graph_fingerprint,
+            "input_hash": self.task.input_hash,
+            "node_policy_hash": self.node_policy_hash,
+            "runtime_hash": content_hash(dict(self.runtime_snapshot)),
+            "adapter_version": self.adapter_version,
+        })
+
+    def admission_request(
+        self,
+        *,
+        request_id: str,
+        version_manifest: Mapping[str, str],
+        artifact_attestation: Mapping[str, Any],
+        verifier: Mapping[str, str],
+    ) -> dict[str, Any]:
+        """Build a CAL external-assurance admission request; CAL performs admission."""
+        if not request_id.strip():
+            raise ValueError("request_id is required")
+        task = self.task
+        execution = {
+            "project_id": self.project_id,
+            "revision_id": self.revision_id,
+            "run_id": self.run_id,
+            "external_system": "tessera",
+            "adapter_id": "tessera.graph-runtime",
+            "adapter_version": self.adapter_version,
+            "operation": task.operation,
+            "input": dict(task.inputs),
+            "input_hash": task.input_hash,
+            "model_fingerprint": self.graph_fingerprint,
+        }
+        return {
+            "protocol": PROTOCOL,
+            "request_id": request_id,
+            "operation": "admit_execution",
+            "payload": {
+                "schema_version": 1,
+                "execution": execution,
+                "cal_binding": {
+                    "task": {
+                        "task_id": task.task_id,
+                        "operation": task.operation,
+                        "inputs": dict(task.inputs),
+                        "input_hash": task.input_hash,
+                    },
+                    "version_manifest": dict(version_manifest),
+                    "artifact_attestation": dict(artifact_attestation),
+                },
+                "verifier": dict(verifier),
+            },
+        }
+
+    def verification_request(
+        self,
+        *,
+        request_id: str,
+        admission_id: str,
+        cal_binding_hash: str,
+        status: str,
+        return_code: int | None,
+        node_results: Mapping[str, Mapping[str, Any]],
+        outputs: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        """Build a result request after execution; CAL's registered verifier checks outputs."""
+        if not request_id.strip() or not admission_id.strip() or not cal_binding_hash.strip():
+            raise ValueError("request, admission, and CAL binding identities are required")
+        if status not in {"SUCCEEDED", "FAILED"}:
+            raise ValueError("status must be SUCCEEDED or FAILED")
+        expected_ids = {node.node_id for node in self.nodes}
+        if set(node_results) != expected_ids:
+            raise ValueError("node_results must contain exactly the admitted graph node IDs")
+        normalized: dict[str, dict[str, Any]] = {}
+        for node_id in sorted(expected_ids):
+            item = dict(node_results[node_id])
+            node_status = item.get("status")
+            if node_status not in {"SUCCEEDED", "FAILED", "SKIPPED"}:
+                raise ValueError(f"invalid execution status for node {node_id}")
+            normalized[node_id] = item
+        all_succeeded = all(item["status"] == "SUCCEEDED" for item in normalized.values())
+        if status == "SUCCEEDED" and not all_succeeded:
+            raise ValueError("a successful graph run requires every admitted node to succeed")
+        if status == "FAILED" and all_succeeded:
+            raise ValueError("a failed graph run must identify a non-successful node")
+        output = {
+            "graph_fingerprint": self.graph_fingerprint,
+            "graph_binding_hash": self.binding_hash,
+            "node_policy_hash": self.node_policy_hash,
+            "node_results": normalized,
+            "outputs": dict(outputs),
+        }
+        # content_hash rejects NaN, non-string keys, and non-JSON runtime objects.
+        content_hash(output)
+        return {
+            "protocol": PROTOCOL,
+            "request_id": request_id,
+            "operation": "verify_external_result",
+            "payload": {
+                "schema_version": 1,
+                "admission_id": admission_id,
+                "binding_hash": cal_binding_hash,
+                "execution_result": {
+                    "external_system": "tessera",
+                    "adapter_id": "tessera.graph-runtime",
+                    "run_id": self.run_id,
+                    "status": status,
+                    "return_code": return_code,
+                    "output": output,
+                },
+            },
+        }
