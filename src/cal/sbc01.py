@@ -8,6 +8,7 @@ from enum import Enum
 from typing import Mapping
 
 from .contracts import Verdict, content_hash
+from .verdict import CheckStatus, resolve_verdict
 
 _DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
 
@@ -162,12 +163,6 @@ class CheckName(str, Enum):
 
 
 REQUIRED_CHECKS = frozenset(CheckName)
-
-
-class CheckStatus(str, Enum):
-    OK = "OK"
-    VIOLATED = "VIOLATED"
-    INDETERMINATE = "INDETERMINATE"
 
 
 class ReasonCode(str, Enum):
@@ -340,11 +335,7 @@ def resolve_sbc01_verdict(
     outcomes: Mapping[CheckName, CheckOutcome],
 ) -> Verdict:
     """ABSTAIN > FAIL > PASS; missing or extra mandatory keys abstain."""
-    if set(outcomes) != REQUIRED_CHECKS:
-        return Verdict.ABSTAIN
-    statuses = [outcomes[name].status for name in CheckName]
-    if CheckStatus.INDETERMINATE in statuses:
-        return Verdict.ABSTAIN
-    if CheckStatus.VIOLATED in statuses:
-        return Verdict.FAIL
-    return Verdict.PASS
+    return resolve_verdict(
+        {name: outcome.status for name, outcome in outcomes.items()},
+        REQUIRED_CHECKS,
+    )
