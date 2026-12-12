@@ -67,3 +67,37 @@ def test_task_input_is_detached_from_caller_mutation():
     task = TaskSpec("t-006", "noop", original)
     original["nested"]["x"] = 9
     assert task.inputs["nested"]["x"] == 1
+
+
+def test_result_contracts_reject_untyped_status_and_verdict():
+    import pytest
+    from cal import ExecutionResult, VerificationResult
+
+    with pytest.raises(TypeError, match="ExecutionStatus"):
+        ExecutionResult(status="SUCCEEDED")
+    with pytest.raises(TypeError, match="Verdict"):
+        VerificationResult(verdict="PASS", verifier_id="v", reason="checked")
+
+
+def test_result_evidence_and_output_are_detached_from_caller_mutation():
+    from cal import ExecutionResult, ExecutionStatus, VerificationResult
+
+    output = {"nested": {"value": 1}}
+    result = ExecutionResult(status=ExecutionStatus.SUCCEEDED, output=output)
+    output["nested"]["value"] = 99
+    assert result.output["nested"]["value"] == 1
+
+    evidence = {"nested": {"value": 2}}
+    verification = VerificationResult(
+        verdict=Verdict.PASS, verifier_id="v", reason="checked", evidence=evidence
+    )
+    evidence["nested"]["value"] = 99
+    assert verification.evidence["nested"]["value"] == 2
+
+
+def test_result_contracts_reject_non_json_payloads():
+    import pytest
+    from cal import ExecutionResult, ExecutionStatus
+
+    with pytest.raises(ValueError, match="finite"):
+        ExecutionResult(status=ExecutionStatus.SUCCEEDED, output={"x": float("nan")})
