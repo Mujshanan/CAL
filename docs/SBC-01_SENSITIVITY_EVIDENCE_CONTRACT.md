@@ -31,7 +31,7 @@ The evaluator always emits one result for every CheckName member:
 - Provenance validation plus a binding to the complete certificate-envelope hash.
 - Sensitivity-error threshold and prediction-margin checks.
 
-Runtime constructors reject incorrectly typed identities, validation statuses, numerical claim types and check outcomes. Missing validator bindings remain indeterminate; mismatched bindings are violations.
+Runtime constructors reject incorrectly typed identities, validation statuses, numerical claim types and check outcomes. The evaluator rejects raw, directly constructed EvidenceValidation objects and requires an AttestedEvidenceValidation produced by cryptographic verification. Missing validator bindings remain indeterminate; mismatched bindings are violations.
 
 The resolver abstains if any mandatory key is missing or an unexpected key is supplied. It then applies ABSTAIN before FAIL before PASS.
 
@@ -51,9 +51,12 @@ The nonlinear remainder must be independently justified over the complete propos
 
 ## Limitations and release gates
 
-- Typed references and local hashes do not implement digital signatures, external trust anchors or cross-language canonicalization.
-- ValidationResult is an adapter boundary. Production integration must obtain it from ASTT and artifact/provenance validators.
+- Validator results are accepted only through Ed25519-signed attestations bound to validator identity, key fingerprint, policy version, exact subject digest, certificate-envelope hash and a validity interval.
+- Trusted public keys and expected policy versions are host-provisioned inputs. CAL does not create a second validator registry; missing trust configuration or expired attestations abstain.
+- Signature tampering, wrong authorized issuer, subject mismatch, certificate mismatch and policy mismatch are violations. A signed INVALID result is also a violation.
 - The scalar margin formula assumes compatible units and a certified parameter-step norm.
 - This implementation does not verify the mathematical correctness of the sensitivity or remainder bound.
-- Add tests for tampered identities, stale evidence versions, invalid artifacts, remeshing events, unsupported transport assumptions and multi-parameter norm contracts.
+- Attestation freshness is bounded by signed issued_at/expires_at timestamps and an injected verification clock; deployments must provision a trusted clock and current policy configuration.
+- Ed25519 attestation authenticates the validator statement relative to a host-pinned key; it does not prove validator independence or correctness of the underlying theorem/calculation.
+- Add tests for stale evidence versions, remeshing events, unsupported transport assumptions and multi-parameter norm contracts.
 - Merge only after pinned Python CI and CAL regression suites pass.
