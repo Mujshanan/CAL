@@ -19,6 +19,16 @@ from cal.verdict import CheckStatus
 TEST_NOW = datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
 
 
+def authorization_from_trust(trusted_keys):
+    return {
+        role: {
+            validator_id: frozenset(keys)
+            for validator_id, keys in trusted_keys.items()
+        }
+        for role in ValidatorRole
+    }
+
+
 def build_validation(evidence, results=None, subject_overrides=None,
                      certificate_hash_overrides=None, *, signer=None,
                      validator_id="astt-service", policy_version="policy-v1",
@@ -42,6 +52,7 @@ def build_validation(evidence, results=None, subject_overrides=None,
     return verify_validator_attestations(
         evidence, attestations,
         trusted_validator_keys=trusted_keys,
+        authorized_validator_keys=authorization_from_trust(trusted_keys),
         expected_policy_versions=policies,
         now=now,
     ), signer, trusted_keys, policies, attestations
@@ -189,6 +200,7 @@ def test_missing_provenance_attestation_abstains():
         evidence,
         [item for item in attestations if item.role is not ValidatorRole.PROVENANCE],
         trusted_validator_keys=trusted,
+        authorized_validator_keys=authorization_from_trust(trusted),
         expected_policy_versions=policies,
         now=TEST_NOW,
     )
@@ -301,6 +313,9 @@ def test_wrong_issuer_key_is_rejected():
         trusted_validator_keys={"trusted-validator": {
             trusted_signer.key_id: trusted_signer.public_key_bytes
         }},
+        authorized_validator_keys=authorization_from_trust({"trusted-validator": {
+            trusted_signer.key_id: trusted_signer.public_key_bytes
+        }}),
         expected_policy_versions={role: "policy-v1" for role in ValidatorRole},
         now=TEST_NOW,
     )
@@ -334,6 +349,7 @@ def test_unknown_trust_anchor_abstains():
             expires_at="2026-12-12T13:00:00Z",
         ),
         trusted_validator_keys={},
+        authorized_validator_keys={},
         expected_policy_versions=policies,
         now=TEST_NOW,
     )
@@ -431,6 +447,9 @@ def test_known_key_claiming_another_validator_identity_fails():
         trusted_validator_keys={"authorized-validator": {
             signer.key_id: signer.public_key_bytes
         }},
+        authorized_validator_keys=authorization_from_trust({"authorized-validator": {
+            signer.key_id: signer.public_key_bytes
+        }}),
         expected_policy_versions={role: "policy-v1" for role in ValidatorRole},
         now=TEST_NOW,
     )
