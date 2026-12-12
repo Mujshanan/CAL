@@ -86,6 +86,19 @@ class TransitionContext:
     fe_space: FESpaceRef
     assumptions: AssumptionsRef
 
+    def __post_init__(self) -> None:
+        expected = (
+            (self.current_state, StateRef),
+            (self.proposed_source_state, StateRef),
+            (self.proposed_target_state, StateRef),
+            (self.transition, TransitionRef),
+            (self.parameter_domain, ParameterDomainRef),
+            (self.fe_space, FESpaceRef),
+            (self.assumptions, AssumptionsRef),
+        )
+        if any(not isinstance(value, kind) for value, kind in expected):
+            raise TypeError("transition context contains an incorrectly typed identity")
+
 
 @dataclass(frozen=True, slots=True)
 class SensitivityCertificateScope:
@@ -100,8 +113,20 @@ class SensitivityCertificateScope:
     evidence_version: int = 1
 
     def __post_init__(self) -> None:
-        if self.evidence_version < 1:
-            raise ValueError("evidence_version must be positive")
+        expected = (
+            (self.source_state, StateRef),
+            (self.target_state, StateRef),
+            (self.transition, TransitionRef),
+            (self.parameter_domain, ParameterDomainRef),
+            (self.fe_space, FESpaceRef),
+            (self.assumptions, AssumptionsRef),
+            (self.theorem, TheoremRef),
+            (self.bound, BoundRef),
+        )
+        if any(not isinstance(value, kind) for value, kind in expected):
+            raise TypeError("certificate scope contains an incorrectly typed identity")
+        if type(self.evidence_version) is not int or self.evidence_version < 1:
+            raise ValueError("evidence_version must be a positive integer")
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,6 +134,14 @@ class SensitivityEvidence:
     scope: SensitivityCertificateScope
     sensitivity_error_bound: Decimal
     nonlinear_remainder_bound: Decimal
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.scope, SensitivityCertificateScope):
+            raise TypeError("scope must be a SensitivityCertificateScope")
+        if not isinstance(self.sensitivity_error_bound, Decimal):
+            raise TypeError("sensitivity_error_bound must be Decimal")
+        if not isinstance(self.nonlinear_remainder_bound, Decimal):
+            raise TypeError("nonlinear_remainder_bound must be Decimal")
 
     @property
     def certificate_hash(self) -> str:
@@ -150,6 +183,28 @@ class EvidenceValidation:
     validated_theorem: TheoremRef | None = None
     validated_bound: BoundRef | None = None
     provenance_certificate_hash: str | None = None
+
+    def __post_init__(self) -> None:
+        statuses = (
+            self.astt_transition, self.theorem_artifact,
+            self.bound_artifact, self.provenance,
+        )
+        if any(not isinstance(value, ValidationResult) for value in statuses):
+            raise TypeError("validation statuses must be ValidationResult values")
+        bindings = (
+            (self.validated_source_state, StateRef),
+            (self.validated_target_state, StateRef),
+            (self.validated_transition, TransitionRef),
+            (self.validated_theorem, TheoremRef),
+            (self.validated_bound, BoundRef),
+        )
+        if any(value is not None and not isinstance(value, kind) for value, kind in bindings):
+            raise TypeError("validation contains an incorrectly typed identity binding")
+        digest = self.provenance_certificate_hash
+        if digest is not None and (
+            not isinstance(digest, str) or not _DIGEST_RE.fullmatch(digest)
+        ):
+            raise ValueError("provenance_certificate_hash must be a SHA-256 digest")
 
 
 class CheckName(str, Enum):
@@ -202,6 +257,10 @@ class CheckOutcome:
     reason: ReasonCode | None = None
 
     def __post_init__(self) -> None:
+        if not isinstance(self.status, CheckStatus):
+            raise TypeError("status must be a CheckStatus")
+        if self.reason is not None and not isinstance(self.reason, ReasonCode):
+            raise TypeError("reason must be a ReasonCode")
         if self.status is CheckStatus.OK and self.reason is not None:
             raise ValueError("OK outcomes cannot carry a failure reason")
         if self.status is not CheckStatus.OK and self.reason is None:
