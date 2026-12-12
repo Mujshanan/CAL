@@ -542,8 +542,8 @@ _VALIDATION_SEAL = object()
 @dataclass(frozen=True, slots=True)
 class AttestedEvidenceValidation(EvidenceValidation):
     """EvidenceValidation minted only by verify_validator_attestations."""
-    attestation_hashes: tuple[str, ...]
-    _seal: object = field(repr=False, compare=False)
+    attestation_hashes: tuple[str, ...] = field(default_factory=tuple)
+    _seal: object = field(default=None, repr=False, compare=False)
 
 
 def _utc_timestamp(value: str) -> datetime:
@@ -593,12 +593,14 @@ def verify_validator_attestations(
     current = now.astimezone(timezone.utc)
     expected_subjects = _attestation_subjects(evidence)
     by_role: dict[ValidatorRole, ValidatorAttestation] = {}
+    duplicate_roles: set[ValidatorRole] = set()
     for item in attestations:
-        if not isinstance(item, ValidatorAttestation):
+        if not isinstance(item, ValidatorAttestation) or not isinstance(item.role, ValidatorRole):
             continue
-        if item.role in by_role:
-            # A duplicate role is ambiguous; treat that role as unavailable.
+        if item.role in by_role or item.role in duplicate_roles:
+            # A duplicate role is ambiguous; never accept a later replacement.
             by_role.pop(item.role, None)
+            duplicate_roles.add(item.role)
             continue
         by_role[item.role] = item
 
