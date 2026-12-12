@@ -60,3 +60,20 @@ The nonlinear remainder must be independently justified over the complete propos
 - Ed25519 attestation authenticates the validator statement relative to a host-pinned key; it does not prove validator independence or correctness of the underlying theorem/calculation.
 - Add tests for stale evidence versions, remeshing events, unsupported transport assumptions and multi-parameter norm contracts.
 - Merge only after pinned Python CI and CAL regression suites pass.
+
+
+## Role-specific validator authorization
+
+Each attestation role is authorized independently. The verifier receives a host-provisioned mapping from role to validator identity to the exact permitted Ed25519 key IDs. A key trusted for ASTT transition validation is not thereby trusted for theorem, bound or provenance validation.
+
+- Missing role policy is unavailable and causes ABSTAIN.
+- A trusted validator/key presented for a role it is not authorized to perform is a violation and causes FAIL.
+- A validator identity or key not present in the trust pins remains unavailable unless the key is known under a different validator identity, which is treated as issuer impersonation.
+- Policy-version equality is checked after signature and role authorization.
+- Trust pins and role grants must be loaded from the deployment's controlled policy configuration. This PR does not introduce a second durable registry or policy ledger.
+
+## ASTT adapter boundary
+
+The Python contract defines `ASTTTransitionRequest`, `ASTTTransitionValidationReport`, and the `ASTTTransitionValidator` protocol. The request binds source state, target state and transition. CAL's adapter signs the ASTT result only after confirming the report repeats those exact identities; a mismatched report is signed as INVALID. Adapter exceptions or missing results produce no attestation and therefore ABSTAIN.
+
+**Integration status:** this repository branch contains no concrete ASTT implementation or deployed ASTT endpoint. The protocol is an integration contract, not evidence that ASTT is already connected. A production integration must call the real ASTT service, validate its authenticated response and keep the signing key inside a controlled CAL-side adapter/service. The signer must not be exposed to Tessera or arbitrary application code.
