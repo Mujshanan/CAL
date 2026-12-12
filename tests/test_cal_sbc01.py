@@ -170,7 +170,8 @@ def test_negative_numeric_evidence_abstains():
 
 
 def test_theorem_validation_must_bind_exact_theorem_reference():
-    premises, context, evidence, validation = fixture()
+    premises, context, evidence, _ = fixture()
+    wrong = TheoremRef.from_value({"name": "different-theorem"})
     validation, *_ = build_validation(
         evidence, subject_overrides={ValidatorRole.THEOREM_ARTIFACT: wrong.digest.value}
     )
