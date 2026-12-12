@@ -377,11 +377,12 @@ def test_provider_key_rotation_accepts_old_retained_receipt_during_overlap(tmp_p
         def __exit__(self, *_):
             return None
 
-        def read(self):
-            return json.dumps({
+        def read(self, size=-1):
+            payload = json.dumps({
                 "checkpoint": checkpoint.to_dict(),
                 "receipt": old_receipt.to_dict(),
             }).encode("utf-8")
+            return payload if size < 0 else payload[:size]
 
     client = AnchorHTTPClient(
         "https://provider-a.example",
@@ -428,11 +429,12 @@ def test_provider_key_rotation_fails_closed_without_old_key_overlap(tmp_path):
         def __exit__(self, *_):
             return None
 
-        def read(self):
-            return json.dumps({
+        def read(self, size=-1):
+            payload = json.dumps({
                 "checkpoint": checkpoint.to_dict(),
                 "receipt": old_receipt.to_dict(),
             }).encode("utf-8")
+            return payload if size < 0 else payload[:size]
 
     client = AnchorHTTPClient(
         "https://provider-a.example",
