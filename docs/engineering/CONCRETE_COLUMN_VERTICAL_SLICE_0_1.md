@@ -11,15 +11,23 @@ The first vertical slice is deliberately narrow. It is not a general reinforced-
 
 ## 2. Initial benchmark class
 
-Use one prismatic rectangular reinforced-concrete column with:
+Use the previously established synthetic benchmark RC-COLUMN-001: a prismatic rectangular reinforced-concrete column with:
 
+- section: 400 × 400 mm;
+- storey / unsupported length: 3,300 mm;
+- concrete: C30, with stated cube strength fcu = 30 N/mm²;
+- reinforcement steel: Grade 460;
+- nominal cover: 40 mm;
+- ultimate actions: Nu = 1,200 kN, Mx = 90 kNm, My = 45 kNm, Vx = 45 kN and Vy = 25 kN;
+- frame assumptions: braced reinforced-concrete frame, restrained at both ends, with independently supplied end moments;
+- required behavior: biaxial bending and second-order / slenderness treatment;
 - defined cross-section dimensions and clear cover;
 - specified concrete and reinforcement material properties;
 - explicit longitudinal bar layout and transverse reinforcement;
 - defined effective length and end/restraint assumptions;
 - an explicitly identified analysis method;
 - a set of factored axial-force and moment actions, including biaxial actions if supported by the selected design standard;
-- one named design standard, edition, jurisdiction and National Annex where applicable.
+- design basis: BS 8110-1:1997 with applicable amendments; the exact amendment / project adoption status remains to be fixed. Related material and detailing standards must be explicitly versioned.
 
 The benchmark identity, source, expected results, and independent reviewer must be recorded before implementation tests are frozen.
 
@@ -184,8 +192,8 @@ The vertical slice is complete only when all gates pass:
 
 The following are intentionally unresolved and must be selected from the benchmark source rather than guessed:
 
-1. Design standard and edition (for example, ACI 318 or Eurocode 2 with the applicable National Annex).
-2. Benchmark column geometry, materials, reinforcement and actions.
-3. Analysis method and treatment of slenderness / second-order effects.
+1. Exact adopted BS 8110-1:1997 amendment status and the applicable editions of referenced material / detailing standards.
+2. Final longitudinal-bar and link arrangement for RC-COLUMN-001, plus an independently reviewed reference calculation. The geometry, material strengths, cover and ultimate actions above are the established synthetic baseline.
+3. Analysis method, effective-length factors, end-restraint representation and treatment of slenderness / second-order effects.
 4. Independent reference calculation and reviewer.
 5. Which checks are mandatory for the first benchmark and which are explicitly out of scope.
