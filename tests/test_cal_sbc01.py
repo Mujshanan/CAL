@@ -181,17 +181,20 @@ def test_theorem_validation_must_bind_exact_theorem_reference():
     assert resolve_sbc01_verdict(outcomes) is Verdict.FAIL
 
 
-def test_missing_provenance_binding_abstains():
-    premises, context, evidence, validation = fixture()
-    validation, *_ = build_validation(
-        evidence, certificate_hash_overrides={
-            ValidatorRole.PROVENANCE: "0" * 64
-        }
+def test_missing_provenance_attestation_abstains():
+    premises, context, evidence, _ = fixture()
+    _, _, trusted, policies, attestations = build_validation(evidence)
+    checked = verify_validator_attestations(
+        evidence,
+        [item for item in attestations if item.role is not ValidatorRole.PROVENANCE],
+        trusted_validator_keys=trusted,
+        expected_policy_versions=policies,
+        now=TEST_NOW,
     )
     outcomes = evaluate_sbc01(
-        premises, context, evidence, validation, available_margin=Decimal("0.02")
+        premises, context, evidence, checked, available_margin=Decimal("0.02")
     )
-    assert outcomes[CheckName.PROVENANCE].status is CheckStatus.VIOLATED
+    assert outcomes[CheckName.PROVENANCE].status is CheckStatus.INDETERMINATE
     assert resolve_sbc01_verdict(outcomes) is Verdict.ABSTAIN
 
 
