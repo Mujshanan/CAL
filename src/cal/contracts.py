@@ -64,10 +64,12 @@ class TaskSpec:
     inputs: collections.abc.Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        if not self.task_id.strip():
-            raise ValueError("task_id must not be empty")
-        if not self.operation.strip():
-            raise ValueError("operation must not be empty")
+        if not isinstance(self.task_id, str) or not self.task_id.strip():
+            raise ValueError("task_id must be a non-empty string")
+        if not isinstance(self.operation, str) or not self.operation.strip():
+            raise ValueError("operation must be a non-empty string")
+        if not isinstance(self.inputs, collections.abc.Mapping):
+            raise TypeError("inputs must be a mapping")
         copied = json.loads(canonical_json(dict(self.inputs)))
         object.__setattr__(self, "inputs", copied)
 
@@ -82,6 +84,19 @@ class ExecutionResult:
     output: collections.abc.Mapping[str, Any] | None = None
     error_code: str | None = None
     error_message: str | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.status, ExecutionStatus):
+            raise TypeError("status must be an ExecutionStatus")
+        if self.output is not None:
+            if not isinstance(self.output, collections.abc.Mapping):
+                raise TypeError("output must be a mapping or None")
+            copied = json.loads(canonical_json(dict(self.output)))
+            object.__setattr__(self, "output", copied)
+        for field_name in ("error_code", "error_message"):
+            value = getattr(self, field_name)
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise ValueError(f"{field_name} must be a non-empty string or None")
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,3 +121,18 @@ class RunRecord:
     execution: ExecutionResult
     verification: VerificationResult
     output_hash: str | None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.task_id, str) or not self.task_id.strip():
+            raise ValueError("task_id must be a non-empty string")
+        for field_name, value in (("input_hash", self.input_hash), ("output_hash", self.output_hash)):
+            if value is None and field_name == "output_hash":
+                continue
+            if not isinstance(value, str) or len(value) != 64 or any(
+                character not in "0123456789abcdef" for character in value
+            ):
+                raise ValueError(f"{field_name} must be a lowercase SHA-256 digest")
+        if not isinstance(self.execution, ExecutionResult):
+            raise TypeError("execution must be an ExecutionResult")
+        if not isinstance(self.verification, VerificationResult):
+            raise TypeError("verification must be a VerificationResult")
