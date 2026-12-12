@@ -109,6 +109,27 @@ class SensitivityEvidence:
     sensitivity_error_bound: Decimal
     nonlinear_remainder_bound: Decimal
 
+    @property
+    def certificate_hash(self) -> str:
+        """Bind scope, evidence version and numerical claims into one envelope."""
+        scope = self.scope
+        return content_hash({
+            "schema": "cal.sbc01.certificate/1",
+            "scope": {
+                "source_state": scope.source_state.digest.value,
+                "target_state": scope.target_state.digest.value,
+                "transition": scope.transition.digest.value,
+                "parameter_domain": scope.parameter_domain.digest.value,
+                "fe_space": scope.fe_space.digest.value,
+                "assumptions": scope.assumptions.digest.value,
+                "theorem": scope.theorem.digest.value,
+                "bound": scope.bound.digest.value,
+                "evidence_version": scope.evidence_version,
+            },
+            "sensitivity_error_bound": str(self.sensitivity_error_bound),
+            "nonlinear_remainder_bound": str(self.nonlinear_remainder_bound),
+        })
+
 
 class ValidationResult(str, Enum):
     VALID = "VALID"
