@@ -144,6 +144,12 @@ class EvidenceValidation:
     theorem_artifact: ValidationResult
     bound_artifact: ValidationResult
     provenance: ValidationResult
+    validated_source_state: StateRef | None = None
+    validated_target_state: StateRef | None = None
+    validated_transition: TransitionRef | None = None
+    validated_theorem: TheoremRef | None = None
+    validated_bound: BoundRef | None = None
+    provenance_certificate_hash: str | None = None
 
 
 class CheckName(str, Enum):
@@ -155,9 +161,15 @@ class CheckName(str, Enum):
     FE_SPACE = "fe_space"
     ASSUMPTIONS = "assumptions"
     ASTT_TRANSITION = "astt_transition"
+    ASTT_SOURCE_BINDING = "astt_source_binding"
+    ASTT_TARGET_BINDING = "astt_target_binding"
+    ASTT_TRANSITION_BINDING = "astt_transition_binding"
     THEOREM_ARTIFACT = "theorem_artifact"
+    THEOREM_BINDING = "theorem_binding"
     BOUND_ARTIFACT = "bound_artifact"
+    BOUND_BINDING = "bound_binding"
     PROVENANCE = "provenance"
+    PROVENANCE_BINDING = "provenance_binding"
     SENSITIVITY_ERROR = "sensitivity_error"
     PREDICTION_MARGIN = "prediction_margin"
 
@@ -177,6 +189,7 @@ class ReasonCode(str, Enum):
     THEOREM_ARTIFACT_INVALID = "THEOREM_ARTIFACT_INVALID"
     BOUND_ARTIFACT_INVALID = "BOUND_ARTIFACT_INVALID"
     PROVENANCE_INVALID = "PROVENANCE_INVALID"
+    VALIDATION_BINDING_MISMATCH = "VALIDATION_BINDING_MISMATCH"
     MISSING_EVIDENCE = "MISSING_EVIDENCE"
     INVALID_NUMERICAL_EVIDENCE = "INVALID_NUMERICAL_EVIDENCE"
     SENSITIVITY_ERROR_TOO_LARGE = "SENSITIVITY_ERROR_TOO_LARGE"
@@ -241,6 +254,12 @@ def _validation_check(
     return CheckOutcome.indeterminate(ReasonCode.MISSING_EVIDENCE)
 
 
+def _binding_check(actual: object | None, expected: object, reason: ReasonCode) -> CheckOutcome:
+    if actual is None:
+        return CheckOutcome.indeterminate(ReasonCode.MISSING_EVIDENCE)
+    return _identity_check(actual == expected, reason)
+
+
 def _valid_bound(value: Decimal) -> bool:
     return isinstance(value, Decimal) and value.is_finite() and value >= 0
 
@@ -283,14 +302,38 @@ def evaluate_sbc01(
         CheckName.ASTT_TRANSITION: _validation_check(
             validation.astt_transition, ReasonCode.ASTT_REJECTED_TRANSITION
         ),
+        CheckName.ASTT_SOURCE_BINDING: _binding_check(
+            validation.validated_source_state, scope.source_state,
+            ReasonCode.VALIDATION_BINDING_MISMATCH,
+        ),
+        CheckName.ASTT_TARGET_BINDING: _binding_check(
+            validation.validated_target_state, scope.target_state,
+            ReasonCode.VALIDATION_BINDING_MISMATCH,
+        ),
+        CheckName.ASTT_TRANSITION_BINDING: _binding_check(
+            validation.validated_transition, scope.transition,
+            ReasonCode.VALIDATION_BINDING_MISMATCH,
+        ),
         CheckName.THEOREM_ARTIFACT: _validation_check(
             validation.theorem_artifact, ReasonCode.THEOREM_ARTIFACT_INVALID
+        ),
+        CheckName.THEOREM_BINDING: _binding_check(
+            validation.validated_theorem, scope.theorem,
+            ReasonCode.VALIDATION_BINDING_MISMATCH,
         ),
         CheckName.BOUND_ARTIFACT: _validation_check(
             validation.bound_artifact, ReasonCode.BOUND_ARTIFACT_INVALID
         ),
+        CheckName.BOUND_BINDING: _binding_check(
+            validation.validated_bound, scope.bound,
+            ReasonCode.VALIDATION_BINDING_MISMATCH,
+        ),
         CheckName.PROVENANCE: _validation_check(
             validation.provenance, ReasonCode.PROVENANCE_INVALID
+        ),
+        CheckName.PROVENANCE_BINDING: _binding_check(
+            validation.provenance_certificate_hash, evidence.certificate_hash,
+            ReasonCode.VALIDATION_BINDING_MISMATCH,
         ),
     }
 
