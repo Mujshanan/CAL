@@ -74,8 +74,9 @@ theorem old_verification_cannot_certify_new_artifact
     (hchanged : oldArtifact ≠ newArtifact)
     (oldResult : ArtifactVerification)
     (hold : oldResult.fingerprint = oldArtifact) :
-    ¬ VerifiedArtifact newArtifact := by
-  intro verified
+    ¬ Nonempty (VerifiedArtifact newArtifact) := by
+  intro hverified
+  rcases hverified with ⟨verified⟩
   exact hchanged (hold.symm.trans verified.fingerprintMatches)
 
 /-- A recomputation generation change necessarily changes the fingerprint,
@@ -145,7 +146,7 @@ def columnGeneration1Recertified :
 
 /-- The passed result for generation 1 cannot certify generation 2. -/
 theorem old_column_check_cannot_certify_recomputed_column :
-    ¬ VerifiedArtifact columnArtifactGeneration2 :=
+    ¬ Nonempty (VerifiedArtifact columnArtifactGeneration2) :=
   old_verification_cannot_certify_new_artifact
     columnArtifactGeneration1 columnArtifactGeneration2
     column_recomputation_changes_fingerprint
