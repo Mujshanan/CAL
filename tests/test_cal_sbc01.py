@@ -386,7 +386,7 @@ def test_attestation_replay_across_transition_fails():
         changed_scope, evidence.sensitivity_error_bound,
         evidence.nonlinear_remainder_bound,
     )
-    _, signer, trusted, policies, attestations = build_validation(evidence)
+    _, _, trusted, policies, attestations = build_validation(evidence)
     checked = verify_validator_attestations(
         changed_evidence, attestations, trusted_validator_keys=trusted,
         expected_policy_versions=policies, now=TEST_NOW,
