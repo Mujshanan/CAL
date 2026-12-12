@@ -171,7 +171,6 @@ def test_negative_numeric_evidence_abstains():
 
 def test_theorem_validation_must_bind_exact_theorem_reference():
     premises, context, evidence, validation = fixture()
-    wrong = TheoremRef.from_value({"name": "different-theorem"})
     validation, *_ = build_validation(
         evidence, subject_overrides={ValidatorRole.THEOREM_ARTIFACT: wrong.digest.value}
     )
@@ -412,3 +411,45 @@ def test_signed_invalid_validator_result_is_a_violation():
     )
     assert outcomes[CheckName.BOUND_ARTIFACT].status is CheckStatus.VIOLATED
     assert resolve_sbc01_verdict(outcomes) is Verdict.FAIL
+
+
+
+def test_known_key_claiming_another_validator_identity_fails():
+    premises, context, evidence, _ = fixture()
+    signer = Ed25519Signer.generate()
+    attestations = create_validator_attestations(
+        evidence, signer=signer, validator_id="claimed-validator",
+        policy_version="policy-v1", issued_at="2026-12-12T11:00:00Z",
+        expires_at="2026-12-12T13:00:00Z",
+    )
+    checked = verify_validator_attestations(
+        evidence, attestations,
+        trusted_validator_keys={"authorized-validator": {
+            signer.key_id: signer.public_key_bytes
+        }},
+        expected_policy_versions={role: "policy-v1" for role in ValidatorRole},
+        now=TEST_NOW,
+    )
+    outcomes = evaluate_sbc01(
+        premises, context, evidence, checked, available_margin=Decimal("0.02")
+    )
+    assert outcomes[CheckName.ASTT_TRANSITION].status is CheckStatus.VIOLATED
+    assert resolve_sbc01_verdict(outcomes) is Verdict.FAIL
+
+
+def test_duplicate_attestation_role_is_unavailable():
+    premises, context, evidence, _ = fixture()
+    attestations, *_ = build_validation(evidence)
+    checked = verify_validator_attestations(
+        evidence, [attestations[0], attestations[0], *attestations[1:]],
+        trusted_validator_keys={"astt-service": {
+            attestations[0].key_id: Ed25519Signer.from_private_bytes(bytes(32)).public_key_bytes
+        }},
+        expected_policy_versions={role: "policy-v1" for role in ValidatorRole},
+        now=TEST_NOW,
+    )
+    outcomes = evaluate_sbc01(
+        premises, context, evidence, checked, available_margin=Decimal("0.02")
+    )
+    assert outcomes[CheckName.ASTT_TRANSITION].status is CheckStatus.INDETERMINATE
+    assert resolve_sbc01_verdict(outcomes) is Verdict.ABSTAIN
