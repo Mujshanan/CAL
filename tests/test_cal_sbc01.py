@@ -267,7 +267,7 @@ def test_signed_validator_attestations_pass():
 
 def test_signature_tampering_fails_closed():
     premises, context, evidence, validation = fixture()
-    _, signer, trusted, policies, attestations = build_validation(evidence)
+    _, _, trusted, policies, attestations = build_validation(evidence)
     first = attestations[0]
     tampered = type(first)(
         first.schema_version, first.role, first.validator_id, first.key_id,
@@ -345,7 +345,7 @@ def test_unknown_trust_anchor_abstains():
 
 def test_policy_version_mismatch_fails():
     premises, context, evidence, _ = fixture()
-    validation, signer, trusted, _, attestations = build_validation(evidence)
+    _, _, trusted, _, attestations = build_validation(evidence)
     policies = {role: "policy-v2" for role in ValidatorRole}
     checked = verify_validator_attestations(
         evidence, attestations, trusted_validator_keys=trusted,
@@ -360,7 +360,7 @@ def test_policy_version_mismatch_fails():
 
 def test_certificate_mismatch_fails():
     premises, context, evidence, _ = fixture()
-    validation, signer, trusted, policies, _ = build_validation(
+    validation, *_ = build_validation(
         evidence, certificate_hash_overrides={ValidatorRole.PROVENANCE: "0" * 64}
     )
     outcomes = evaluate_sbc01(
@@ -371,7 +371,7 @@ def test_certificate_mismatch_fails():
 
 
 def test_attestation_replay_across_transition_fails():
-    premises, context, evidence, validation = fixture()
+    premises, context, evidence, _ = fixture()
     changed_scope = SensitivityCertificateScope(
         evidence.scope.source_state,
         evidence.scope.target_state,
