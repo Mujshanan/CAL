@@ -36,16 +36,6 @@ def fixture():
         validated_transition=transition,
         validated_theorem=theorem,
         validated_bound=bound,
-        provenance_certificate_hash="",
-    )
-    evidence = SensitivityEvidence(scope, Decimal("0.01"), Decimal("0.002"))
-    validation = EvidenceValidation(
-        *([ValidationResult.VALID] * 4),
-        validated_source_state=source,
-        validated_target_state=target,
-        validated_transition=transition,
-        validated_theorem=theorem,
-        validated_bound=bound,
         provenance_certificate_hash=evidence.certificate_hash,
     )
     premises = SBCPremises(Decimal("0.02"), Decimal("0.005"), Decimal("0.5"))
