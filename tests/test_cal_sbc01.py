@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from decimal import Decimal
 
 import pytest
@@ -8,9 +9,42 @@ from cal.sbc01 import (
     EvidenceValidation, FESpaceRef, ParameterDomainRef, ReasonCode,
     SBCPremises, SensitivityCertificateScope, SensitivityEvidence,
     StateRef, TheoremRef, TransitionContext, TransitionRef,
-    ValidationResult, evaluate_sbc01, resolve_sbc01_verdict, REQUIRED_CHECKS,
+    ValidationResult, ValidatorRole, create_validator_attestations,
+    verify_validator_attestations, evaluate_sbc01, resolve_sbc01_verdict, REQUIRED_CHECKS,
 )
+from cal.anchoring import Ed25519Signer
 from cal.verdict import CheckStatus
+
+
+TEST_NOW = datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
+
+
+def build_validation(evidence, results=None, subject_overrides=None,
+                     certificate_hash_overrides=None, *, signer=None,
+                     validator_id="astt-service", policy_version="policy-v1",
+                     issued_at="2026-12-12T11:00:00Z",
+                     expires_at="2026-12-12T13:00:00Z",
+                     trusted_keys=None, policies=None, now=TEST_NOW):
+    signer = signer or Ed25519Signer.generate()
+    attestations = create_validator_attestations(
+        evidence,
+        signer=signer,
+        validator_id=validator_id,
+        policy_version=policy_version,
+        issued_at=issued_at,
+        expires_at=expires_at,
+        results=results,
+        subject_overrides=subject_overrides,
+        certificate_hash_overrides=certificate_hash_overrides,
+    )
+    trusted_keys = trusted_keys or {validator_id: {signer.key_id: signer.public_key_bytes}}
+    policies = policies or {role: policy_version for role in ValidatorRole}
+    return verify_validator_attestations(
+        evidence, attestations,
+        trusted_validator_keys=trusted_keys,
+        expected_policy_versions=policies,
+        now=now,
+    ), signer, trusted_keys, policies, attestations
 
 
 def fixture():
@@ -29,18 +63,9 @@ def fixture():
         source, source, target, transition, domain, fe_space, assumptions
     )
     evidence = SensitivityEvidence(scope, Decimal("0.01"), Decimal("0.002"))
-    validation = EvidenceValidation(
-        *([ValidationResult.VALID] * 4),
-        validated_source_state=source,
-        validated_target_state=target,
-        validated_transition=transition,
-        validated_theorem=theorem,
-        validated_bound=bound,
-        provenance_certificate_hash=evidence.certificate_hash,
-    )
+    validation, signer, trusted_keys, policies, attestations = build_validation(evidence)
     premises = SBCPremises(Decimal("0.02"), Decimal("0.005"), Decimal("0.5"))
     return premises, context, evidence, validation
-
 
 def evaluate(*, available_margin=Decimal("0.02"), **overrides):
     premises, context, evidence, validation = fixture()
@@ -77,15 +102,8 @@ def test_stale_state_is_fail():
 
 def test_abstain_precedes_fail():
     _, _, evidence, _ = fixture()
-    validation = EvidenceValidation(
-        ValidationResult.VALID, ValidationResult.UNAVAILABLE,
-        ValidationResult.VALID, ValidationResult.VALID,
-        validated_source_state=evidence.scope.source_state,
-        validated_target_state=evidence.scope.target_state,
-        validated_transition=evidence.scope.transition,
-        validated_theorem=evidence.scope.theorem,
-        validated_bound=evidence.scope.bound,
-        provenance_certificate_hash=evidence.certificate_hash,
+    validation, *_ = build_validation(
+        evidence, results={ValidatorRole.THEOREM_ARTIFACT: ValidationResult.UNAVAILABLE}
     )
     outcomes = evaluate(validation=validation, available_margin=Decimal("0.001"))
     assert outcomes[CheckName.THEOREM_ARTIFACT].status is CheckStatus.INDETERMINATE
@@ -117,15 +135,8 @@ def test_incomplete_or_extra_check_set_abstains():
 
 def test_invalid_validation_is_violation():
     _, _, evidence, _ = fixture()
-    validation = EvidenceValidation(
-        ValidationResult.INVALID, ValidationResult.VALID,
-        ValidationResult.VALID, ValidationResult.VALID,
-        validated_source_state=evidence.scope.source_state,
-        validated_target_state=evidence.scope.target_state,
-        validated_transition=evidence.scope.transition,
-        validated_theorem=evidence.scope.theorem,
-        validated_bound=evidence.scope.bound,
-        provenance_certificate_hash=evidence.certificate_hash,
+    validation, *_ = build_validation(
+        evidence, results={ValidatorRole.ASTT_TRANSITION: ValidationResult.INVALID}
     )
     outcomes = evaluate(validation=validation)
     assert outcomes[CheckName.ASTT_TRANSITION].status is CheckStatus.VIOLATED
@@ -161,39 +172,27 @@ def test_negative_numeric_evidence_abstains():
 def test_theorem_validation_must_bind_exact_theorem_reference():
     premises, context, evidence, validation = fixture()
     wrong = TheoremRef.from_value({"name": "different-theorem"})
-    validation = EvidenceValidation(
-        validation.astt_transition, validation.theorem_artifact,
-        validation.bound_artifact, validation.provenance,
-        validated_source_state=validation.validated_source_state,
-        validated_target_state=validation.validated_target_state,
-        validated_transition=validation.validated_transition,
-        validated_theorem=wrong,
-        validated_bound=validation.validated_bound,
-        provenance_certificate_hash=evidence.certificate_hash,
+    validation, *_ = build_validation(
+        evidence, subject_overrides={ValidatorRole.THEOREM_ARTIFACT: wrong.digest.value}
     )
     outcomes = evaluate_sbc01(
         premises, context, evidence, validation, available_margin=Decimal("0.02")
     )
-    assert outcomes[CheckName.THEOREM_BINDING].status is CheckStatus.VIOLATED
+    assert outcomes[CheckName.THEOREM_ARTIFACT].status is CheckStatus.VIOLATED
     assert resolve_sbc01_verdict(outcomes) is Verdict.FAIL
 
 
 def test_missing_provenance_binding_abstains():
     premises, context, evidence, validation = fixture()
-    validation = EvidenceValidation(
-        validation.astt_transition, validation.theorem_artifact,
-        validation.bound_artifact, validation.provenance,
-        validated_source_state=validation.validated_source_state,
-        validated_target_state=validation.validated_target_state,
-        validated_transition=validation.validated_transition,
-        validated_theorem=validation.validated_theorem,
-        validated_bound=validation.validated_bound,
-        provenance_certificate_hash=None,
+    validation, *_ = build_validation(
+        evidence, certificate_hash_overrides={
+            ValidatorRole.PROVENANCE: "0" * 64
+        }
     )
     outcomes = evaluate_sbc01(
         premises, context, evidence, validation, available_margin=Decimal("0.02")
     )
-    assert outcomes[CheckName.PROVENANCE_BINDING].status is CheckStatus.INDETERMINATE
+    assert outcomes[CheckName.PROVENANCE].status is CheckStatus.VIOLATED
     assert resolve_sbc01_verdict(outcomes) is Verdict.ABSTAIN
 
 
@@ -240,3 +239,176 @@ def test_sensitivity_evidence_requires_decimal_claims():
     _, _, evidence, _ = fixture()
     with pytest.raises(TypeError):
         SensitivityEvidence(evidence.scope, 0.01, Decimal("0.002"))
+
+
+
+def test_raw_validation_flags_cannot_be_used_by_evaluator():
+    premises, context, evidence, _ = fixture()
+    forged = EvidenceValidation(
+        *([ValidationResult.VALID] * 4),
+        validated_source_state=evidence.scope.source_state,
+        validated_target_state=evidence.scope.target_state,
+        validated_transition=evidence.scope.transition,
+        validated_theorem=evidence.scope.theorem,
+        validated_bound=evidence.scope.bound,
+        provenance_certificate_hash=evidence.certificate_hash,
+    )
+    with pytest.raises(TypeError, match="validator-attested"):
+        evaluate_sbc01(
+            premises, context, evidence, forged, available_margin=Decimal("0.02")
+        )
+
+
+def test_signed_validator_attestations_pass():
+    assert resolve_sbc01_verdict(evaluate()) is Verdict.PASS
+
+
+def test_signature_tampering_fails_closed():
+    premises, context, evidence, validation = fixture()
+    _, signer, trusted, policies, attestations = build_validation(evidence)
+    first = attestations[0]
+    tampered = type(first)(
+        first.schema_version, first.role, first.validator_id, first.key_id,
+        first.policy_version, first.subject_digest, first.certificate_hash,
+        first.result, first.issued_at, first.expires_at, "AAAA",
+    )
+    changed = (tampered, *attestations[1:])
+    checked = verify_validator_attestations(
+        evidence, changed, trusted_validator_keys=trusted,
+        expected_policy_versions=policies, now=TEST_NOW,
+    )
+    outcomes = evaluate_sbc01(
+        premises, context, evidence, checked, available_margin=Decimal("0.02")
+    )
+    assert outcomes[CheckName.ASTT_TRANSITION].status is CheckStatus.VIOLATED
+    assert resolve_sbc01_verdict(outcomes) is Verdict.FAIL
+
+
+def test_wrong_issuer_key_is_rejected():
+    premises, context, evidence, _ = fixture()
+    trusted_signer = Ed25519Signer.generate()
+    other_signer = Ed25519Signer.generate()
+    attestations = create_validator_attestations(
+        evidence, signer=other_signer, validator_id="claimed-validator",
+        policy_version="policy-v1", issued_at="2026-12-12T11:00:00Z",
+        expires_at="2026-12-12T13:00:00Z",
+    )
+    checked = verify_validator_attestations(
+        evidence, attestations,
+        trusted_validator_keys={"trusted-validator": {
+            trusted_signer.key_id: trusted_signer.public_key_bytes
+        }},
+        expected_policy_versions={role: "policy-v1" for role in ValidatorRole},
+        now=TEST_NOW,
+    )
+    outcomes = evaluate_sbc01(
+        premises, context, evidence, checked, available_margin=Decimal("0.02")
+    )
+    assert outcomes[CheckName.ASTT_TRANSITION].status is CheckStatus.INDETERMINATE
+    assert resolve_sbc01_verdict(outcomes) is Verdict.ABSTAIN
+
+
+def test_expired_attestation_is_unavailable_and_abstains():
+    premises, context, evidence, _ = fixture()
+    validation, *_ = build_validation(
+        evidence, issued_at="2026-12-12T09:00:00Z",
+        expires_at="2026-12-12T10:00:00Z",
+    )
+    outcomes = evaluate_sbc01(
+        premises, context, evidence, validation, available_margin=Decimal("0.02")
+    )
+    assert outcomes[CheckName.ASTT_TRANSITION].status is CheckStatus.INDETERMINATE
+    assert resolve_sbc01_verdict(outcomes) is Verdict.ABSTAIN
+
+
+def test_unknown_trust_anchor_abstains():
+    premises, context, evidence, _ = fixture()
+    validation, signer, _, policies, _ = build_validation(evidence)
+    checked = verify_validator_attestations(
+        evidence, create_validator_attestations(
+            evidence, signer=signer, validator_id="missing-validator",
+            policy_version="policy-v1", issued_at="2026-12-12T11:00:00Z",
+            expires_at="2026-12-12T13:00:00Z",
+        ),
+        trusted_validator_keys={},
+        expected_policy_versions=policies,
+        now=TEST_NOW,
+    )
+    outcomes = evaluate_sbc01(
+        premises, context, evidence, checked, available_margin=Decimal("0.02")
+    )
+    assert outcomes[CheckName.ASTT_TRANSITION].status is CheckStatus.INDETERMINATE
+    assert resolve_sbc01_verdict(outcomes) is Verdict.ABSTAIN
+
+
+def test_policy_version_mismatch_fails():
+    premises, context, evidence, _ = fixture()
+    validation, signer, trusted, _, attestations = build_validation(evidence)
+    policies = {role: "policy-v2" for role in ValidatorRole}
+    checked = verify_validator_attestations(
+        evidence, attestations, trusted_validator_keys=trusted,
+        expected_policy_versions=policies, now=TEST_NOW,
+    )
+    outcomes = evaluate_sbc01(
+        premises, context, evidence, checked, available_margin=Decimal("0.02")
+    )
+    assert outcomes[CheckName.ASTT_TRANSITION].status is CheckStatus.VIOLATED
+    assert resolve_sbc01_verdict(outcomes) is Verdict.FAIL
+
+
+def test_certificate_mismatch_fails():
+    premises, context, evidence, _ = fixture()
+    validation, signer, trusted, policies, _ = build_validation(
+        evidence, certificate_hash_overrides={ValidatorRole.PROVENANCE: "0" * 64}
+    )
+    outcomes = evaluate_sbc01(
+        premises, context, evidence, validation, available_margin=Decimal("0.02")
+    )
+    assert outcomes[CheckName.PROVENANCE].status is CheckStatus.VIOLATED
+    assert resolve_sbc01_verdict(outcomes) is Verdict.FAIL
+
+
+def test_attestation_replay_across_transition_fails():
+    premises, context, evidence, validation = fixture()
+    changed_scope = SensitivityCertificateScope(
+        evidence.scope.source_state,
+        evidence.scope.target_state,
+        TransitionRef.from_value({"kind": "different-transition"}),
+        evidence.scope.parameter_domain,
+        evidence.scope.fe_space,
+        evidence.scope.assumptions,
+        evidence.scope.theorem,
+        evidence.scope.bound,
+    )
+    changed_evidence = SensitivityEvidence(
+        changed_scope, evidence.sensitivity_error_bound,
+        evidence.nonlinear_remainder_bound,
+    )
+    _, signer, trusted, policies, attestations = build_validation(evidence)
+    checked = verify_validator_attestations(
+        changed_evidence, attestations, trusted_validator_keys=trusted,
+        expected_policy_versions=policies, now=TEST_NOW,
+    )
+    changed_context = TransitionContext(
+        context.current_state, context.proposed_source_state,
+        context.proposed_target_state, changed_scope.transition,
+        context.parameter_domain, context.fe_space, context.assumptions,
+    )
+    outcomes = evaluate_sbc01(
+        premises, changed_context, changed_evidence, checked,
+        available_margin=Decimal("0.02"),
+    )
+    assert outcomes[CheckName.ASTT_TRANSITION].status is CheckStatus.VIOLATED
+    assert resolve_sbc01_verdict(outcomes) is Verdict.FAIL
+
+
+def test_signed_invalid_validator_result_is_a_violation():
+    premises, context, evidence, _ = fixture()
+    validation, *_ = build_validation(
+        evidence, results={ValidatorRole.BOUND_ARTIFACT: ValidationResult.INVALID}
+    )
+    outcomes = evaluate_sbc01(
+        premises, context, evidence, validation, available_margin=Decimal("0.02")
+    )
+    assert outcomes[CheckName.BOUND_ARTIFACT].status is CheckStatus.VIOLATED
+    assert resolve_sbc01_verdict(outcomes) is Verdict.FAIL
