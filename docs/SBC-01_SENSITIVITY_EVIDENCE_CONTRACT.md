@@ -23,7 +23,15 @@ A digest proves content identity under the selected serialization. It does not p
 
 ## Mandatory checks
 
-The evaluator always emits one result for every CheckName member: current/source/target state, transition, parameter domain, FE space, assumptions, ASTT transition validation, theorem artifact validation, bound artifact validation, provenance, sensitivity error and prediction margin.
+The evaluator always emits one result for every CheckName member:
+
+- Current/source/target state, transition, parameter domain, FE space and assumptions.
+- ASTT transition validation plus exact bindings for source state, target state and transition.
+- Theorem and bound artifact validation plus exact theorem and bound identity bindings.
+- Provenance validation plus a binding to the complete certificate-envelope hash.
+- Sensitivity-error threshold and prediction-margin checks.
+
+Runtime constructors reject incorrectly typed identities, validation statuses, numerical claim types and check outcomes. Missing validator bindings remain indeterminate; mismatched bindings are violations.
 
 The resolver abstains if any mandatory key is missing or an unexpected key is supplied. It then applies ABSTAIN before FAIL before PASS.
 
