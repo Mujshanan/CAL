@@ -107,11 +107,16 @@ class VerificationResult:
     evidence: collections.abc.Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        if not self.verifier_id.strip():
-            raise ValueError("verifier_id must not be empty")
-        if not self.reason.strip():
-            raise ValueError("verification reason must not be empty")
-        _validate_json_value(dict(self.evidence), "evidence")
+        if not isinstance(self.verdict, Verdict):
+            raise TypeError("verdict must be a Verdict")
+        if not isinstance(self.verifier_id, str) or not self.verifier_id.strip():
+            raise ValueError("verifier_id must be a non-empty string")
+        if not isinstance(self.reason, str) or not self.reason.strip():
+            raise ValueError("reason must be a non-empty string")
+        if not isinstance(self.evidence, collections.abc.Mapping):
+            raise TypeError("evidence must be a mapping")
+        copied = json.loads(canonical_json(dict(self.evidence)))
+        object.__setattr__(self, "evidence", copied)
 
 
 @dataclass(frozen=True, slots=True)
