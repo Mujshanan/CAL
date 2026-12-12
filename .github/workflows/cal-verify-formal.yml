@@ -1,0 +1,49 @@
+name: CAL-VERIFY-FORMAL-001
+
+on:
+  push:
+    branches: ["feature/cal-verify-formal-001"]
+    paths:
+      - "lean-toolchain"
+      - "cal-verify/formal/**"
+      - ".github/workflows/cal-verify-formal.yml"
+  pull_request:
+    paths:
+      - "lean-toolchain"
+      - "cal-verify/formal/**"
+      - ".github/workflows/cal-verify-formal.yml"
+  workflow_dispatch:
+
+jobs:
+  lean-proof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          set -euo pipefail
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh
+          sh elan-init.sh -y --default-toolchain none --no-modify-path
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Install pinned Lean toolchain
+        working-directory: cal-verify/formal
+        run: |
+          elan toolchain install "$(cat lean-toolchain)"
+          lean --version
+          lake --version
+      - name: Resolve pinned Mathlib dependency
+        working-directory: cal-verify/formal
+        run: lake update
+      - name: Download Mathlib build cache
+        working-directory: cal-verify/formal
+        run: lake exe cache get
+      - name: Reject admitted proofs
+        working-directory: cal-verify/formal
+        run: |
+          if grep -R -n -E '\\b(sorry|admit)\\b' --include='*.lean' .; then
+            echo "Unfinished Lean proof found"
+            exit 1
+          fi
+      - name: Build Lean proof package
+        working-directory: cal-verify/formal
+        run: lake build
