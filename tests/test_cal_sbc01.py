@@ -29,7 +29,25 @@ def fixture():
         source, source, target, transition, domain, fe_space, assumptions
     )
     evidence = SensitivityEvidence(scope, Decimal("0.01"), Decimal("0.002"))
-    validation = EvidenceValidation(*([ValidationResult.VALID] * 4))
+    validation = EvidenceValidation(
+        *([ValidationResult.VALID] * 4),
+        validated_source_state=source,
+        validated_target_state=target,
+        validated_transition=transition,
+        validated_theorem=theorem,
+        validated_bound=bound,
+        provenance_certificate_hash="",
+    )
+    evidence = SensitivityEvidence(scope, Decimal("0.01"), Decimal("0.002"))
+    validation = EvidenceValidation(
+        *([ValidationResult.VALID] * 4),
+        validated_source_state=source,
+        validated_target_state=target,
+        validated_transition=transition,
+        validated_theorem=theorem,
+        validated_bound=bound,
+        provenance_certificate_hash=evidence.certificate_hash,
+    )
     premises = SBCPremises(Decimal("0.02"), Decimal("0.005"), Decimal("0.5"))
     return premises, context, evidence, validation
 
@@ -68,9 +86,16 @@ def test_stale_state_is_fail():
 
 
 def test_abstain_precedes_fail():
+    _, _, evidence, _ = fixture()
     validation = EvidenceValidation(
         ValidationResult.VALID, ValidationResult.UNAVAILABLE,
         ValidationResult.VALID, ValidationResult.VALID,
+        validated_source_state=evidence.scope.source_state,
+        validated_target_state=evidence.scope.target_state,
+        validated_transition=evidence.scope.transition,
+        validated_theorem=evidence.scope.theorem,
+        validated_bound=evidence.scope.bound,
+        provenance_certificate_hash=evidence.certificate_hash,
     )
     outcomes = evaluate(validation=validation, available_margin=Decimal("0.001"))
     assert outcomes[CheckName.THEOREM_ARTIFACT].status is CheckStatus.INDETERMINATE
@@ -101,9 +126,16 @@ def test_incomplete_or_extra_check_set_abstains():
 
 
 def test_invalid_validation_is_violation():
+    _, _, evidence, _ = fixture()
     validation = EvidenceValidation(
         ValidationResult.INVALID, ValidationResult.VALID,
         ValidationResult.VALID, ValidationResult.VALID,
+        validated_source_state=evidence.scope.source_state,
+        validated_target_state=evidence.scope.target_state,
+        validated_transition=evidence.scope.transition,
+        validated_theorem=evidence.scope.theorem,
+        validated_bound=evidence.scope.bound,
+        provenance_certificate_hash=evidence.certificate_hash,
     )
     outcomes = evaluate(validation=validation)
     assert outcomes[CheckName.ASTT_TRANSITION].status is CheckStatus.VIOLATED
@@ -132,4 +164,44 @@ def test_negative_numeric_evidence_abstains():
     bad = SensitivityEvidence(evidence.scope, Decimal("-0.1"), Decimal("0"))
     outcomes = evaluate(evidence=bad)
     assert outcomes[CheckName.SENSITIVITY_ERROR].status is CheckStatus.INDETERMINATE
+    assert resolve_sbc01_verdict(outcomes) is Verdict.ABSTAIN
+
+
+
+def test_theorem_validation_must_bind_exact_theorem_reference():
+    premises, context, evidence, validation = fixture()
+    wrong = TheoremRef.from_value({"name": "different-theorem"})
+    validation = EvidenceValidation(
+        validation.astt_transition, validation.theorem_artifact,
+        validation.bound_artifact, validation.provenance,
+        validated_source_state=validation.validated_source_state,
+        validated_target_state=validation.validated_target_state,
+        validated_transition=validation.validated_transition,
+        validated_theorem=wrong,
+        validated_bound=validation.validated_bound,
+        provenance_certificate_hash=evidence.certificate_hash,
+    )
+    outcomes = evaluate_sbc01(
+        premises, context, evidence, validation, available_margin=Decimal("0.02")
+    )
+    assert outcomes[CheckName.THEOREM_BINDING].status is CheckStatus.VIOLATED
+    assert resolve_sbc01_verdict(outcomes) is Verdict.FAIL
+
+
+def test_missing_provenance_binding_abstains():
+    premises, context, evidence, validation = fixture()
+    validation = EvidenceValidation(
+        validation.astt_transition, validation.theorem_artifact,
+        validation.bound_artifact, validation.provenance,
+        validated_source_state=validation.validated_source_state,
+        validated_target_state=validation.validated_target_state,
+        validated_transition=validation.validated_transition,
+        validated_theorem=validation.validated_theorem,
+        validated_bound=validation.validated_bound,
+        provenance_certificate_hash=None,
+    )
+    outcomes = evaluate_sbc01(
+        premises, context, evidence, validation, available_margin=Decimal("0.02")
+    )
+    assert outcomes[CheckName.PROVENANCE_BINDING].status is CheckStatus.INDETERMINATE
     assert resolve_sbc01_verdict(outcomes) is Verdict.ABSTAIN
