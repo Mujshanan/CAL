@@ -3,3 +3,4 @@ import CalVerifyFormal.Identity
 import CalVerifyFormal.DependencyGraph
 import CalVerifyFormal.DependencyCompleteness
 import CalVerifyFormal.StructuralManifest
+import CalVerifyFormal.RevisionInvalidation
