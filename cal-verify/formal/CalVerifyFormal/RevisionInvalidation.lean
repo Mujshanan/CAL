@@ -5,9 +5,10 @@ import CalVerifyFormal.StructuralManifest
 # Revision-aware evidence invalidation
 
 A revision event names one logical structural input (kind + object ID) and
-records the transition from an old revision to a distinct new revision.
-Evidence is stale when it was bound to the old revision of that same logical
-input. Unrelated evidence remains unaffected by this event.
+records a transition from an old revision to a distinct new revision.
+Evidence is stale when it is bound to any revision other than the new current
+revision of that same logical input. This also catches evidence that was
+already behind the event's old revision. Unrelated evidence remains unaffected.
 
 This is a semantic contract: production correctness still requires the
 adapter/runtime to emit complete dependency manifests and truthful revision
@@ -35,17 +36,17 @@ structure RevisionChange where
   newRevision : Nat
   changed : oldRevision ≠ newRevision
 
-/-- Evidence is stale under a change exactly when one of its declared
-    dependencies refers to the changed input at the old revision. -/
+/-- Evidence is stale when it depends on the changed logical input at a
+    revision other than the new current revision. -/
 def EvidenceStale
     (dependencies : Set StructuralInputKey)
     (change : RevisionChange) : Prop :=
   ∃ key, key ∈ dependencies ∧
     key.identity = change.input ∧
-    key.revision = change.oldRevision
+    key.revision ≠ change.newRevision
 
-/-- Evidence that depends on the changed input at the old revision becomes
-    stale after the revision transition. -/
+/-- Evidence bound to the old revision becomes stale after the revision
+    transition. -/
 theorem dependent_evidence_becomes_stale
     (dependencies : Set StructuralInputKey)
     (change : RevisionChange)
@@ -54,7 +55,9 @@ theorem dependent_evidence_becomes_stale
     (hid : key.identity = change.input)
     (hrev : key.revision = change.oldRevision) :
     EvidenceStale dependencies change := by
-  exact ⟨key, hdep, hid, hrev⟩
+  refine ⟨key, hdep, hid, ?_⟩
+  intro heq
+  exact change.changed (hrev.symm.trans heq)
 
 /-- If none of an evidence record's dependencies belongs to the changed
     logical input, this revision event does not stale that evidence. -/
@@ -68,19 +71,17 @@ theorem unrelated_evidence_remains_valid
   rcases hstale with ⟨key, hdep, hid, _hrev⟩
   exact (hunrelated key hdep) hid
 
-/-- A no-op revision transition cannot stale evidence under the corresponding
-    old-revision rule. The production event type excludes such transitions. -/
-theorem no_op_revision_does_not_stale
+/-- Evidence already bound to the new current revision is not stale for this
+    change, provided every dependency on the changed object has that revision. -/
+theorem evidence_at_new_revision_is_fresh
     (dependencies : Set StructuralInputKey)
-    (input : StructuralInputIdentity)
-    (revision : Nat)
-    (hnochange : revision = revision) :
-    ¬ ∃ key, key ∈ dependencies ∧
-      key.identity = input ∧ key.revision = revision ∧
-      revision ≠ revision := by
-  intro h
-  rcases h with ⟨_key, _hdep, _hid, _hrev, hne⟩
-  exact hne hnochange
+    (change : RevisionChange)
+    (hcurrent : ∀ key, key ∈ dependencies →
+      key.identity = change.input → key.revision = change.newRevision) :
+    ¬ EvidenceStale dependencies change := by
+  intro hstale
+  rcases hstale with ⟨key, hdep, hid, hrev⟩
+  exact hrev (hcurrent key hdep hid)
 
 /-- The section revision transition used in the adversarial example. -/
 def columnSectionChange : RevisionChange :=
