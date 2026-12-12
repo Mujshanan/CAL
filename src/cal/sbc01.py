@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from decimal import Decimal
 from enum import Enum
-from typing import Mapping
+from typing import Mapping, Protocol
 
 from .anchoring import Ed25519Signer, _key_id, _verify_signature
 from .contracts import Verdict, canonical_json, content_hash
@@ -576,6 +576,7 @@ def verify_validator_attestations(
     attestations: tuple[ValidatorAttestation, ...] | list[ValidatorAttestation],
     *,
     trusted_validator_keys: Mapping[str, Mapping[str, bytes]],
+    authorized_validator_keys: Mapping[ValidatorRole, Mapping[str, frozenset[str]]],
     expected_policy_versions: Mapping[ValidatorRole, str],
     now: datetime | None = None,
 ) -> AttestedEvidenceValidation:
@@ -645,6 +646,14 @@ def verify_validator_attestations(
                 attestation.unsigned_payload(), attestation.signature, public_key
             )
         ):
+            statuses[role] = ValidationResult.INVALID
+            continue
+        role_authorizations = authorized_validator_keys.get(role)
+        if role_authorizations is None:
+            statuses[role] = ValidationResult.UNAVAILABLE
+            continue
+        allowed_key_ids = role_authorizations.get(attestation.validator_id)
+        if allowed_key_ids is None or attestation.key_id not in allowed_key_ids:
             statuses[role] = ValidationResult.INVALID
             continue
         expected_policy = expected_policy_versions.get(role)
@@ -726,4 +735,100 @@ def create_validator_attestations(
             expires_at=expires_at,
         )
         for role in ValidatorRole
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class ASTTTransitionRequest:
+    """Exact state-transition identity supplied to an ASTT implementation."""
+    source_state: StateRef
+    target_state: StateRef
+    transition: TransitionRef
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.source_state, StateRef):
+            raise TypeError("ASTT request source_state must be StateRef")
+        if not isinstance(self.target_state, StateRef):
+            raise TypeError("ASTT request target_state must be StateRef")
+        if not isinstance(self.transition, TransitionRef):
+            raise TypeError("ASTT request transition must be TransitionRef")
+
+    @property
+    def subject_digest(self) -> str:
+        return content_hash({
+            "schema": "cal.sbc01.astt-transition-subject/1",
+            "source_state": self.source_state.digest.value,
+            "target_state": self.target_state.digest.value,
+            "transition": self.transition.digest.value,
+        })
+
+
+@dataclass(frozen=True, slots=True)
+class ASTTTransitionValidationReport:
+    """Typed ASTT response; CAL signs it only after exact identity comparison."""
+    result: ValidationResult
+    source_state: StateRef
+    target_state: StateRef
+    transition: TransitionRef
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.result, ValidationResult):
+            raise TypeError("ASTT result must be ValidationResult")
+        if not isinstance(self.source_state, StateRef):
+            raise TypeError("ASTT report source_state must be StateRef")
+        if not isinstance(self.target_state, StateRef):
+            raise TypeError("ASTT report target_state must be StateRef")
+        if not isinstance(self.transition, TransitionRef):
+            raise TypeError("ASTT report transition must be TransitionRef")
+
+
+class ASTTTransitionValidator(Protocol):
+    """Adapter contract implemented by the separately owned ASTT service."""
+    def validate_transition(
+        self, request: ASTTTransitionRequest
+    ) -> ASTTTransitionValidationReport:
+        """Return the ASTT decision and the exact identities it evaluated."""
+        ...
+
+
+def attest_astt_transition(
+    validator: ASTTTransitionValidator,
+    request: ASTTTransitionRequest,
+    *,
+    certificate_hash: str,
+    signer: Ed25519Signer,
+    validator_id: str,
+    policy_version: str,
+    issued_at: str,
+    expires_at: str,
+) -> ValidatorAttestation:
+    """Invoke ASTT and sign its result; exceptions produce no attestation (ABSTAIN).
+
+    The signing key must be held by a trusted CAL adapter/service, not by Tessera
+    or an untrusted caller. The returned signature authenticates the ASTT response;
+    it does not independently prove ASTT's internal correctness.
+    """
+    if not isinstance(request, ASTTTransitionRequest):
+        raise TypeError("request must be ASTTTransitionRequest")
+    if not _DIGEST_RE.fullmatch(certificate_hash):
+        raise ValueError("certificate_hash must be a SHA-256 digest")
+    report = validator.validate_transition(request)
+    if not isinstance(report, ASTTTransitionValidationReport):
+        raise TypeError("ASTT adapter must return ASTTTransitionValidationReport")
+    exact_binding = (
+        report.source_state == request.source_state
+        and report.target_state == request.target_state
+        and report.transition == request.transition
+    )
+    result = report.result if exact_binding else ValidationResult.INVALID
+    return ValidatorAttestation.create(
+        role=ValidatorRole.ASTT_TRANSITION,
+        validator_id=validator_id,
+        policy_version=policy_version,
+        subject_digest=request.subject_digest,
+        certificate_hash=certificate_hash,
+        result=result,
+        signer=signer,
+        issued_at=issued_at,
+        expires_at=expires_at,
     )
