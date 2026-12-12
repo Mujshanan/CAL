@@ -123,4 +123,32 @@ theorem column_recomputation_changes_fingerprint :
     columnArtifactGeneration1 ≠ columnArtifactGeneration2 := by
   decide
 
+/-- Independent successful checker result for the first column artifact. -/
+def columnGeneration1Verification : ArtifactVerification :=
+  { fingerprint := columnArtifactGeneration1
+    verifierId := "independent-checker-v1"
+    producerId := "solver-runner-v1"
+    checkerPassed := true
+    passed := rfl
+    independent := by decide }
+
+/-- The first artifact can be verified and recertified with its matching
+    checker result. -/
+def columnGeneration1Verified :
+    VerifiedArtifact columnArtifactGeneration1 :=
+  verifyCurrentArtifact columnArtifactGeneration1
+    columnGeneration1Verification rfl
+
+def columnGeneration1Recertified :
+    RecertifiedArtifact columnArtifactGeneration1 :=
+  recertifyCurrentArtifact columnGeneration1Verified
+
+/-- The passed result for generation 1 cannot certify generation 2. -/
+theorem old_column_check_cannot_certify_recomputed_column :
+    ¬ VerifiedArtifact columnArtifactGeneration2 :=
+  old_verification_cannot_certify_new_artifact
+    columnArtifactGeneration1 columnArtifactGeneration2
+    column_recomputation_changes_fingerprint
+    columnGeneration1Verification rfl
+
 end CALVerifyFormal
