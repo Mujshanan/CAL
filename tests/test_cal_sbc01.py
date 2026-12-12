@@ -439,13 +439,11 @@ def test_known_key_claiming_another_validator_identity_fails():
 
 def test_duplicate_attestation_role_is_unavailable():
     premises, context, evidence, _ = fixture()
-    attestations, *_ = build_validation(evidence)
+    _, _, trusted, policies, attestations = build_validation(evidence)
     checked = verify_validator_attestations(
         evidence, [attestations[0], attestations[0], *attestations[1:]],
-        trusted_validator_keys={"astt-service": {
-            attestations[0].key_id: Ed25519Signer.from_private_bytes(bytes(32)).public_key_bytes
-        }},
-        expected_policy_versions={role: "policy-v1" for role in ValidatorRole},
+        trusted_validator_keys=trusted,
+        expected_policy_versions=policies,
         now=TEST_NOW,
     )
     outcomes = evaluate_sbc01(
