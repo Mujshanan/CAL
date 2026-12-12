@@ -4,3 +4,4 @@ import CalVerifyFormal.DependencyGraph
 import CalVerifyFormal.DependencyCompleteness
 import CalVerifyFormal.StructuralManifest
 import CalVerifyFormal.RevisionInvalidation
+import CalVerifyFormal.EvidenceLifecycle
