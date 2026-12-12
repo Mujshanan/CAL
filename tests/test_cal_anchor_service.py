@@ -163,8 +163,8 @@ class FakeResponse:
         return self
     def __exit__(self, *args):
         return False
-    def read(self):
-        return self.payload
+    def read(self, size=-1):
+        return self.payload if size < 0 else self.payload[:size]
 
 
 def test_https_client_sends_bearer_token_and_verifies_provider_signature(tmp_path):
@@ -328,3 +328,27 @@ def test_anchor_server_rejects_public_wildcard_bind(tmp_path):
             )
     finally:
         store.close()
+
+
+def test_https_client_rejects_oversized_response():
+    signer = Ed25519Signer.generate()
+    client = AnchorHTTPClient(
+        "https://anchor.example", provider_id="anchor-a",
+        pinned_provider_public_key=signer.public_key_bytes,
+        bearer_token="test-token",
+        opener=lambda request, timeout: FakeResponse(b"x" * 65_537),
+    )
+    from cal import AnchorUnavailable
+    with pytest.raises(AnchorUnavailable, match="64 KiB"):
+        client.latest()
+
+
+def test_https_client_rejects_non_finite_timeout():
+    signer = Ed25519Signer.generate()
+    for timeout in (float("nan"), float("inf"), 0, -1):
+        with pytest.raises(ValueError, match="finite positive"):
+            AnchorHTTPClient(
+                "https://anchor.example", provider_id="anchor-a",
+                pinned_provider_public_key=signer.public_key_bytes,
+                bearer_token="test-token", timeout=timeout,
+            )
