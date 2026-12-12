@@ -114,8 +114,16 @@ def test_identity_hashes_are_domain_separated_and_typed():
     state = StateRef.from_value(value)
     transition = TransitionRef.from_value(value)
     assert state.digest != transition.digest
-    with pytest.raises(ValueError):
+    with pytest.raises(TypeError):
         StateRef("not-a-digest")
+
+
+def test_certificate_hash_binds_version_and_numeric_claims():
+    _, _, evidence, _ = fixture()
+    changed = SensitivityEvidence(
+        evidence.scope, Decimal("0.011"), evidence.nonlinear_remainder_bound
+    )
+    assert evidence.certificate_hash != changed.certificate_hash
 
 
 def test_negative_numeric_evidence_abstains():
