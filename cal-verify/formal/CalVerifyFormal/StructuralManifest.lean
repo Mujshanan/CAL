@@ -17,7 +17,7 @@ inductive StructuralInputKind
   | geometry
   | topology
   | material
-  | section
+  | memberSection
   | reinforcement
   | boundaryCondition
   | load
@@ -71,7 +71,7 @@ theorem structural_manifest_mono
     section, but the manifest contains no section dependency. The manifest
     cannot be complete. -/
 def adversarialColumnSection : StructuralInputKey :=
-  { kind := .section, objectId := "column-C17", revision := 2 }
+  { kind := .memberSection, objectId := "column-C17", revision := 2 }
 
 def adversarialManifest : StructuralAnalysisManifest :=
   { computationId := "column-design-run-0042"
