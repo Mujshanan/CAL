@@ -19,8 +19,8 @@
 
 - The 19 historical CAL design documents, fixtures, diagrams and generated assets are excluded from this extraction. They have not been individually reviewed for third-party text, copied snippets, attribution or licensing. Do not import them without item-level review.
 - The full source and documentation history has not been independently audited. The selected source line is 267 commits ahead of and 26 commits behind MovingSpace main, so it is a divergent historical branch line rather than a clean mainline release. The recorded source-to-destination blob manifest gives strong file-level traceability for package code, but does not establish a complete rights review of every historical contribution or development artifact.
-- No dependency lock or reproducible dependency-resolution policy exists yet. The SBOM artifacts do not replace one.
-- CI actions use mutable major-version tags (`actions/checkout@v4`, `actions/setup-python@v5`, `actions/upload-artifact@v4`); the Tessera compatibility job checks out `main`. Pin actions and the consumer revision to immutable SHAs in a separate CI-hardening change.
+- `requirements/ci-constraints.txt` now records the observed Python 3.11/3.12 test, runtime, build and SBOM dependency-resolution snapshot. This constrains CI but is not a hash-locked, cross-platform release lockfile; SBOMs and constraints do not replace one.
+- GitHub Actions are pinned to verified immutable SHAs (checkout v6.0.2, setup-python v6.2.0, upload-artifact v6.0.0). Tessera compatibility checks pinned commit `7914f709bcaa877758dc47c6371debb110b69892`, not moving `main`. Checkout credentials are disabled and workflow token permissions are restricted to `contents: read`.
 - No independent legal review or deployment-specific operational security review has been completed.
 
 ## Release disposition
@@ -29,7 +29,8 @@
 - **Ownership/licence basis:** owner-attested for CAL-owned work; not independently verified.
 - **Third-party source/content clearance:** incomplete for historical docs, fixtures, generated assets and full source history.
 - **SBOM evidence:** generated, uploaded and inspected for Python 3.11 and 3.12.
-- **Reproducibility and CI supply-chain hardening:** incomplete.
+- **CI supply-chain pinning:** completed for the listed workflow actions and Tessera revision.
+- **Dependency reproducibility:** improved by a tested constraints snapshot; hash-locked release dependency/build environment remains incomplete.
 - **Release approval:** not granted.
 
 Keep PR #2 draft. Do not merge, tag, publish, or change Tessera's dependency pin on the basis of this audit alone.
@@ -44,4 +45,4 @@ After the qualified provenance review, the extraction received a focused contrac
 - CI actions are pinned to verified immutable release commit SHAs; Tessera compatibility checks a fixed commit rather than moving `main`; workflow token permissions are restricted to contents read.
 - Regression tests cover malformed enum values, caller-mutation isolation, non-JSON output, oversized HTTP responses and invalid timeouts.
 
-These changes are pending CI on the new branch head. They do not complete a full independent code review, dependency locking, legal clearance, or production security assessment.
+CI run [#49017781915](https://github.com/Mujshanan/CAL/actions/runs/49017781915) passed on code/CI head `bf00cd9e91bbc6473329845a3f60dca44b1b4095`, including both Python versions, wheel build/install, SBOM generation/upload, lint, and Tessera compatibility. Subsequent README and audit-document updates do not alter code or workflow. These changes do not complete a full independent code review, a hash-locked release dependency environment, legal clearance, or production security assessment.
