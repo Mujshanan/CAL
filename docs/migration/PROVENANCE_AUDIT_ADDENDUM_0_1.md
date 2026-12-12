@@ -33,3 +33,15 @@
 - **Release approval:** not granted.
 
 Keep PR #2 draft. Do not merge, tag, publish, or change Tessera's dependency pin on the basis of this audit alone.
+
+
+## Follow-on code/API review hardening
+
+After the qualified provenance review, the extraction received a focused contract-boundary and CI supply-chain hardening change:
+- `ExecutionResult` and `VerificationResult` now reject untyped status/verdict values and detach JSON-compatible output/evidence mappings at construction.
+- `RunRecord` validates result object types and SHA-256 identity fields.
+- `AnchorHTTPClient` now caps response reads at 64 KiB and rejects non-finite/non-positive timeouts.
+- CI actions are pinned to verified immutable release commit SHAs; Tessera compatibility checks a fixed commit rather than moving `main`; workflow token permissions are restricted to contents read.
+- Regression tests cover malformed enum values, caller-mutation isolation, non-JSON output, oversized HTTP responses and invalid timeouts.
+
+These changes are pending CI on the new branch head. They do not complete a full independent code review, dependency locking, legal clearance, or production security assessment.
