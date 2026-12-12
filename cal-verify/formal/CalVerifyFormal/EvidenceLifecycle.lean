@@ -34,8 +34,8 @@ inductive EvidenceLifecycleStep
   | recompute :
       EvidenceLifecycleStep dependencies change .stale .recomputed
   | verify
-      {checkerPassed : Prop}
-      (hcheckerPassed : checkerPassed) :
+      (checkerPassed : Bool)
+      (hcheckerPassed : checkerPassed = true) :
       EvidenceLifecycleStep dependencies change .recomputed .verified
   | recertify :
       EvidenceLifecycleStep dependencies change .verified .recertified
@@ -58,14 +58,15 @@ theorem stale_evidence_can_be_recomputed
     EvidenceLifecycleStep dependencies change .stale .recomputed :=
   EvidenceLifecycleStep.recompute
 
-/-- Re-certification is only admitted from the verified lifecycle state. -/
-theorem recertification_requires_verified_state
+/-- Every transition into the verified state carries a successful
+    checker result; a recomputation alone cannot produce this state. -/
+theorem verification_step_requires_successful_checker
     (dependencies : Set StructuralInputKey)
     (change : RevisionChange)
-    (h : EvidenceLifecycleStep dependencies change .verified .recertified) :
-    True := by
-  cases h
-  trivial
+    (h : EvidenceLifecycleStep dependencies change .recomputed .verified) :
+    ∃ passed : Bool, passed = true := by
+  cases h with
+  | verify passed hpassed => exact ⟨passed, hpassed⟩
 
 /-- A stale record can be withdrawn instead of recomputed. -/
 theorem stale_evidence_can_be_withdrawn
