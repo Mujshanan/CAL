@@ -1,6 +1,6 @@
 # CAL extraction manifest 0.1
 
-**Status:** CAL 0.19.0 package and inventoried tests imported on the open draft branch `extraction/cal-0.19.0-apache`. CI passed on the preceding implementation head; the final compatibility-hardening and documentation commits still require a fresh CI run. The branch is not merged or released.
+**Status:** CAL 0.19.0 package and inventoried tests imported on the open draft branch `extraction/cal-0.19.0-apache`. CI run #78 passed on head `8d5ecbd137146ba14dc2f38f1b003473ce9cb331`, including both runtime SBOM artifacts and Tessera compatibility. The branch is not merged or released.
 
 ## Source repositories
 
@@ -57,13 +57,12 @@ Excluded:
 
 ## Validation
 
-Latest previously confirmed CI run #52 passed on the then-current implementation head:
-- Python 3.11 and 3.12 tests;
-- wheel build and installation;
-- Ruff;
+Latest confirmed CI run #78 passed on the current extraction head:
+- Python 3.11 and 3.12 tests, wheel build and installation, and Ruff;
+- CycloneDX 1.6 runtime SBOM generation and upload for both Python versions;
 - read-only cross-repository Tessera CAL sidecar integration tests.
 
-Documentation corrections have since been committed to this branch. CI must complete again on the updated head before the audit can be closed.
+The two SBOM ZIP artifacts were downloaded and inspected. See `PROVENANCE_AUDIT_ADDENDUM_0_1.md` for the qualified provenance findings and remaining release gates.
 
 ## Explicit exclusions and protections
 
