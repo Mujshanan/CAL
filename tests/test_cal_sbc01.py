@@ -5,11 +5,12 @@ import pytest
 
 from cal.contracts import Verdict
 from cal.sbc01 import (
-    AssumptionsRef, BoundRef, CheckName, CheckOutcome,
+    ASTTTransitionRequest, ASTTTransitionValidationReport, AssumptionsRef,
+    BoundRef, CheckName, CheckOutcome,
     EvidenceValidation, FESpaceRef, ParameterDomainRef, ReasonCode,
     SBCPremises, SensitivityCertificateScope, SensitivityEvidence,
     StateRef, TheoremRef, TransitionContext, TransitionRef,
-    ValidationResult, ValidatorRole, create_validator_attestations,
+    ValidationResult, ValidatorRole, attest_astt_transition, create_validator_attestations,
     verify_validator_attestations, evaluate_sbc01, resolve_sbc01_verdict, REQUIRED_CHECKS,
 )
 from cal.anchoring import Ed25519Signer
@@ -290,6 +291,7 @@ def test_signature_tampering_fails_closed():
     changed = (tampered, *attestations[1:])
     checked = verify_validator_attestations(
         evidence, changed, trusted_validator_keys=trusted,
+        authorized_validator_keys=authorization_from_trust(trusted),
         expected_policy_versions=policies, now=TEST_NOW,
     )
     outcomes = evaluate_sbc01(
@@ -366,6 +368,7 @@ def test_policy_version_mismatch_fails():
     policies = {role: "policy-v2" for role in ValidatorRole}
     checked = verify_validator_attestations(
         evidence, attestations, trusted_validator_keys=trusted,
+        authorized_validator_keys=authorization_from_trust(trusted),
         expected_policy_versions=policies, now=TEST_NOW,
     )
     outcomes = evaluate_sbc01(
@@ -406,6 +409,7 @@ def test_attestation_replay_across_transition_fails():
     _, _, trusted, policies, attestations = build_validation(evidence)
     checked = verify_validator_attestations(
         changed_evidence, attestations, trusted_validator_keys=trusted,
+        authorized_validator_keys=authorization_from_trust(trusted),
         expected_policy_versions=policies, now=TEST_NOW,
     )
     changed_context = TransitionContext(
@@ -466,6 +470,7 @@ def test_duplicate_attestation_role_is_unavailable():
     checked = verify_validator_attestations(
         evidence, [attestations[0], attestations[0], *attestations[1:]],
         trusted_validator_keys=trusted,
+        authorized_validator_keys=authorization_from_trust(trusted),
         expected_policy_versions=policies,
         now=TEST_NOW,
     )
@@ -474,3 +479,82 @@ def test_duplicate_attestation_role_is_unavailable():
     )
     assert outcomes[CheckName.ASTT_TRANSITION].status is CheckStatus.INDETERMINATE
     assert resolve_sbc01_verdict(outcomes) is Verdict.ABSTAIN
+
+
+
+def test_validator_must_be_authorized_for_each_specific_role():
+    premises, context, evidence, _ = fixture()
+    _, signer, trusted, policies, attestations = build_validation(evidence)
+    authorizations = authorization_from_trust(trusted)
+    authorizations[ValidatorRole.THEOREM_ARTIFACT] = {}
+    checked = verify_validator_attestations(
+        evidence, attestations,
+        trusted_validator_keys=trusted,
+        authorized_validator_keys=authorizations,
+        expected_policy_versions=policies,
+        now=TEST_NOW,
+    )
+    outcomes = evaluate_sbc01(
+        premises, context, evidence, checked, available_margin=Decimal("0.02")
+    )
+    assert outcomes[CheckName.ASTT_TRANSITION].status is CheckStatus.OK
+    assert outcomes[CheckName.THEOREM_ARTIFACT].status is CheckStatus.VIOLATED
+    assert resolve_sbc01_verdict(outcomes) is Verdict.FAIL
+
+
+class _FakeASTT:
+    def __init__(self, report):
+        self.report = report
+
+    def validate_transition(self, request):
+        assert isinstance(request, ASTTTransitionRequest)
+        return self.report
+
+
+def test_astt_adapter_signs_exact_transition_result():
+    _, _, evidence, _ = fixture()
+    scope = evidence.scope
+    request = ASTTTransitionRequest(
+        scope.source_state, scope.target_state, scope.transition
+    )
+    report = ASTTTransitionValidationReport(
+        ValidationResult.VALID, scope.source_state,
+        scope.target_state, scope.transition,
+    )
+    signer = Ed25519Signer.generate()
+    attestation = attest_astt_transition(
+        _FakeASTT(report), request,
+        certificate_hash=evidence.certificate_hash,
+        signer=signer,
+        validator_id="astt-transition-service",
+        policy_version="astt-policy-v1",
+        issued_at="2026-12-12T11:00:00Z",
+        expires_at="2026-12-12T13:00:00Z",
+    )
+    assert attestation.role is ValidatorRole.ASTT_TRANSITION
+    assert attestation.subject_digest == request.subject_digest
+    assert attestation.result is ValidationResult.VALID
+    assert attestation.key_id == signer.key_id
+
+
+def test_astt_adapter_mismatched_report_is_signed_invalid():
+    _, _, evidence, _ = fixture()
+    scope = evidence.scope
+    request = ASTTTransitionRequest(
+        scope.source_state, scope.target_state, scope.transition
+    )
+    wrong_target = StateRef.from_value({"revision": "wrong-target"})
+    report = ASTTTransitionValidationReport(
+        ValidationResult.VALID, scope.source_state, wrong_target, scope.transition,
+    )
+    signer = Ed25519Signer.generate()
+    attestation = attest_astt_transition(
+        _FakeASTT(report), request,
+        certificate_hash=evidence.certificate_hash,
+        signer=signer,
+        validator_id="astt-transition-service",
+        policy_version="astt-policy-v1",
+        issued_at="2026-12-12T11:00:00Z",
+        expires_at="2026-12-12T13:00:00Z",
+    )
+    assert attestation.result is ValidationResult.INVALID
