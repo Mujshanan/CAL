@@ -4,12 +4,13 @@ import pytest
 
 from cal.contracts import Verdict
 from cal.sbc01 import (
-    AssumptionsRef, BoundRef, CheckName, CheckOutcome, CheckStatus,
+    AssumptionsRef, BoundRef, CheckName, CheckOutcome,
     EvidenceValidation, FESpaceRef, ParameterDomainRef, ReasonCode,
     SBCPremises, SensitivityCertificateScope, SensitivityEvidence,
     StateRef, TheoremRef, TransitionContext, TransitionRef,
     ValidationResult, evaluate_sbc01, resolve_sbc01_verdict, REQUIRED_CHECKS,
 )
+from cal.verdict import CheckStatus
 
 
 def fixture():
