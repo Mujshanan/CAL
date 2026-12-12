@@ -72,7 +72,14 @@ Import explicitly from `cal.external_assurance`:
 
 Protocol identifier: `cal.external-assurance/1`. The original CAL 0.10.0 regression module is retained. This adapter is a tested compatibility surface; it does not imply that every historical 0.10.0 API or persisted data format is supported.
 
-## 8. Versioning and compatibility limits
+## 8. Contract validation and value ownership
+
+- `ExecutionResult.status` must be an `ExecutionStatus`; output must be JSON-compatible and is detached from caller-owned mappings.
+- `VerificationResult.verdict` must be a `Verdict`; evidence must be JSON-compatible and is detached at construction.
+- `RunRecord` validates its execution/verification object types and SHA-256 identity fields.
+- These checks prevent plain strings or subsequently mutated caller mappings from silently changing the meaning of an immutable-looking result record.
+
+## 9. Versioning and compatibility limits
 
 - `cal.__version__` reports the package version.
 - Package version and serialized protocol/schema versions are distinct.
@@ -81,7 +88,7 @@ Protocol identifier: `cal.external-assurance/1`. The original CAL 0.10.0 regress
 - Consumers must not rely on private attributes or direct database access.
 - Any future breaking public API or persisted-format change requires a major version or an explicitly versioned protocol/migration path.
 
-## 9. Not included in the public contract
+## 10. Not included in the public contract
 
 - Internal modules and underscore-prefixed helpers.
 - Database schema, SQL statements, lock timing, and local filesystem layout.
