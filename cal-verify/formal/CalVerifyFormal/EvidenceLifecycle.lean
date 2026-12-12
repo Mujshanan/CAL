@@ -34,7 +34,8 @@ inductive EvidenceLifecycleStep
   | recompute :
       EvidenceLifecycleStep dependencies change .stale .recomputed
   | verify
-      (checkerPassed : Prop) :
+      {checkerPassed : Prop}
+      (hcheckerPassed : checkerPassed) :
       EvidenceLifecycleStep dependencies change .recomputed .verified
   | recertify :
       EvidenceLifecycleStep dependencies change .verified .recertified
