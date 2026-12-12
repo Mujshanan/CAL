@@ -1,13 +1,16 @@
 """SBC-01: scope-bound sensitivity evidence evaluation."""
 from __future__ import annotations
 
+import base64
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from decimal import Decimal
 from enum import Enum
 from typing import Mapping
 
-from .contracts import Verdict, content_hash
+from .anchoring import Ed25519Signer, _key_id, _verify_signature
+from .contracts import Verdict, canonical_json, content_hash
 from .verdict import CheckStatus, resolve_verdict
 
 _DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -327,11 +330,13 @@ def evaluate_sbc01(
     premises: SBCPremises,
     context: TransitionContext,
     evidence: SensitivityEvidence,
-    validation: EvidenceValidation,
+    validation: "AttestedEvidenceValidation",
     *,
     available_margin: Decimal | None,
 ) -> dict[CheckName, CheckOutcome]:
-    """Evaluate all mandatory checks; validators must be trusted adapters."""
+    """Evaluate mandatory checks using only cryptographically verified attestations."""
+    if not isinstance(validation, AttestedEvidenceValidation) or validation._seal is not _VALIDATION_SEAL:
+        raise TypeError("evaluate_sbc01 requires validator-attested evidence; raw validation flags are not accepted")
     scope = evidence.scope
     outcomes = {
         CheckName.CURRENT_STATE: _identity_check(
@@ -440,4 +445,283 @@ def resolve_sbc01_verdict(
     return resolve_verdict(
         {name: outcome.status for name, outcome in outcomes.items()},
         REQUIRED_CHECKS,
+    )
+
+
+class ValidatorRole(str, Enum):
+    ASTT_TRANSITION = "astt_transition"
+    THEOREM_ARTIFACT = "theorem_artifact"
+    BOUND_ARTIFACT = "bound_artifact"
+    PROVENANCE = "provenance"
+
+
+@dataclass(frozen=True, slots=True)
+class ValidatorAttestation:
+    """Ed25519-signed statement from one configured validator about one exact subject."""
+    schema_version: int
+    role: ValidatorRole
+    validator_id: str
+    key_id: str
+    policy_version: str
+    subject_digest: str
+    certificate_hash: str
+    result: ValidationResult
+    issued_at: str
+    expires_at: str
+    signature: str
+
+    def unsigned_payload(self) -> dict[str, object]:
+        return {
+            "schema_version": self.schema_version,
+            "algorithm": "Ed25519",
+            "role": self.role.value,
+            "validator_id": self.validator_id,
+            "key_id": self.key_id,
+            "policy_version": self.policy_version,
+            "subject_digest": self.subject_digest,
+            "certificate_hash": self.certificate_hash,
+            "result": self.result.value,
+            "issued_at": self.issued_at,
+            "expires_at": self.expires_at,
+        }
+
+    @property
+    def attestation_hash(self) -> str:
+        return content_hash({
+            "payload": self.unsigned_payload(),
+            "signature": self.signature,
+        })
+
+    @classmethod
+    def create(
+        cls,
+        *,
+        role: ValidatorRole,
+        validator_id: str,
+        policy_version: str,
+        subject_digest: str,
+        certificate_hash: str,
+        result: ValidationResult,
+        signer: Ed25519Signer,
+        issued_at: str,
+        expires_at: str,
+    ) -> "ValidatorAttestation":
+        if not isinstance(role, ValidatorRole) or not isinstance(result, ValidationResult):
+            raise TypeError("attestation role and result must use their declared enums")
+        if any(not isinstance(item, str) or not item.strip() for item in (
+            validator_id, policy_version, issued_at, expires_at
+        )):
+            raise ValueError("validator identity, policy and timestamps must be non-empty")
+        if not _DIGEST_RE.fullmatch(subject_digest) or not _DIGEST_RE.fullmatch(certificate_hash):
+            raise ValueError("attestation subject and certificate must be SHA-256 digests")
+        unsigned = {
+            "schema_version": 1,
+            "algorithm": "Ed25519",
+            "role": role.value,
+            "validator_id": validator_id,
+            "key_id": signer.key_id,
+            "policy_version": policy_version,
+            "subject_digest": subject_digest,
+            "certificate_hash": certificate_hash,
+            "result": result.value,
+            "issued_at": issued_at,
+            "expires_at": expires_at,
+        }
+        signature = base64.b64encode(
+            signer.sign(canonical_json(unsigned).encode("utf-8"))
+        ).decode("ascii")
+        return cls(
+            1, role, validator_id, signer.key_id, policy_version,
+            subject_digest, certificate_hash, result, issued_at, expires_at, signature,
+        )
+
+
+_VALIDATION_SEAL = object()
+
+
+@dataclass(frozen=True, slots=True)
+class AttestedEvidenceValidation(EvidenceValidation):
+    """EvidenceValidation minted only by verify_validator_attestations."""
+    attestation_hashes: tuple[str, ...]
+    _seal: object = field(repr=False, compare=False)
+
+
+def _utc_timestamp(value: str) -> datetime:
+    if not isinstance(value, str):
+        raise ValueError("timestamp must be a string")
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError("timestamp must include an explicit UTC offset")
+    return parsed.astimezone(timezone.utc)
+
+
+def _attestation_subjects(evidence: SensitivityEvidence) -> dict[ValidatorRole, str]:
+    scope = evidence.scope
+    astt_subject = content_hash({
+        "schema": "cal.sbc01.astt-transition-subject/1",
+        "source_state": scope.source_state.digest.value,
+        "target_state": scope.target_state.digest.value,
+        "transition": scope.transition.digest.value,
+    })
+    return {
+        ValidatorRole.ASTT_TRANSITION: astt_subject,
+        ValidatorRole.THEOREM_ARTIFACT: scope.theorem.digest.value,
+        ValidatorRole.BOUND_ARTIFACT: scope.bound.digest.value,
+        ValidatorRole.PROVENANCE: evidence.certificate_hash,
+    }
+
+
+def verify_validator_attestations(
+    evidence: SensitivityEvidence,
+    attestations: tuple[ValidatorAttestation, ...] | list[ValidatorAttestation],
+    *,
+    trusted_validator_keys: Mapping[str, Mapping[str, bytes]],
+    expected_policy_versions: Mapping[ValidatorRole, str],
+    now: datetime | None = None,
+) -> AttestedEvidenceValidation:
+    """Verify signatures, validator authorization, policy, subject, envelope and freshness.
+
+    Trust keys and expected policy versions are host-provisioned configuration.
+    This function creates no key registry or second evidence ledger.
+    """
+    if not isinstance(evidence, SensitivityEvidence):
+        raise TypeError("evidence must be SensitivityEvidence")
+    if now is None:
+        now = datetime.now(timezone.utc)
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("verification clock must be timezone-aware")
+    current = now.astimezone(timezone.utc)
+    expected_subjects = _attestation_subjects(evidence)
+    by_role: dict[ValidatorRole, ValidatorAttestation] = {}
+    for item in attestations:
+        if not isinstance(item, ValidatorAttestation):
+            continue
+        if item.role in by_role:
+            # A duplicate role is ambiguous; treat that role as unavailable.
+            by_role.pop(item.role, None)
+            continue
+        by_role[item.role] = item
+
+    statuses: dict[ValidatorRole, ValidationResult] = {}
+    hashes: list[str] = []
+    for role in ValidatorRole:
+        attestation = by_role.get(role)
+        if attestation is None:
+            statuses[role] = ValidationResult.UNAVAILABLE
+            continue
+        hashes.append(attestation.attestation_hash)
+        if (
+            attestation.schema_version != 1
+            or attestation.role is not role
+            or not attestation.validator_id.strip()
+            or not _DIGEST_RE.fullmatch(attestation.subject_digest)
+            or not _DIGEST_RE.fullmatch(attestation.certificate_hash)
+        ):
+            statuses[role] = ValidationResult.INVALID
+            continue
+        validator_keys = trusted_validator_keys.get(attestation.validator_id)
+        if not validator_keys:
+            # A key known under a different validator identity is an issuer mismatch.
+            known_elsewhere = any(
+                attestation.key_id in keys
+                for validator, keys in trusted_validator_keys.items()
+                if validator != attestation.validator_id
+            )
+            statuses[role] = (
+                ValidationResult.INVALID if known_elsewhere else ValidationResult.UNAVAILABLE
+            )
+            continue
+        public_key = validator_keys.get(attestation.key_id)
+        if public_key is None:
+            statuses[role] = ValidationResult.UNAVAILABLE
+            continue
+        if (
+            not isinstance(public_key, bytes)
+            or len(public_key) != 32
+            or _key_id(public_key) != attestation.key_id
+            or not _verify_signature(
+                attestation.unsigned_payload(), attestation.signature, public_key
+            )
+        ):
+            statuses[role] = ValidationResult.INVALID
+            continue
+        expected_policy = expected_policy_versions.get(role)
+        if expected_policy is None:
+            statuses[role] = ValidationResult.UNAVAILABLE
+            continue
+        if attestation.policy_version != expected_policy:
+            statuses[role] = ValidationResult.INVALID
+            continue
+        if (
+            attestation.certificate_hash != evidence.certificate_hash
+            or attestation.subject_digest != expected_subjects[role]
+        ):
+            statuses[role] = ValidationResult.INVALID
+            continue
+        try:
+            issued = _utc_timestamp(attestation.issued_at)
+            expires = _utc_timestamp(attestation.expires_at)
+        except (TypeError, ValueError):
+            statuses[role] = ValidationResult.INVALID
+            continue
+        if expires <= issued:
+            statuses[role] = ValidationResult.INVALID
+        elif issued > current or expires <= current:
+            statuses[role] = ValidationResult.UNAVAILABLE
+        elif attestation.result is ValidationResult.INVALID:
+            statuses[role] = ValidationResult.INVALID
+        elif attestation.result is ValidationResult.UNAVAILABLE:
+            statuses[role] = ValidationResult.UNAVAILABLE
+        elif attestation.result is ValidationResult.VALID:
+            statuses[role] = ValidationResult.VALID
+        else:
+            statuses[role] = ValidationResult.INVALID
+
+    scope = evidence.scope
+    return AttestedEvidenceValidation(
+        astt_transition=statuses[ValidatorRole.ASTT_TRANSITION],
+        theorem_artifact=statuses[ValidatorRole.THEOREM_ARTIFACT],
+        bound_artifact=statuses[ValidatorRole.BOUND_ARTIFACT],
+        provenance=statuses[ValidatorRole.PROVENANCE],
+        validated_source_state=scope.source_state,
+        validated_target_state=scope.target_state,
+        validated_transition=scope.transition,
+        validated_theorem=scope.theorem,
+        validated_bound=scope.bound,
+        provenance_certificate_hash=evidence.certificate_hash,
+        attestation_hashes=tuple(sorted(hashes)),
+        _seal=_VALIDATION_SEAL,
+    )
+
+
+def create_validator_attestations(
+    evidence: SensitivityEvidence,
+    *,
+    signer: Ed25519Signer,
+    validator_id: str,
+    policy_version: str,
+    issued_at: str,
+    expires_at: str,
+    results: Mapping[ValidatorRole, ValidationResult] | None = None,
+    subject_overrides: Mapping[ValidatorRole, str] | None = None,
+    certificate_hash_overrides: Mapping[ValidatorRole, str] | None = None,
+) -> tuple[ValidatorAttestation, ...]:
+    """Convenience producer for a validator service; private keys remain caller-owned."""
+    subjects = _attestation_subjects(evidence)
+    results = results or {}
+    subject_overrides = subject_overrides or {}
+    certificate_hash_overrides = certificate_hash_overrides or {}
+    return tuple(
+        ValidatorAttestation.create(
+            role=role,
+            validator_id=validator_id,
+            policy_version=policy_version,
+            subject_digest=subject_overrides.get(role, subjects[role]),
+            certificate_hash=certificate_hash_overrides.get(role, evidence.certificate_hash),
+            result=results.get(role, ValidationResult.VALID),
+            signer=signer,
+            issued_at=issued_at,
+            expires_at=expires_at,
+        )
+        for role in ValidatorRole
     )
