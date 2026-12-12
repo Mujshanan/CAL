@@ -195,3 +195,48 @@ def test_missing_provenance_binding_abstains():
     )
     assert outcomes[CheckName.PROVENANCE_BINDING].status is CheckStatus.INDETERMINATE
     assert resolve_sbc01_verdict(outcomes) is Verdict.ABSTAIN
+
+
+def test_scope_rejects_wrong_identity_types_and_boolean_version():
+    _, _, evidence, _ = fixture()
+    scope = evidence.scope
+    with pytest.raises(TypeError):
+        SensitivityCertificateScope(
+            scope.source_state, scope.target_state, scope.transition,
+            scope.parameter_domain, scope.fe_space, "not-assumptions",
+            scope.theorem, scope.bound,
+        )
+    with pytest.raises(ValueError):
+        SensitivityCertificateScope(
+            scope.source_state, scope.target_state, scope.transition,
+            scope.parameter_domain, scope.fe_space, scope.assumptions,
+            scope.theorem, scope.bound, True,
+        )
+
+
+def test_validation_rejects_untyped_status_and_identity_binding():
+    _, _, evidence, validation = fixture()
+    with pytest.raises(TypeError):
+        EvidenceValidation(
+            "VALID", validation.theorem_artifact, validation.bound_artifact,
+            validation.provenance,
+        )
+    with pytest.raises(TypeError):
+        EvidenceValidation(
+            validation.astt_transition, validation.theorem_artifact,
+            validation.bound_artifact, validation.provenance,
+            validated_theorem="wrong-type",
+        )
+
+
+def test_check_outcome_rejects_untyped_status_and_reason():
+    with pytest.raises(TypeError):
+        CheckOutcome("OK")
+    with pytest.raises(TypeError):
+        CheckOutcome(CheckStatus.VIOLATED, "NOT_A_REASON")
+
+
+def test_sensitivity_evidence_requires_decimal_claims():
+    _, _, evidence, _ = fixture()
+    with pytest.raises(TypeError):
+        SensitivityEvidence(evidence.scope, 0.01, Decimal("0.002"))
