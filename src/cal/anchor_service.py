@@ -9,6 +9,7 @@ import argparse
 import base64
 import ipaddress
 import json
+import math
 import os
 import secrets
 import sqlite3
@@ -230,8 +231,8 @@ class AnchorHTTPClient:
             raise ValueError("pinned provider public key must be 32 bytes")
         if not provider_id.strip() or not bearer_token or "\r" in bearer_token or "\n" in bearer_token:
             raise ValueError("provider_id and a single-line bearer token are required")
-        if timeout <= 0:
-            raise ValueError("timeout must be positive")
+        if not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
+            raise ValueError("timeout must be a finite positive number")
         self.base_url = base_url.rstrip("/")
         self.provider_id = provider_id
         self.pinned_provider_public_key = pinned_provider_public_key
@@ -256,7 +257,9 @@ class AnchorHTTPClient:
         )
         try:
             with self._opener(request, timeout=self.timeout) as response:
-                payload = response.read()
+                payload = response.read(65_537)
+                if len(payload) > 65_536:
+                    raise AnchorUnavailable("anchor service response exceeds 64 KiB")
                 if response.status == 404:
                     return None
                 decoded = json.loads(payload.decode("utf-8"))
