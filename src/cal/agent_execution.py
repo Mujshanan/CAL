@@ -504,6 +504,45 @@ def create_stamped_record(
 ) -> StampedArtifactRecord:
     if decision.run_id != config.run_id:
         raise ValueError("DECISION_RUN_ID_MISMATCH")
+    if not isinstance(decision.verdict, Verdict):
+        raise ValueError("DECISION_VERDICT_INVALID")
+    if not isinstance(decision.candidate_id, str) or not decision.candidate_id.strip():
+        raise ValueError("DECISION_CANDIDATE_ID_REQUIRED")
+    if not isinstance(decision.reason_codes, tuple) or any(
+        not isinstance(code, str) or not code.strip() for code in decision.reason_codes
+    ):
+        raise ValueError("DECISION_REASON_CODES_INVALID")
+    if decision.verdict in {Verdict.FAIL, Verdict.ABSTAIN} and not decision.reason_codes:
+        raise ValueError("NONPASS_DECISION_REQUIRES_REASON_CODE")
+    if decision.worst_case_dcr is not None and (
+        isinstance(decision.worst_case_dcr, bool)
+        or not isinstance(decision.worst_case_dcr, (int, float))
+        or not math.isfinite(decision.worst_case_dcr)
+        or decision.worst_case_dcr < 0
+    ):
+        raise ValueError("DECISION_ENCLOSURE_INVALID")
+    if decision.verdict is Verdict.PASS and (
+        decision.worst_case_dcr is None or decision.worst_case_dcr > config.limit_tau
+    ):
+        raise ValueError("PASS_ENCLOSURE_DOES_NOT_SATISFY_PINNED_LIMIT")
+    if not isinstance(decision.budget, Mapping):
+        raise ValueError("DECISION_BUDGET_INVALID")
+    expected_budget = {
+        "max_splits": config.max_splits,
+        "max_probes": config.max_probes,
+        "max_local": config.max_local,
+    }
+    for field_name, expected in expected_budget.items():
+        if decision.budget.get(field_name) != expected:
+            raise ValueError(f"DECISION_BUDGET_CONFIG_MISMATCH:{field_name}")
+        used_name = field_name.replace("max_", "") + "_used"
+        used = decision.budget.get(used_name)
+        if isinstance(used, bool) or not isinstance(used, int) or not 0 <= used <= expected:
+            raise ValueError(f"DECISION_BUDGET_COUNTER_INVALID:{used_name}")
+    if decision.budget.get("budget_violation") not in (0, 1):
+        raise ValueError("DECISION_BUDGET_VIOLATION_FLAG_INVALID")
+    if decision.budget.get("budget_violation") == 1 and decision.verdict is not Verdict.ABSTAIN:
+        raise ValueError("BUDGET_VIOLATION_MUST_ABSTAIN")
     if not isinstance(template_approved, bool) or not isinstance(human_audited, bool):
         raise TypeError("STAMP_FLAGS_MUST_BE_BOOLEAN")
     if decision.verdict is Verdict.PASS and not _SHA256.fullmatch(decision.evidence_sha256 or ""):
