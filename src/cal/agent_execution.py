@@ -390,7 +390,7 @@ class AgentExecutionController:
                     ("DETERMINISTIC_ENGINEERING_ERROR", type(exc).__name__),
                     None, self.budgets.snapshot, retries,
                 )
-            except Exception as exc:  # unclassified proposer exceptions are not retryable
+            except Exception as exc:  # noqa: BLE001 - unclassified agent errors fail closed
                 return self._abstain(
                     "UNKNOWN_CANDIDATE", f"PROPOSER_ERROR:{type(exc).__name__}", retries
                 )
@@ -417,7 +417,7 @@ class AgentExecutionController:
                     ("DETERMINISTIC_ENGINEERING_ERROR", type(exc).__name__),
                     None, self.budgets.snapshot, retries,
                 )
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - unclassified runner errors fail closed
                 return self._abstain(
                     candidate.candidate_id, f"RUNNER_ERROR:{type(exc).__name__}", retries
                 )
