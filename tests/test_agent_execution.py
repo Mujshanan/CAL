@@ -54,26 +54,29 @@ def test_invalid_config_rejects_nonfinite_tau():
 
 def test_split_budget_exhaustion_abstains_immediately():
     controller = AgentExecutionController(config(max_splits=1))
-    def proposer(budgets):
+    def runner(c, budgets):
         assert budgets.consume_split()
         assert not budgets.consume_split()
-        return candidate()
-    result = controller.execute_one(proposer, lambda c, b: evidence())
+        return evidence()
+    result = controller.execute_one(lambda _: candidate(), runner)
     assert result.verdict is Verdict.ABSTAIN
     assert result.reason_codes == ("BUDGET_EXHAUSTED",)
 
 
-def test_probe_budget_exhaustion_abstains_without_second_attempt():
+def test_one_probe_allows_one_runner_after_malformed_proposer_retry():
     controller = AgentExecutionController(config(max_probes=1))
     calls = 0
     def proposer(_):
         nonlocal calls
         calls += 1
-        raise MalformedProposalError("bad tuple")
+        if calls == 1:
+            raise MalformedProposalError("first tuple malformed")
+        return candidate()
     result = controller.execute_one(proposer, lambda c, b: evidence())
-    assert result.verdict is Verdict.ABSTAIN
-    assert result.retries_used == 0
-    assert calls == 1
+    assert result.verdict is Verdict.PASS
+    assert result.retries_used == 1
+    assert calls == 2
+    assert result.budget["probes_used"] == 1
 
 
 def test_malformed_proposal_retries_at_most_once():
