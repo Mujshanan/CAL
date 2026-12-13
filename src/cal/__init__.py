@@ -35,6 +35,15 @@ from .witnessing import (
     CheckpointProgression, WitnessBundle, WitnessRejected, WitnessVerification,
     verify_checkpoint_progression, verify_witness_bundle,
 )
+from .agent_execution import (
+    AgentExecutionController, AgentOperation, AgentRole, ArtifactStatus,
+    BudgetLedger, CandidateProposal, DeterministicEngineeringError,
+    DeterministicEvidence, ExecutionDecision, MalformedProposalError,
+    PinnedExecutionConfig, ProfessionalApproval, RunMode, RunnerTimeoutError,
+    StampedArtifactRecord, TransientIOError, combine_verdicts,
+    create_stamped_record, require_role_permission, role_allows, sha256_json,
+    stamp_artifact_status, validate_pre_stamp,
+)
 from .attestation import ArtifactAttestation, ArtifactDigest, ArtifactVerification
 from .contracts import (
     ExecutionResult, ExecutionStatus, RunRecord, TaskSpec, Verdict,
@@ -58,6 +67,13 @@ from .lifecycle import (
 )
 
 __all__ = [
+    "AgentExecutionController", "AgentOperation", "AgentRole", "ArtifactStatus",
+    "BudgetLedger", "CandidateProposal", "DeterministicEngineeringError",
+    "DeterministicEvidence", "ExecutionDecision", "MalformedProposalError",
+    "PinnedExecutionConfig", "ProfessionalApproval", "RunMode", "RunnerTimeoutError",
+    "StampedArtifactRecord", "TransientIOError", "combine_verdicts",
+    "create_stamped_record", "require_role_permission", "role_allows", "sha256_json",
+    "stamp_artifact_status", "validate_pre_stamp",
     "AdapterCapabilities", "AnchorHTTPClient", "AnchorRejected", "AnchorStore",
     "MultiAnchorHTTPClient", "MultiProviderEvidenceRecoveryResult",
     "restore_multi_provider_evidence_export", "verify_multi_provider_recovery_export",
