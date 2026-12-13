@@ -6,13 +6,13 @@ It does not authenticate principals, approve engineering designs, or replace the
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import StrEnum
 import hashlib
 import json
 import math
 import re
-from typing import Any, Callable, Mapping, Protocol
+from typing import Any, Mapping, Protocol
 
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
