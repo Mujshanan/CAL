@@ -363,11 +363,6 @@ class AgentExecutionController:
         retries = 0
         candidate: CandidateProposal | None = None
         while True:
-            if not self.budgets.consume_probe():
-                return self._abstain(
-                    candidate.candidate_id if candidate else "UNKNOWN_CANDIDATE",
-                    "BUDGET_EXHAUSTED", retries,
-                )
             try:
                 proposed = proposer(self.budgets)
                 if not isinstance(proposed, CandidateProposal):
