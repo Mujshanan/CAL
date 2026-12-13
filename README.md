@@ -101,7 +101,7 @@ existing CAL 0.19.0 kernel. It enforces:
 - no retry for deterministic engineering errors or terminal FAIL/ABSTAIN;
 - finite-value validation and deterministic worst-case enclosure checks;
 - ABSTAIN > FAIL > PASS aggregation;
-- pre-stamp invariants and canonical SHA-256 manifest binding;
+- pre-stamp invariants, canonical SHA-256 manifest binding, and a separate quarantine record for malformed inputs;
 - ABSTAIN/FAIL retraining isolation; and
 - separate computational artifact status and EoR professional approval.
 
