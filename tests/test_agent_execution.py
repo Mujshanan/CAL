@@ -4,7 +4,7 @@ import pytest
 from cal.agent_execution import (
     AgentExecutionController, AgentOperation, AgentRole, ArtifactStatus,
     CandidateProposal, DeterministicEngineeringError, DeterministicEvidence,
-    MalformedProposalError, PinnedExecutionConfig, RunMode, RunnerTimeoutError,
+    ExecutionDecision, MalformedProposalError, PinnedExecutionConfig, RunMode, RunnerTimeoutError,
     TransientIOError, Verdict, combine_verdicts, create_stamped_record,
     quarantine_invalid_record, role_allows, validate_pre_stamp,
 )
@@ -298,3 +298,35 @@ def test_quarantine_does_not_invent_missing_identity_fields():
 def test_verdict_aggregation_rejects_untrusted_values():
     with pytest.raises(TypeError, match="INVALID_VALUE"):
         combine_verdicts([Verdict.PASS, "ABSTAIN"])
+
+
+def test_pre_stamp_rejects_forged_pass_outside_pinned_enclosure():
+    controller = AgentExecutionController(config())
+    forged = ExecutionDecision(
+        run_id="run-001", candidate_id="column-C1", verdict=Verdict.PASS,
+        worst_case_dcr=1.2, reason_codes=(),
+        evidence_sha256="a" * 64,
+        budget={
+            "splits_used": 0, "max_splits": 4,
+            "probes_used": 1, "max_probes": 4,
+            "local_used": 1, "max_local": 4,
+            "budget_violation": 0,
+        },
+        retries_used=0,
+    )
+    with pytest.raises(ValueError, match="PINNED_LIMIT"):
+        create_stamped_record(controller.config, forged, template_approved=True)
+
+
+def test_pre_stamp_rejects_budget_config_mismatch():
+    controller = AgentExecutionController(config())
+    decision = controller.execute_one(lambda: candidate(), lambda c, consume_split: evidence())
+    forged = ExecutionDecision(
+        run_id=decision.run_id, candidate_id=decision.candidate_id,
+        verdict=decision.verdict, worst_case_dcr=decision.worst_case_dcr,
+        reason_codes=decision.reason_codes, evidence_sha256=decision.evidence_sha256,
+        budget={**decision.budget, "max_probes": 99},
+        retries_used=decision.retries_used,
+    )
+    with pytest.raises(ValueError, match="BUDGET_CONFIG_MISMATCH"):
+        create_stamped_record(controller.config, forged, template_approved=True)
