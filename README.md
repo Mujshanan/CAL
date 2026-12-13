@@ -88,3 +88,39 @@ The CI matrix also builds a wheel, installs that wheel, and tests the installed 
 ## Historical implementation import
 
 The imported source is a snapshot, not a history-preserving subtree migration. The historical test inventory has been imported selectively; the complete history and all historical design documents have not been migrated. See the provenance and ownership gates before considering a release.
+
+
+## Agent execution contract v1
+
+The `cal.agent_execution` module adds a bounded runtime policy layer to the
+existing CAL 0.19.0 kernel. It enforces:
+- explicit agent role/operation allow-lists;
+- immutable run, template, preset, threshold, and budget configuration;
+- split/probe/local resource accounting;
+- at most one retry for transient I/O, runner timeout, or malformed proposer output;
+- no retry for deterministic engineering errors or terminal FAIL/ABSTAIN;
+- finite-value validation and deterministic worst-case enclosure checks;
+- ABSTAIN > FAIL > PASS aggregation;
+- pre-stamp invariants and canonical SHA-256 manifest binding;
+- ABSTAIN/FAIL retraining isolation; and
+- separate computational artifact status and EoR professional approval.
+
+### Artifact-status precedence
+
+The source contract's statements that every SHADOW row is `SHADOW_ONLY` and
+every ABSTAIN/FAIL row is `DRAFT_UNVERIFIED` conflict for a single status field.
+The runtime gives the mode-specific rule precedence:
+- `shadow`: every artifact is `SHADOW_ONLY`; verdict and reason codes still route to triage.
+- `certified_pilot`: ABSTAIN/FAIL are `DRAFT_UNVERIFIED`; only an approved-template
+  PASS with a well-formed evidence digest may become `CERTIFIED`.
+
+`CERTIFIED` means computational compliance with the pinned gate and recorded evidence.
+It is not EoR approval, site approval, or permission to issue controlled documents.
+The professional approval state remains independently `PENDING`, `APPROVED`, or
+`REJECTED`.
+
+The runtime binds canonical payloads with SHA-256. It does not authenticate agent
+identities, independently prove solver correctness, validate the engineering adequacy
+of enclosure bounds, or replace the EoR. Those responsibilities remain with host
+identity services, independent verifiers, GHRS–SCALE's validated mathematical
+contracts, and the EoR.
