@@ -6,7 +6,7 @@ from cal.agent_execution import (
     CandidateProposal, DeterministicEngineeringError, DeterministicEvidence,
     MalformedProposalError, PinnedExecutionConfig, RunMode, RunnerTimeoutError,
     TransientIOError, Verdict, combine_verdicts, create_stamped_record,
-    role_allows, validate_pre_stamp,
+    quarantine_invalid_record, role_allows, validate_pre_stamp,
 )
 
 
@@ -264,3 +264,37 @@ def test_empty_reason_codes_is_valid_but_field_is_present():
     decision = controller.execute_one(lambda _: candidate(), lambda c, b: evidence())
     record = create_stamped_record(controller.config, decision, template_approved=True)
     assert record.reason_codes == ()
+
+
+def test_invalid_pre_stamp_record_is_quarantined_without_trusting_source_hash():
+    quarantined = quarantine_invalid_record(
+        {
+            "run_id": "run-001",
+            "template_id": "ksa_villa_standard",
+            "template_version": "1.0.0",
+            "preset_id": "ksa_villa_standard_v1",
+            "manifest_sha256": "not-a-digest",
+            "verdict": "PASS",
+            "artifact_status": "CERTIFIED",
+            "eligible_for_retrain": True,
+        },
+        reason_code="PRESTAMP_MANIFEST_SHA256_INVALID",
+    )
+    assert quarantined.verdict is Verdict.ABSTAIN
+    assert quarantined.artifact_status is ArtifactStatus.DRAFT_UNVERIFIED
+    assert not quarantined.eligible_for_retrain
+    assert quarantined.source_manifest_sha256 is None
+    assert len(quarantined.quarantine_sha256) == 64
+
+
+def test_quarantine_does_not_invent_missing_identity_fields():
+    quarantined = quarantine_invalid_record({}, reason_code="REQUIRED_FIELD_MISSING")
+    assert quarantined.run_id is None
+    assert quarantined.template_id is None
+    assert quarantined.verdict is Verdict.ABSTAIN
+    assert not quarantined.eligible_for_retrain
+
+
+def test_verdict_aggregation_rejects_untrusted_values():
+    with pytest.raises(TypeError, match="INVALID_VALUE"):
+        combine_verdicts([Verdict.PASS, "ABSTAIN"])
