@@ -40,9 +40,9 @@ from .agent_execution import (
     BudgetLedger, CandidateProposal, DeterministicEngineeringError,
     DeterministicEvidence, ExecutionDecision, MalformedProposalError,
     PinnedExecutionConfig, ProfessionalApproval, RunMode, RunnerTimeoutError,
-    StampedArtifactRecord, TransientIOError, combine_verdicts,
-    create_stamped_record, require_role_permission, role_allows, sha256_json,
-    stamp_artifact_status, validate_pre_stamp,
+    QuarantinedRecord, StampedArtifactRecord, TransientIOError, combine_verdicts,
+    create_stamped_record, quarantine_invalid_record, require_role_permission,
+    role_allows, sha256_json, stamp_artifact_status, validate_pre_stamp,
 )
 from .attestation import ArtifactAttestation, ArtifactDigest, ArtifactVerification
 from .contracts import (
@@ -71,9 +71,9 @@ __all__ = [
     "BudgetLedger", "CandidateProposal", "DeterministicEngineeringError",
     "DeterministicEvidence", "ExecutionDecision", "MalformedProposalError",
     "PinnedExecutionConfig", "ProfessionalApproval", "RunMode", "RunnerTimeoutError",
-    "StampedArtifactRecord", "TransientIOError", "combine_verdicts",
-    "create_stamped_record", "require_role_permission", "role_allows", "sha256_json",
-    "stamp_artifact_status", "validate_pre_stamp",
+    "QuarantinedRecord", "StampedArtifactRecord", "TransientIOError", "combine_verdicts",
+    "create_stamped_record", "quarantine_invalid_record", "require_role_permission",
+    "role_allows", "sha256_json", "stamp_artifact_status", "validate_pre_stamp",
     "AdapterCapabilities", "AnchorHTTPClient", "AnchorRejected", "AnchorStore",
     "MultiAnchorHTTPClient", "MultiProviderEvidenceRecoveryResult",
     "restore_multi_provider_evidence_export", "verify_multi_provider_recovery_export",
