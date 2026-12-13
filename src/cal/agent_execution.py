@@ -168,10 +168,12 @@ class BudgetLedger:
     splits_used: int = 0
     probes_used: int = 0
     local_used: int = 0
+    budget_violation: bool = False
 
     def _consume(self, field_name: str, maximum: int) -> bool:
         used = getattr(self, field_name)
         if used >= maximum:
+            self.budget_violation = True
             return False
         setattr(self, field_name, used + 1)
         return True
@@ -187,11 +189,8 @@ class BudgetLedger:
 
     @property
     def exhausted(self) -> bool:
-        return (
-            self.splits_used >= self.config.max_splits
-            or self.probes_used >= self.config.max_probes
-            or self.local_used >= self.config.max_local
-        )
+        """True only after an operation attempted to exceed a configured cap."""
+        return self.budget_violation
 
     @property
     def snapshot(self) -> dict[str, int]:
@@ -202,6 +201,7 @@ class BudgetLedger:
             "max_probes": self.config.max_probes,
             "local_used": self.local_used,
             "max_local": self.config.max_local,
+            "budget_violation": int(self.budget_violation),
         }
 
 
@@ -398,27 +398,36 @@ class AgentExecutionController:
                     "UNKNOWN_CANDIDATE", f"PROPOSER_ERROR:{type(exc).__name__}", retries
                 )
 
-        if self.budgets.exhausted or not self.budgets.consume_local():
-            return self._abstain(candidate.candidate_id, "BUDGET_EXHAUSTED", retries)
+        # A probe/local unit is consumed for each deterministic runner attempt.
+        # A failed attempt may be retried once, but every retry consumes fresh budget.
+        while True:
+            if not self.budgets.consume_probe() or not self.budgets.consume_local():
+                return self._abstain(candidate.candidate_id, "BUDGET_EXHAUSTED", retries)
+            try:
+                result = runner(candidate, self.budgets)
+            except (TransientIOError, RunnerTimeoutError) as exc:
+                if (
+                    retries < self.config.max_agent_retries
+                    and self.budgets.probes_used < self.config.max_probes
+                    and self.budgets.local_used < self.config.max_local
+                ):
+                    retries += 1
+                    continue
+                return self._abstain(candidate.candidate_id, type(exc).__name__.upper(), retries)
+            except DeterministicEngineeringError as exc:
+                return ExecutionDecision(
+                    self.config.run_id, candidate.candidate_id, Verdict.FAIL, None,
+                    ("DETERMINISTIC_ENGINEERING_ERROR", type(exc).__name__),
+                    None, self.budgets.snapshot, retries,
+                )
+            except Exception as exc:
+                return self._abstain(
+                    candidate.candidate_id, f"RUNNER_ERROR:{type(exc).__name__}", retries
+                )
+            break
 
-        try:
-            result = runner(candidate, self.budgets)
-        except (TransientIOError, RunnerTimeoutError) as exc:
-            # Runner retry re-enters the complete bounded proposal/runner cycle.
-            if retries < self.config.max_agent_retries and self.budgets.probes_used < self.config.max_probes:
-                retries += 1
-                return self._retry_after_runner_failure(proposer, runner, retries, min_confidence)
-            return self._abstain(candidate.candidate_id, type(exc).__name__.upper(), retries)
-        except DeterministicEngineeringError as exc:
-            return ExecutionDecision(
-                self.config.run_id, candidate.candidate_id, Verdict.FAIL, None,
-                ("DETERMINISTIC_ENGINEERING_ERROR", type(exc).__name__),
-                None, self.budgets.snapshot, retries,
-            )
-        except Exception as exc:
-            return self._abstain(
-                candidate.candidate_id, f"RUNNER_ERROR:{type(exc).__name__}", retries
-            )
+        if self.budgets.exhausted:
+            return self._abstain(candidate.candidate_id, "BUDGET_EXHAUSTED", retries)
 
         if not isinstance(result, DeterministicEvidence):
             return self._abstain(candidate.candidate_id, "RUNNER_OUTPUT_TYPE_INVALID", retries)
@@ -452,17 +461,6 @@ class AgentExecutionController:
             retries_used=retries,
         )
 
-    def _retry_after_runner_failure(
-        self, proposer: Proposer, runner: Runner, retries: int, min_confidence: float
-    ) -> ExecutionDecision:
-        # Retry budget is global to this controller; temporarily lower the permitted
-        # retry count by using the already-consumed retry in a bounded wrapper.
-        original = self.config
-        object.__setattr__(self.config, "max_agent_retries", max(0, original.max_agent_retries - retries))
-        try:
-            return self.execute_one(proposer, runner, min_confidence=min_confidence)
-        finally:
-            object.__setattr__(self.config, "max_agent_retries", original.max_agent_retries)
 
 
 @dataclass(frozen=True, slots=True)
