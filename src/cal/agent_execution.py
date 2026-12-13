@@ -12,7 +12,7 @@ import hashlib
 import json
 import math
 import re
-from typing import Any, Mapping, Protocol
+from typing import Any, Callable, Mapping, Protocol
 
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -285,12 +285,12 @@ class DeterministicEvidence:
 
 
 class Proposer(Protocol):
-    def __call__(self, budgets: BudgetLedger) -> CandidateProposal: ...
+    def __call__(self) -> CandidateProposal: ...
 
 
 class Runner(Protocol):
     def __call__(
-        self, candidate: CandidateProposal, budgets: BudgetLedger
+        self, candidate: CandidateProposal, consume_split: Callable[[], bool]
     ) -> DeterministicEvidence: ...
 
 
@@ -366,7 +366,7 @@ class AgentExecutionController:
         candidate: CandidateProposal | None = None
         while True:
             try:
-                proposed = proposer(self.budgets)
+                proposed = proposer()
                 if not isinstance(proposed, CandidateProposal):
                     raise MalformedProposalError("PROPOSER_OUTPUT_TYPE_INVALID")
                 proposed.validate()
@@ -401,7 +401,7 @@ class AgentExecutionController:
             if not self.budgets.consume_probe() or not self.budgets.consume_local():
                 return self._abstain(candidate.candidate_id, "BUDGET_EXHAUSTED", retries)
             try:
-                result = runner(candidate, self.budgets)
+                result = runner(candidate, self.budgets.consume_split)
             except (TransientIOError, RunnerTimeoutError) as exc:
                 if (
                     retries < self.config.max_agent_retries
