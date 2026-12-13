@@ -308,6 +308,8 @@ class ExecutionDecision:
 
 def combine_verdicts(verdicts: tuple[Verdict, ...] | list[Verdict]) -> Verdict:
     """ABSTAIN dominates FAIL, which dominates PASS."""
+    if any(not isinstance(verdict, Verdict) for verdict in verdicts):
+        raise TypeError("VERDICT_COLLECTION_CONTAINS_INVALID_VALUE")
     if not verdicts:
         return Verdict.ABSTAIN
     if any(v is Verdict.ABSTAIN for v in verdicts):
@@ -551,6 +553,75 @@ def create_stamped_record(
     return record
 
 
+
+@dataclass(frozen=True, slots=True)
+class QuarantinedRecord:
+    """Separate fail-closed record for malformed input that cannot be pre-stamped."""
+
+    run_id: str | None
+    template_id: str | None
+    template_version: str | None
+    preset_id: str | None
+    verdict: Verdict
+    artifact_status: ArtifactStatus
+    eligible_for_retrain: bool
+    reason_codes: tuple[str, ...]
+    source_manifest_sha256: str | None
+    quarantine_sha256: str
+
+
+def quarantine_invalid_record(
+    raw_record: Mapping[str, Any], *, reason_code: str
+) -> QuarantinedRecord:
+    """Quarantine malformed input without pretending its original manifest is valid.
+
+    The quarantine digest is computed over the observed safe identity fields and
+    validation reason. The source manifest is retained only if it is syntactically
+    a SHA-256 digest; it is never represented as verified.
+    """
+    if not isinstance(raw_record, Mapping):
+        raw_record = {"unparseable_record_type": type(raw_record).__name__}
+    if not isinstance(reason_code, str) or not reason_code.strip():
+        raise ValueError("QUARANTINE_REASON_REQUIRED")
+
+    def identity(name: str) -> str | None:
+        value = raw_record.get(name)
+        return value if isinstance(value, str) and value.strip() else None
+
+    source_manifest = raw_record.get("manifest_sha256")
+    if not isinstance(source_manifest, str) or not _SHA256.fullmatch(source_manifest):
+        source_manifest = None
+    try:
+        observed_hash = sha256_json(dict(raw_record))
+    except (TypeError, ValueError):
+        observed_hash = None
+    payload = {
+        "schema": "cal.quarantined_agent_record.v1",
+        "run_id": identity("run_id"),
+        "template_id": identity("template_id"),
+        "template_version": identity("template_version"),
+        "preset_id": identity("preset_id"),
+        "verdict": Verdict.ABSTAIN.value,
+        "artifact_status": ArtifactStatus.DRAFT_UNVERIFIED.value,
+        "eligible_for_retrain": False,
+        "reason_codes": [reason_code],
+        "source_manifest_sha256": source_manifest,
+        "observed_record_sha256": observed_hash,
+    }
+    return QuarantinedRecord(
+        run_id=payload["run_id"],
+        template_id=payload["template_id"],
+        template_version=payload["template_version"],
+        preset_id=payload["preset_id"],
+        verdict=Verdict.ABSTAIN,
+        artifact_status=ArtifactStatus.DRAFT_UNVERIFIED,
+        eligible_for_retrain=False,
+        reason_codes=(reason_code,),
+        source_manifest_sha256=source_manifest,
+        quarantine_sha256=sha256_json(payload),
+    )
+
+
 def validate_pre_stamp(
     record: StampedArtifactRecord, *, manifest_payload: Mapping[str, Any]
 ) -> None:
@@ -561,6 +632,16 @@ def validate_pre_stamp(
     )
     if any(not isinstance(value, str) or not value.strip() for value in required):
         raise ValueError("PRESTAMP_REQUIRED_FIELD_MISSING")
+    if not isinstance(record.run_mode, RunMode):
+        raise ValueError("PRESTAMP_RUN_MODE_INVALID")
+    if not isinstance(record.verdict, Verdict):
+        raise ValueError("PRESTAMP_VERDICT_INVALID")
+    if not isinstance(record.artifact_status, ArtifactStatus):
+        raise ValueError("PRESTAMP_ARTIFACT_STATUS_INVALID")
+    if not isinstance(record.eligible_for_retrain, bool):
+        raise ValueError("PRESTAMP_RETRAIN_FLAG_INVALID")
+    if not isinstance(record.professional_approval, ProfessionalApproval):
+        raise ValueError("PRESTAMP_PROFESSIONAL_APPROVAL_INVALID")
     if not isinstance(record.reason_codes, tuple) or any(
         not isinstance(code, str) or not code.strip() for code in record.reason_codes
     ):
@@ -598,6 +679,8 @@ def validate_pre_stamp(
         raise ValueError("PRESTAMP_MANIFEST_BINDING_MISMATCH:artifact_status")
     if manifest_payload.get("eligible_for_retrain") is not record.eligible_for_retrain:
         raise ValueError("PRESTAMP_MANIFEST_BINDING_MISMATCH:eligible_for_retrain")
+    if manifest_payload.get("reason_codes") != list(record.reason_codes):
+        raise ValueError("PRESTAMP_MANIFEST_BINDING_MISMATCH:reason_codes")
 
 
 __all__ = [
@@ -605,7 +688,8 @@ __all__ = [
     "BudgetLedger", "CandidateProposal", "DeterministicEngineeringError",
     "DeterministicEvidence", "ExecutionDecision", "MalformedProposalError",
     "PinnedExecutionConfig", "ProfessionalApproval", "RunMode", "RunnerTimeoutError",
-    "StampedArtifactRecord", "TransientIOError", "Verdict", "canonical_json",
+    "QuarantinedRecord", "StampedArtifactRecord", "TransientIOError", "Verdict", "canonical_json",
     "combine_verdicts", "create_stamped_record", "require_role_permission",
     "role_allows", "sha256_json", "stamp_artifact_status", "validate_pre_stamp",
+    "quarantine_invalid_record",
 ]
