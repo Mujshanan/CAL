@@ -55,7 +55,7 @@ def make_binding() -> GraphRunBinding:
 def test_graph_fingerprint_and_binding_are_content_bound() -> None:
     binding = make_binding()
     changed = replace(binding, external_inputs={"load_case": "SLS-01", "scale": 1.0})
-    assert binding.graph_fingerprint == content_hash(dict(binding.graph_snapshot))
+    assert binding.graph_fingerprint == content_hash(graph_snapshot())
     assert binding.binding_hash != changed.binding_hash
     assert binding.task.input_hash != changed.task.input_hash
 
