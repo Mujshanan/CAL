@@ -53,12 +53,18 @@ from .runtime import RuntimeAttestation, RuntimeFileMeasurement, RuntimeVerifica
 from .supervisor import (
     BundleFile, ExecutionBundle, ExecutionReceipt, StagedBundle, SupervisedProcessRunner,
 )
-from .engineering_evidence import (\n    EngineeringAdapterIdentity, EngineeringArtifactRef, EngineeringEvidencePackage,\n    EngineeringRunBinding, EngineeringVerificationCheck, resolve_engineering_verdict,\n)\nfrom .lifecycle import (
+from .engineering_evidence import (
+    EngineeringAdapterIdentity, EngineeringArtifactRef, EngineeringEvidencePackage,
+    EngineeringRunBinding, EngineeringVerificationCheck, resolve_engineering_verdict,
+)
+from .lifecycle import (
     AdapterCapabilities, InvalidTransition, LifecycleEvent, RetryPolicy, TaskLifecycle, TaskState,
 )
 
 __all__ = [
-    "EngineeringAdapterIdentity", "EngineeringArtifactRef", "EngineeringEvidencePackage",\n    "EngineeringRunBinding", "EngineeringVerificationCheck", "resolve_engineering_verdict",\n    "AdapterCapabilities", "AnchorHTTPClient", "AnchorRejected", "AnchorStore",
+    "EngineeringAdapterIdentity", "EngineeringArtifactRef", "EngineeringEvidencePackage",
+    "EngineeringRunBinding", "EngineeringVerificationCheck", "resolve_engineering_verdict",
+    "AdapterCapabilities", "AnchorHTTPClient", "AnchorRejected", "AnchorStore",
     "MultiAnchorHTTPClient", "MultiProviderEvidenceRecoveryResult",
     "restore_multi_provider_evidence_export", "verify_multi_provider_recovery_export",
     "ProviderPolicyAdapter", "ProviderPolicyCommand", "ProviderPolicyCoordinator",
