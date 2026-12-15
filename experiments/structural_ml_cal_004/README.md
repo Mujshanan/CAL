@@ -93,7 +93,7 @@ Do not claim CAL reduces false PASS until:
 
 ## Current result
 
-**Not measured.** This document defines the experiment; it does not contain a trained structural surrogate, completed case corpus, measured false-PASS rate, or demonstrated speedup.
+**Initial synthetic results measured.** The held-out paired test and adversarial evidence-contract checks are reported below. No real-structure validation, building-design validation, or operational speedup has been measured.
 
 ## Implementation status (2026-12-15)
 
@@ -102,11 +102,12 @@ Implemented in this branch:
 - `test_reference_harness.py`: repeatability, analytical-anchor, equilibrium, horizontal-load, and invalid-input tests.\n- `train_surrogate.py`: deterministic synthetic data generation, 70/15/15 train/validation/test split, and a 95-parameter `3-10-5` tanh MLP response surrogate trained with Adam. The test split is not used for fitting or early stopping.\n- `test_surrogate.py`: parameter-count, split-disjointness, and held-out prediction tests.\n- `cal_contract.py`: fail-closed evidence verification of run/input/model provenance, prediction digest, exact solver output, and synthetic response-envelope result.\n- `evaluate_arms.py`: paired ML-only, exact-check, and exact-check-plus-CAL evaluation, plus ten evidence-tampering/out-of-domain cases.\n- CI pins NumPy, trains the model with a fixed seed, evaluates the untouched test split, and uploads the dataset, split IDs, model, and training report as a workflow artifact.
 - The harness labels its output `REFERENCE_CORPUS_GENERATED_NOT_ML_EVALUATION`; generated cases are illustrative synthetic fixtures with `UNLABELLED_REFERENCE_ONLY` status, not valid/invalid feasibility labels and not independent validation of a structural ML model.
 
-Not yet implemented or measured:
-- feasibility labels and a decision policy; CAL evidence-verification arm and adversarial corpus;
-- adversarial case corpus and CAL evidence-verification arm;
-- broader, independently sourced engineering cases; repeated seeds; external solver cross-checks; and real-world false-PASS/false-feasible rates, confidence intervals, runtime or speedup;
-- external independent solver cross-check beyond the analytical pin/roller displacement anchor; feasibility limits and valid/invalid labels.
+Remaining work:
+- increase the held-out sample size and repeat across multiple training/data seeds;
+- add independently sourced or independently generated structural cases beyond this fixed truss family;
+- perform a separate external solver cross-check and a more comprehensive numerical-conditioning study;
+- evaluate runtime and exact-solver fallback cost;
+- add more attack families and integration tests against the production CAL implementation, rather than this experiment-local contract prototype.
 
 No structural safety or building-design claim is supported by this stage.
 
