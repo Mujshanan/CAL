@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import random
 from pathlib import Path
 from typing import Any
@@ -248,6 +249,8 @@ def main() -> None:
         k: [r["case"]["case_id"] for r in v] for k, v in run["splits"].items()
     }) + b"\n")
     model = run["model"]
+    model["training_commit"] = os.environ.get("GITHUB_SHA", "local-unpinned")
+    model["training_code_sha256"] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     model["model_artifact_sha256"] = sha256(model)
     (out / "model.json").write_bytes(canonical_json(model) + b"\n")
     report = {
