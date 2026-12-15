@@ -5,6 +5,7 @@ import argparse
 import copy
 import json
 import math
+import os
 from pathlib import Path
 from typing import Any
 
@@ -150,12 +151,15 @@ def evaluate_arms(artifact_dir: Path) -> dict[str, Any]:
     dataset = json.loads((artifact_dir / "dataset.json").read_text())
     split_ids = json.loads((artifact_dir / "splits.json").read_text())
     model = json.loads((artifact_dir / "model.json").read_text())
-    model_hash = model["model_artifact_sha256"]
+    model_payload = copy.deepcopy(model)
+    model_hash = model_payload.pop("model_artifact_sha256", None)
+    if not model_hash or model_hash != sha256(model_payload):
+        raise ValueError("model artifact digest does not match canonical model payload")
+    training_report = json.loads((artifact_dir / "training_report.json").read_text())
+    run_id = os.environ.get("GITHUB_RUN_ID", "cal004-local-reproducible-run")
     rows_by_id = {r["case"]["case_id"]: r for r in dataset}
     test_rows = [rows_by_id[cid] for cid in split_ids["test"]]
     predictions = predict(model, [r["x"] for r in test_rows])
-    run_id = "cal004-fixed-seed-evaluation-20261215"
-
     outcomes = {"ML_ONLY": [], "ML_PLUS_DETERMINISTIC_CHECKS": [],
                 "ML_PLUS_CHECKS_PLUS_CAL": []}
     per_case = []
@@ -211,7 +215,9 @@ def evaluate_arms(artifact_dir: Path) -> dict[str, Any]:
         "status": "PAIRED_SYNTHETIC_RESPONSE_ENVELOPE_EVALUATION",
         "model_id": model["model_id"],
         "model_artifact_sha256": model_hash,
-        "test_split_sha256": sha256(split_ids["test"]),
+        "test_split_sha256": training_report["digests"]["test_split_sha256"],
+        "test_case_ids_sha256": sha256(split_ids["test"]),
+        "dataset_sha256": training_report["digests"]["dataset_sha256"],
         "test_case_count": len(test_rows),
         "label_definition": "VALID iff exact reference response satisfies the synthetic response envelope; otherwise INVALID.",
         "decision_semantics": "CAL PASS means evidence is complete and the exact synthetic response envelope passes; it is not code compliance or structural approval.",
