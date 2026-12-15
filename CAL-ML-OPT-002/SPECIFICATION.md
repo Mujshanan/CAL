@@ -167,7 +167,7 @@ Results MUST be reported per adversarial category as well as in aggregate.
 
 The first numerical certificate is a one-dimensional boundary-value problem:
 
-- d/dx (a(x) du/dx) = f(x)
+Equation: -(d/dx)(a(x) du/dx) = f(x).
 
 with explicitly declared domain, coefficient bounds, boundary conditions, units, regularity assumptions, and discretization.
 
