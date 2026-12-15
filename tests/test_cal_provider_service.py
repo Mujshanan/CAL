@@ -314,3 +314,22 @@ def test_provider_receipt_history_survives_policy_key_rotation(tmp_path):
     assert receipt2.stage == "ACTIVATED"
     assert restarted.status()["active_epoch"] == 2
     assert restarted.get_receipt(command1.activation_id, command1.command_digest).stage == "ACTIVATED"
+
+
+@pytest.mark.parametrize("timeout", [0.0, -1.0, float("nan"), float("inf"), float("-inf")])
+def test_provider_state_store_rejects_non_finite_or_non_positive_timeout(tmp_path, timeout):
+    with pytest.raises(ValueError, match="finite positive"):
+        ProviderPolicyStateStore(
+            tmp_path / "provider.sqlite",
+            provider_id="a",
+            signer=Ed25519Signer.generate(),
+            trusted_old_keys={},
+            trusted_new_keys={},
+            timeout=timeout,
+        )
+
+
+@pytest.mark.parametrize("timeout", [0.0, -1.0, float("nan"), float("inf"), float("-inf")])
+def test_http_provider_adapter_rejects_non_finite_or_non_positive_timeout(timeout):
+    with pytest.raises(ValueError, match="finite positive"):
+        HTTPProviderPolicyAdapter("https://provider.example", timeout=timeout)
