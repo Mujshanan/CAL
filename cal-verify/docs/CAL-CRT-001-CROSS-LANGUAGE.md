@@ -53,22 +53,27 @@ sorted object map and compact UTF-8 serialization. CRT payloads are restricted t
 strings, booleans, nulls, and unsigned integers to avoid cross-language floating
 point formatting ambiguity.
 
-One frozen valid-transfer vector now exists at `cal-verify/vectors/crt-valid.json`.
+One frozen valid-transfer vector exists at `cal-verify/vectors/crt-valid.json`, and a
+negative forged-authority-signature mutation vector exists at
+`cal-verify/vectors/crt-forged-authority.json`.
 It was authored using Python canonical JSON and deterministic test-only Ed25519 keys
 for the authorization authority and reviewer.
 The Python test recomputes revision, certificate, decision, and authorization hashes,
 verifies both the authorization-authority signature and reviewer signature, and checks
 the slack outcome. The Rust test consumes the same
-fixture and checks the same hashes, signature, bindings, and `EligibleForLedgerCommit`
-result. Both tests passed in the dedicated workflow. This is one positive golden
-vector, not comprehensive parity: negative/tamper/replay vectors and a runner that
-compares every reason code across both runtimes remain required.
+fixture and checks the same hashes, signatures, bindings, and `EligibleForLedgerCommit`
+result. Both languages also consume the negative authority-signature vector and confirm
+that a recomputed public event hash does not rescue an invalid Ed25519 signature.
+Comprehensive negative/tamper/replay vectors and a runner that compares every reason
+code across both runtimes remain required.
 
 ## Remaining integration gates
 
 1. Compiler-verified Lean CI and passing Rust CI.
-2. Frozen Python/Rust CRT golden vectors, including valid, stale, tampered,
-   wrong-key, self-approval, changed-requirements, replay, and slack-exhaustion cases.
+2. Expand Python/Rust CRT golden vectors to cover stale state, decision/certificate
+   tampering, wrong reviewer keys, self-approval, changed requirements, replay, and
+   slack-exhaustion cases; the valid transfer and forged-authority-signature vectors
+   are now shared across both runtimes.
 The MovingSpace Python guard already enforces single-use source-certificate and
 CRT-decision identities against its verified ledger; the Rust/sidecar release boundary
 must implement the equivalent ledger-closed check.
