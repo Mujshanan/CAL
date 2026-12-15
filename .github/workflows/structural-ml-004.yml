@@ -36,6 +36,11 @@ jobs:
         run: |
           python experiments/structural_ml_cal_004/train_surrogate.py \
             --out-dir /tmp/cal004-artifacts
+      - name: Run paired arms and adversarial evidence tests
+        run: |
+          python experiments/structural_ml_cal_004/evaluate_arms.py \
+            --artifact-dir /tmp/cal004-artifacts \
+            --output /tmp/cal004-artifacts/arm_metrics.json
       - name: Upload reproducible benchmark artifacts
         uses: actions/upload-artifact@v4
         with:
