@@ -9,6 +9,8 @@ CAL is a domain-independent verification and execution-assurance library. It giv
 
 CAL is designed to run without a graphical interface. It does not require Rhino, Grasshopper, a desktop application, a cloud service, or a particular engineering solver. Its core is a normal Python package.
 
+**For coding agents:** start with [AGENTS.md](AGENTS.md) for repository boundaries, assurance invariants, controlled-artifact rules, and exact development commands.
+
 ## What CAL is — and is not
 
 - **Is:** a reusable verification kernel for Python applications and automated workflows.
@@ -41,11 +43,13 @@ The standalone repository contains the selected CAL 0.19.0 source snapshot, the 
 
 ## Repository map
 
-- `src/cal/` — Python package.
+- `AGENTS.md` — agent entry point, invariants, and workflow rules.
+- `src/cal/` — Python package and authoritative implementation.
 - `tests/` — CAL-owned tests and compatibility regression tests.
-- `docs/architecture/` — architecture and ownership decisions.
+- `docs/architecture/` — architecture, ownership, and compatibility decisions.
 - `docs/migration/` — source inventory, provenance, and migration gates.
 - `.github/workflows/` — continuous integration.
+- `Makefile` — deterministic development command entry points.
 
 ## Design principles
 
@@ -60,17 +64,32 @@ The standalone repository contains the selected CAL 0.19.0 source snapshot, the 
 
 ## Development
 
-Python 3.11+.
+Requires Python 3.11 or later.
 
-Install the development package and run the tests:
+Install development dependencies:
 
 ```bash
-python -m pip install -e ".[dev]"
-python -m pytest
-ruff check src/cal tests
+make install
 ```
 
-The CI matrix also builds a wheel, installs that wheel, and tests the installed distribution on Python 3.11 and 3.12. Passing CI is not a claim of production readiness or independent correctness certification.
+Common commands:
+
+| Command | Purpose |
+|---|---|
+| `make test` | Run the complete pytest suite |
+| `make test-compat` | Run legacy external-assurance and Tessera sidecar compatibility tests |
+| `make lint` | Run Ruff |
+| `make build` | Build the wheel |
+| `make wheel-test` | Build/install the wheel and run the complete suite |
+| `make check` | Run tests, lint, and wheel build |
+
+Equivalent direct commands include `python -m pytest`, `ruff check .`, and `python -m build --wheel`.
+
+The CI matrix tests Python 3.11 and 3.12, builds and installs a wheel, runs the test suite and Ruff, generates runtime SBOM artifacts, and runs the read-only Tessera sidecar compatibility job.
+
+The current extraction tree does not yet split tests into separate numerical-performance and golden-contract suites. Do not infer those layers from the test directory names or create placeholder `CAL-GV-001` / `CAL-NP-001` documents here without an approved specification and implementation plan.
+
+Passing CI is not a claim of production readiness or independent correctness certification.
 
 ## Governance and architecture
 
