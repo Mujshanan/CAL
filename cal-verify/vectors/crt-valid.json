@@ -61,6 +61,8 @@
   },
   "expected": {
     "eligibility": "ELIGIBLE_FOR_LEDGER_COMMIT",
+    "source_revision_hash": "1f27db088bfa8af4936fa9f496b350661e68364d99b5eb256a86f9b4f9a592c7",
+    "target_revision_hash": "158d07d1b66184462a222d5c739bb9659b16f18210057dd32853c02169748a08",
     "remaining_slack_units": 75,
     "decision_hash": "6796852d8d5a3816609c4223aa87a94357638707cde7e35f25f958b13d35ee9f"
   }
