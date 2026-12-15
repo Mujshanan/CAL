@@ -52,3 +52,31 @@ theorem coercivity_positive_on_nonzero
   exact lt_of_lt_of_le (mul_pos c.marginPositive hsq) (c.lowerBound x)
 
 end CALVerifyFormal
+
+/-- Strict row diagonal dominance with positive diagonal entries implies
+positive definiteness for a Hermitian real matrix. The proof applies
+Gershgorin's circle theorem to each real eigenvalue. -/
+theorem posDef_of_strict_diagonal_dominance
+    {n : Type*} [Fintype n] [DecidableEq n]
+    {A : Matrix n n ℝ}
+    (hA : A.IsHermitian)
+    (hDom : ∀ k,
+      ∑ j ∈ Finset.univ.erase k, |A k j| < A k k) :
+    A.PosDef := by
+  apply hA.posDef_iff_eigenvalues_pos.mpr
+  intro i
+  have hSpec : hA.eigenvalues i ∈ spectrum ℝ A :=
+    hA.eigenvalues_mem_spectrum_real i
+  have hEig : Module.End.HasEigenvalue A.toLin' (hA.eigenvalues i) := by
+    rw [Module.End.hasEigenvalue_iff_mem_spectrum]
+    simpa using hSpec
+  obtain ⟨k, hk⟩ := eigenvalue_mem_ball hEig
+  have hkabs :
+      |hA.eigenvalues i - A k k| ≤
+        ∑ j ∈ Finset.univ.erase k, |A k j| := by
+    simpa [Metric.mem_closedBall, Real.dist_eq, Real.norm_eq_abs] using hk
+  have hsum :
+      0 ≤ ∑ j ∈ Finset.univ.erase k, |A k j| :=
+    Finset.sum_nonneg fun j hj => abs_nonneg _
+  have hinterval := abs_le.mp hkabs
+  linarith [hDom k, hsum]
