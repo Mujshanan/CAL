@@ -6,6 +6,7 @@ Deploy it behind authenticated TLS and an independently managed key boundary.
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
 from contextlib import closing
 from http import HTTPStatus
@@ -74,8 +75,8 @@ class ProviderPolicyStateStore:
     ) -> None:
         if not provider_id or not provider_id.strip():
             raise ValueError("provider_id is required")
-        if timeout <= 0:
-            raise ValueError("database timeout must be positive")
+        if not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
+            raise ValueError("database timeout must be a finite positive number")
         self.database = str(database)
         self.provider_id = provider_id
         self.signer = signer
@@ -367,8 +368,8 @@ class HTTPProviderPolicyAdapter:
     ) -> None:
         if not base_url.startswith(("http://", "https://")):
             raise ValueError("base_url must use http:// or https://")
-        if timeout <= 0:
-            raise ValueError("HTTP timeout must be positive")
+        if not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
+            raise ValueError("HTTP timeout must be a finite positive number")
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.headers = dict(headers or {})
