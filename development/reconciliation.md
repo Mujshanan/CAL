@@ -7,11 +7,11 @@ This register distinguishes merged work, branch integrations and release gates. 
 
 - [PR #2](https://github.com/Mujshanan/CAL/pull/2) — original divergent extraction PR; closed as superseded after preserving its source branch and provenance.
 - [PR #28](https://github.com/Mujshanan/CAL/pull/28) — standalone CAL extraction integrated into `main` as `570eb53a159a90c89c702b7e32c77da3da02fca3`; PR-head CI passed.
-- [PR #6](https://github.com/Mujshanan/CAL/pull/6) — agent-readiness docs; merged into the extraction branch.
+- [PR #6](https://github.com/Mujshanan/CAL/pull/6) — agent-readiness docs; merged into the extraction branch and carried into `main` by PR #28.
 - [PR #17](https://github.com/Mujshanan/CAL/pull/17) — duplicate specification-only work; closed as superseded.
 - [PR #18](https://github.com/Mujshanan/CAL/pull/18) — executable CAL-ML-OPT-002 contracts; merged into `main` as `c838548a0197314bb23d7ba2cfb6308ee854d7ed`.
 
-**Mainline result:** PR #28 was based on main commit `06ef1c6b3f8014be2b61e039259d3fec9705694c` and merged 66 inventoried extraction files without replacing the mainline README, CAL-ML-OPT-002 project or development records. Merge commit: `570eb53a159a90c89c702b7e32c77da3da02fca3`. PR-head CI run #49642830163 passed Python 3.11/3.12, wheel build/install, Ruff, SBOM and Tessera compatibility. A fresh post-merge main CI run remains to be checked.
+**Mainline result:** PR #28 was based on main commit `06ef1c6b3f8014be2b61e039259d3fec9705694c` and merged 66 inventoried extraction files without replacing the mainline README, CAL-ML-OPT-002 project or development records. Merge commit: `570eb53a159a90c89c702b7e32c77da3da02fca3`. PR-head CI run #49642830163 passed Python 3.11/3.12, wheel build/install, Ruff, SBOM and Tessera compatibility. Post-merge main CI run [#49643066831](https://github.com/Mujshanan/CAL/actions/runs/49643066831) completed successfully. Later commits in this register are documentation-only.
 
 ## C3–C5 — Authorization, evidence lifecycle and isolation
 
@@ -26,7 +26,7 @@ Tessera owns structural workflow execution and engineering acceptance. The CAL c
 - [PR #8](https://github.com/Mujshanan/CAL/pull/8) — sparse FEM golden-vector verifier.
 - [PR #9](https://github.com/Mujshanan/CAL/pull/9) — Lean conditioning-bound implication.
 - [PR #10](https://github.com/Mujshanan/CAL/pull/10) — coercivity and certificate-transfer invariants.
-- [PR #12](https://github.com/Mujshanan/CAL/pull/12) — SBC-01 sensitivity evidence contract; merged into the extraction branch, now included in the integration candidate.
+- [PR #12](https://github.com/Mujshanan/CAL/pull/12) — SBC-01 sensitivity evidence contract; merged into the extraction branch and carried into `main` by PR #28.
 - [PR #13](https://github.com/Mujshanan/CAL/pull/13) — PEDAT-V04A certificate contract.
 
 SBC-01 is a typed applicability and margin contract. It does not prove PEDAT-V04A, compute sensitivities or certify a structural design. MovingSpace remains the owner of mathematical sensitivity results and formal proofs.
