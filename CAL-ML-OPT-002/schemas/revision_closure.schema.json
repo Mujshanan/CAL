@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Mujshanan/CAL/blob/main/CAL-ML-OPT-002/schemas/revision_closure.schema.json",
+  "title": "CAL-ML-OPT-002 Revision Closure",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "revision_id",
+    "canonicalization_profile",
+    "components",
+    "dependencies",
+    "closure_digest"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "revision_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "canonicalization_profile": {
+      "type": "string",
+      "minLength": 1
+    },
+    "components": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "component_id",
+          "component_type",
+          "schema_version",
+          "canonical_digest"
+        ],
+        "properties": {
+          "component_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "component_type": {
+            "enum": [
+              "geometry",
+              "mesh",
+              "physics",
+              "solver",
+              "evidence",
+              "assumptions",
+              "constraints",
+              "checker",
+              "reference_data",
+              "other"
+            ]
+          },
+          "schema_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "canonical_digest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "units": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from_component_id",
+          "to_component_id",
+          "dependency_kind"
+        ],
+        "properties": {
+          "from_component_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "to_component_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dependency_kind": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "closure_digest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "value"
+      ],
+      "properties": {
+        "algorithm": {
+          "const": "SHA-256"
+        },
+        "value": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    }
+  }
+}

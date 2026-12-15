@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Mujshanan/CAL/blob/main/CAL-ML-OPT-002/schemas/one_d_certificate.schema.json",
+  "title": "CAL-ML-OPT-002 Exact Rational 1D Equilibrated Flux Certificate",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "problem_id",
+    "domain",
+    "rhs_constant",
+    "mesh_nodes",
+    "element_coefficients",
+    "uh_nodal_values",
+    "equilibrated_flux",
+    "estimator"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "problem_id": {
+      "const": "CAL-1D-POISSON-PIECEWISE-A-001"
+    },
+    "domain": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "const": "0"
+        },
+        {
+          "const": "1"
+        }
+      ],
+      "items": false,
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "rhs_constant": {
+      "const": "1"
+    },
+    "mesh_nodes": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "string",
+        "pattern": "^-?(?:0|[1-9][0-9]*)(?:/[1-9][0-9]*)?$"
+      }
+    },
+    "element_coefficients": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^(?:0|[1-9][0-9]*)(?:/[1-9][0-9]*)?$"
+      }
+    },
+    "uh_nodal_values": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "string",
+        "pattern": "^-?(?:0|[1-9][0-9]*)(?:/[1-9][0-9]*)?$"
+      }
+    },
+    "equilibrated_flux": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "representation",
+        "offset",
+        "slope"
+      ],
+      "properties": {
+        "representation": {
+          "const": "affine"
+        },
+        "offset": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]*)(?:/[1-9][0-9]*)?$"
+        },
+        "slope": {
+          "const": "-1"
+        }
+      }
+    },
+    "estimator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "squared_energy_error_upper_bound",
+        "units",
+        "acceptance_tolerance_squared"
+      ],
+      "properties": {
+        "kind": {
+          "const": "prager-synge-1d"
+        },
+        "squared_energy_error_upper_bound": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]*)(?:/[1-9][0-9]*)?$"
+        },
+        "units": {
+          "const": "problem-consistent energy-squared units"
+        },
+        "acceptance_tolerance_squared": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]*)(?:/[1-9][0-9]*)?$"
+        }
+      }
+    }
+  }
+}
