@@ -399,9 +399,8 @@ mod tests {
             hex32(s(&fixture["trusted_public_keys"], "reviewer-B")),
         );
 
-        assert_eq!(source.state_hash(), s(&fixture["expected"], "decision_hash").replace(
-            s(&fixture["expected"], "decision_hash"), "1f27db088bfa8af4936fa9f496b350661e68364d99b5eb256a86f9b4f9a592c7"
-        ));
+        assert_eq!(source.state_hash(), s(&fixture["expected"], "source_revision_hash"));
+        assert_eq!(target.state_hash(), s(&fixture["expected"], "target_revision_hash"));
         assert_eq!(certificate.computed_hash(), certificate.certificate_hash);
         assert_eq!(decision.computed_hash(), decision.decision_hash);
         assert_eq!(authorization.computed_hash(), authorization.event_hash);
