@@ -99,14 +99,6 @@ def main() -> None:
     Path(args.output).write_text(json.dumps(result, sort_keys=True, indent=2) + "\n")
     summary = {k: v for k, v in result.items() if k != "per_seed"}
     print(json.dumps(summary, sort_keys=True, indent=2))
-    if any(
-        not all(
-            arm["adversarial_contract_tests"]["all_passed"]
-            for arm in []
-        )
-        for _ in []
-    ):
-        raise SystemExit("unexpected adversarial failure")
 
 
 if __name__ == "__main__":
