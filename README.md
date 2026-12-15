@@ -55,6 +55,17 @@ The current package metadata retains the historical distribution name `cal-certi
 
 No release, production security certification, secure-host guarantee, WORM storage guarantee, provider independence, remote attestation or distributed consensus is claimed. A successful CI run establishes only that the tested software and declared checks passed in that environment.
 
+
+## Engineering evidence and agent/graph contracts
+
+The mainline also includes three reconciled CAL integrations:
+
+- [Engineering adapter evidence contract](docs/ENGINEERING-ADAPTER-CONTRACT-001.md) — revision/run-bound artifact identity and independently produced checks.
+- [Tessera graph assurance boundary](docs/integrations/TESSERA_GRAPH_ASSURANCE_001.md) — typed graph-run binding over the existing external-assurance protocol; CAL does not execute graph nodes.
+- `cal.agent_execution` — bounded role/operation policy, retry and budget accounting, deterministic enclosure verdicts, pre-stamp checks and malformed-record quarantine.
+
+These modules reuse the existing evidence lifecycle. They do not make CAL a solver, authenticate external agents by themselves, prove engineering correctness or replace the EoR. A `CERTIFIED` agent-runtime artifact status means only that the configured computational gate passed; professional approval remains separate. The first end-to-end target remains the three-member truss vertical slice with independent direct-stiffness verification.
+
 ## Development
 
 Requires Python 3.11 or later.
