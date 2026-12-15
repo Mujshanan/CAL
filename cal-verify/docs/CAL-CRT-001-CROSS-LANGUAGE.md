@@ -16,14 +16,15 @@ certificate-release protocol.
 - exact source/target/certificate bindings;
 - reviewer/issuer separation;
 - authorization-authority/reviewer identity separation;
-- positive debit bounded by remaining slack.
+- positive debit bounded by remaining slack;
+- a ledger-state transition that rejects reuse of either a certificate hash or decision hash.
 
 Theorems establish:
 - transfer cannot increase slack;
 - a positive valid debit strictly decreases slack;
 - before = debit + after;
 - eligibility implies the one-hop, unchanged-requirements, separation-of-duties,
-  authority/reviewer separation, and bounded-debit invariants.
+  authority/reviewer separation, bounded-debit invariants, and single-use ledger-state transitions.
 
 Lean does not prove SHA-256, Ed25519, authorization-service behavior, or evidence
 ledger durability. These are not smuggled into the theorem as proved facts.
@@ -72,7 +73,7 @@ code across both runtimes remain required.
 
 1. Compiler-verified Lean CI and passing Rust CI.
 2. Expand Python/Rust CRT golden vectors to cover stale state, decision/certificate
-   tampering, wrong reviewer keys, self-approval, changed requirements, replay, and
+   tampering, wrong reviewer keys, self-approval, changed requirements, and
    slack-exhaustion cases; the valid transfer and forged-authority-signature vectors
    are now shared across both runtimes.
    The MovingSpace Python guard already enforces single-use source-certificate and
