@@ -1,6 +1,6 @@
 # Experiment 004 — Ultra-small ML structural screening with CAL
 
-Status: **benchmark specification and harness contract; not an experimental result**.
+Status: **reference harness and initial tests added; ML evaluation not yet run**.
 
 ## Objective
 
@@ -94,3 +94,18 @@ Do not claim CAL reduces false PASS until:
 ## Current result
 
 **Not measured.** This document defines the experiment; it does not contain a trained structural surrogate, completed case corpus, measured false-PASS rate, or demonstrated speedup.
+
+## Implementation status (2026-12-15)
+
+Implemented in this branch:
+- `reference_harness.py`: standard-library-only direct-stiffness solver for the declared three-member truss, canonical JSON hashing, deterministic six-case reference corpus generation, free-DOF equilibrium residual check, and a closed-form symmetric vertical-load anchor.
+- `test_reference_harness.py`: repeatability, analytical-anchor, equilibrium, horizontal-load, and invalid-input tests.
+- The harness labels its output `REFERENCE_CORPUS_GENERATED_NOT_ML_EVALUATION`; generated cases are illustrative synthetic fixtures, not independent validation of a structural ML model.
+
+Not yet implemented or measured:
+- compact ML model and frozen train/validation/test splits;
+- adversarial case corpus and CAL evidence-verification arm;
+- paired three-arm runs, false-PASS/false-feasible rates, confidence intervals, runtime or speedup;
+- external independent solver cross-check beyond the analytical symmetric-load anchor.
+
+No structural safety or building-design claim is supported by this stage.
