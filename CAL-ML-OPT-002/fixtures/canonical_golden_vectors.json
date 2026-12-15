@@ -1,0 +1,37 @@
+[
+  {
+    "name": "basic-object",
+    "value": {
+      "z": "ok",
+      "b": true,
+      "a": 1
+    },
+    "canonical": "{\"a\":1,\"b\":true,\"z\":\"ok\"}",
+    "sha256": "880be4d30b5894f31eeabbd3ff3821c916fafbae465502b248f75162b663c4d5"
+  },
+  {
+    "name": "nested-unicode",
+    "value": {
+      "nested": {
+        "b": 2,
+        "a": 1
+      },
+      "items": [
+        "μ",
+        "x"
+      ]
+    },
+    "canonical": "{\"items\":[\"μ\",\"x\"],\"nested\":{\"a\":1,\"b\":2}}",
+    "sha256": "cea590aedf321b8d89a65241e107e99afeaad8f8161b5d241d63a6e41651d207"
+  },
+  {
+    "name": "revision-record",
+    "value": {
+      "revision": "r1",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+      "active": false
+    },
+    "canonical": "{\"active\":false,\"digest\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"revision\":\"r1\"}",
+    "sha256": "e3e19090cc2197e95166d29ceb56c37adf23359c96fddefe47bfbe89ef039c09"
+  }
+]

@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Mujshanan/CAL/blob/main/CAL-ML-OPT-002/schemas/benchmark_run_manifest.schema.json",
+  "title": "CAL-ML-OPT-002 Benchmark Run Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "specification_version",
+    "source_commit",
+    "test_id",
+    "fixture_version",
+    "runtime",
+    "inputs",
+    "realized_state",
+    "solver",
+    "checker",
+    "ground_truth",
+    "cal_decision",
+    "artifacts"
+  ],
+  "properties": {
+    "specification_version": {
+      "const": "0.1.0"
+    },
+    "source_commit": {
+      "type": "string",
+      "minLength": 7
+    },
+    "test_id": {
+      "enum": [
+        "T01",
+        "T02",
+        "T03",
+        "T04",
+        "T05",
+        "T06",
+        "T07",
+        "T08",
+        "T09",
+        "T10"
+      ]
+    },
+    "fixture_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "runtime": {
+      "type": "object",
+      "required": [
+        "platform",
+        "python_or_runtime_version"
+      ],
+      "properties": {
+        "platform": {
+          "type": "string"
+        },
+        "python_or_runtime_version": {
+          "type": "string"
+        },
+        "dependency_lock_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "random_seed": {
+          "type": "integer"
+        }
+      }
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "artifact",
+          "sha256"
+        ],
+        "properties": {
+          "artifact": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      }
+    },
+    "realized_state": {
+      "type": "object",
+      "required": [
+        "geometry_digest",
+        "mesh_digest",
+        "physics_digest",
+        "solver_config_digest"
+      ],
+      "properties": {
+        "geometry_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "mesh_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "physics_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "solver_config_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "closure_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "solver": {
+      "type": "object",
+      "required": [
+        "identity",
+        "version"
+      ],
+      "properties": {
+        "identity": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "checker": {
+      "type": "object",
+      "required": [
+        "identity",
+        "version"
+      ],
+      "properties": {
+        "identity": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "ground_truth": {
+      "enum": [
+        "VALID",
+        "INVALID",
+        "INSUFFICIENT_EVIDENCE"
+      ]
+    },
+    "cal_decision": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "ABSTAIN"
+      ]
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "sha256"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      }
+    }
+  }
+}
