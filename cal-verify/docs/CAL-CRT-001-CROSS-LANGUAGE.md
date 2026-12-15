@@ -53,9 +53,11 @@ strings, booleans, nulls, and unsigned integers to avoid cross-language floating
 point formatting ambiguity.
 
 One frozen valid-transfer vector now exists at `cal-verify/vectors/crt-valid.json`.
-It was authored using Python canonical JSON and a deterministic Ed25519 test key.
+It was authored using Python canonical JSON and deterministic test-only Ed25519 keys
+for the authorization authority and reviewer.
 The Python test recomputes revision, certificate, decision, and authorization hashes,
-verifies the signature, and checks the slack outcome. The Rust test consumes the same
+verifies both the authorization-authority signature and reviewer signature, and checks
+the slack outcome. The Rust test consumes the same
 fixture and checks the same hashes, signature, bindings, and `EligibleForLedgerCommit`
 result. Both tests passed in the dedicated workflow. This is one positive golden
 vector, not comprehensive parity: negative/tamper/replay vectors and a runner that
