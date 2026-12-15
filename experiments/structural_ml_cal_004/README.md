@@ -1,6 +1,6 @@
 # Experiment 004 — Ultra-small ML structural screening with CAL
 
-Status: **reference harness and initial tests added; ML evaluation not yet run**.
+Status: **initial synthetic paired evaluation complete; CI passing**.
 
 ## Objective
 
@@ -137,6 +137,6 @@ CAL PASS is therefore limited to this synthetic envelope and evidence contract. 
 
 ## Initial paired results (synthetic test split)
 
-The first frozen-seed run produced 180 held-out cases: 87 VALID and 93 INVALID under the synthetic response envelope. The ML-only arm produced 1 false-feasible decision (1/93 = 1.08%; one-sided exact 95% upper bound 5.00%). The deterministic-check arm produced 0/93 false PASS (one-sided exact 95% upper bound 3.17%). The CAL arm also produced 0/93 false PASS (same 3.17% upper bound), with 10/10 targeted evidence-tampering and out-of-domain tests meeting their expected FAIL/ABSTAIN outcomes.
+The frozen-seed run (19 unit tests passing) produced 180 held-out cases: 87 VALID and 93 INVALID under the synthetic response envelope. The ML-only arm produced 1 false-feasible decision (1/93 = 1.08%; one-sided exact 95% upper bound 5.00%). The deterministic-check arm produced 0/93 false PASS (one-sided exact 95% upper bound 3.17%). The CAL arm also produced 0/93 false PASS (same 3.17% upper bound), with 10/10 targeted evidence-tampering and out-of-domain tests meeting their expected FAIL/ABSTAIN outcomes.
 
 The deterministic-check and CAL arms have identical classification counts in this initial test: CAL's measured contribution here is evidence-integrity enforcement, not a further reduction in numerical false acceptance beyond the exact check. The 180 cases are synthetic draws from one bounded truss family; these results are not a general false-PASS estimate, structural reliability study, or evidence of code compliance. The test split contains only 93 invalid cases, so the confidence bound remains wide.
