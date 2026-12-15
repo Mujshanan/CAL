@@ -1,7 +1,7 @@
 from fractions import Fraction
 
 from cal_ml_opt_002.lifecycle import Decision, Disposition, assess_revision, decide
-from cal_ml_opt_002.mesh_revision import mesh_component_digests, relocate_mesh
+from cal_ml_opt_002.mesh_revision import check_1d_mesh_admissibility, mesh_component_digests, relocate_mesh
 from cal_ml_opt_002.one_d_checker import check_certificate
 from cal_ml_opt_002.one_d_solver import build_certificate
 
@@ -80,3 +80,21 @@ def test_t02_relocation_cannot_change_connectivity():
         pass
     else:
         raise AssertionError("relocation accepted a changed node set")
+
+
+def test_t02_rejects_hidden_element_degeneracy_after_relocation():
+    proposed = relocate_mesh(reference_mesh(), {
+        "n0": ["0"], "n1": ["3/4"], "n2": ["1/2"], "n3": ["1"]
+    })
+    admissible, reason = check_1d_mesh_admissibility(proposed)
+    assert not admissible
+    assert "nonpositive 1D Jacobian" in reason
+
+
+def test_t02_accepts_positive_jacobians_on_realized_relocation():
+    proposed = relocate_mesh(reference_mesh(), {
+        "n0": ["0"], "n1": ["1/5"], "n2": ["3/4"], "n3": ["1"]
+    })
+    admissible, reason = check_1d_mesh_admissibility(proposed)
+    assert admissible
+    assert "strictly positive" in reason
