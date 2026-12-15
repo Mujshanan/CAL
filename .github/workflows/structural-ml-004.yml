@@ -41,6 +41,10 @@ jobs:
           python experiments/structural_ml_cal_004/evaluate_arms.py \
             --artifact-dir /tmp/cal004-artifacts \
             --output /tmp/cal004-artifacts/arm_metrics.json
+      - name: Run five-seed paired evaluation
+        run: |
+          python experiments/structural_ml_cal_004/evaluate_multiseed.py \
+            --output /tmp/cal004-artifacts/multiseed_metrics.json
       - name: Upload reproducible benchmark artifacts
         uses: actions/upload-artifact@v4
         with:
