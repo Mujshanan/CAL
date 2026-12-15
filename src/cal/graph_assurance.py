@@ -131,7 +131,8 @@ class GraphRunBinding:
                 "required_capabilities": list(binding.required_capabilities),
                 "cal_policy": binding.cal_policy,
             }
-            if any(manifest.get(key) != value for key, value in expected.items()):
+            manifest_data = _thaw_json(manifest)
+            if any(manifest_data.get(key) != value for key, value in expected.items()):
                 raise ValueError(f"node policy binding does not match canonical manifest: {binding.node_id}")
 
     @property
