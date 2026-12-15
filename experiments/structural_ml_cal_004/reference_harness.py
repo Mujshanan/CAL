@@ -141,14 +141,9 @@ def analytical_symmetric_vertical_anchor(case: dict[str, Any]) -> dict[str, floa
     uy = Fy / (2.0 * q * s * s - coupling * coupling / d)
     right_base_ux = -coupling * uy / d
     ux = 0.5 * right_base_ux
-    diagonal_force = Fy * length / (2.0 * H)
-    base_force = Fy * L / (4.0 * H)
     return {
         "apex_displacement_x": ux,
         "apex_displacement_y": uy,
-        "left_diagonal_force": diagonal_force,
-        "right_diagonal_force": diagonal_force,
-        "bottom_chord_force": base_force,
     }
 
 
@@ -158,7 +153,7 @@ def make_case(case_id: str, *, L: float, H: float, A: float, E: float,
 
 
 def generate_cases() -> list[dict[str, Any]]:
-    """Deterministic illustrative corpus; labels are response-limit labels, not code checks."""
+    """Deterministic illustrative reference-response fixtures; no feasibility labels."""
     cases = []
     for i, (L, H, A, E, Fy) in enumerate([
         (6.0, 3.0, 0.004, 200e9, -100e3),
@@ -185,7 +180,7 @@ def build_reference_corpus() -> dict[str, Any]:
             "input_sha256": sha256(case),
             "reference": result,
             "reference_sha256": sha256(result),
-            "ground_truth_label": "VALID",
+            "ground_truth_label": "UNLABELLED_REFERENCE_ONLY",
             "fault_injection": None,
             "domain_status": "IN_DOMAIN",
             "reference_solver_id": SOLVER_ID,
