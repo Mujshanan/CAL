@@ -103,7 +103,7 @@ Implemented in this branch:
 - The harness labels its output `REFERENCE_CORPUS_GENERATED_NOT_ML_EVALUATION`; generated cases are illustrative synthetic fixtures with `UNLABELLED_REFERENCE_ONLY` status, not valid/invalid feasibility labels and not independent validation of a structural ML model.
 
 Remaining work:
-- increase the held-out sample size and repeat across multiple training/data seeds;
+- expand beyond five training/data seeds and 900 pooled held-out cases;
 - add independently sourced or independently generated structural cases beyond this fixed truss family;
 - perform a separate external solver cross-check and a more comprehensive numerical-conditioning study;
 - evaluate runtime and exact-solver fallback cost;
@@ -140,3 +140,18 @@ CAL PASS is therefore limited to this synthetic envelope and evidence contract. 
 The frozen-seed run (19 unit tests passing) produced 180 held-out cases: 87 VALID and 93 INVALID under the synthetic response envelope. The ML-only arm produced 1 false-feasible decision (1/93 = 1.08%; one-sided exact 95% upper bound 5.00%). The deterministic-check arm produced 0/93 false PASS (one-sided exact 95% upper bound 3.17%). The CAL arm also produced 0/93 false PASS (same 3.17% upper bound), with 10/10 targeted evidence-tampering and out-of-domain tests meeting their expected FAIL/ABSTAIN outcomes.
 
 The deterministic-check and CAL arms have identical classification counts in this initial test: CAL's measured contribution here is evidence-integrity enforcement, not a further reduction in numerical false acceptance beyond the exact check. The 180 cases are synthetic draws from one bounded truss family; these results are not a general false-PASS estimate, structural reliability study, or evidence of code compliance. The test split contains only 93 invalid cases, so the confidence bound remains wide.
+
+
+## Five-seed pooled evaluation
+
+CI now repeats the paired experiment over five independent synthetic dataset/training seeds (20261215–20261219), with 180 held-out cases per seed: 900 total cases, comprising 420 VALID and 480 INVALID.
+
+| Arm | False PASS / false-feasible | Denominator | Rate | One-sided exact 95% upper bound |
+|---|---:|---:|---:|---:|
+| ML-only | 5 | 480 invalid | 1.04% | 2.18% |
+| ML + deterministic checks | 0 | 480 invalid | 0% | 0.622% |
+| ML + deterministic checks + CAL | 0 | 480 invalid | 0% | 0.622% |
+
+The ML-only arm also rejected 1 of 420 valid cases (0.24% false-FAIL). The deterministic and CAL arms accepted all 420 valid cases and rejected all 480 invalid cases in this synthetic sample. The ten adversarial evidence tests remain separate targeted contract tests, not part of the 900-case statistical denominator.
+
+This supports a narrow conclusion: in this synthetic benchmark, surrogate-only screening produced five false-feasible decisions, while exact deterministic evaluation eliminated them. CAL matched the exact-check arm numerically and added provenance/tamper enforcement. It does **not** show an additional numerical false-PASS reduction attributable to CAL beyond the exact solver and declared response envelope.
