@@ -230,7 +230,7 @@ def evaluate_arms(artifact_dir: Path) -> dict[str, Any]:
             "expectations_met": adversarial_passed,
         },
         "per_case": per_case,
-        "warning": "Synthetic truss-family benchmark only. CAL re-executes the declared reference solver and validates evidence provenance; this does not establish real-world structural reliability or a general CAL false-PASS rate.",
+        "warning": "Synthetic truss-family benchmark only. CAL validates provenance and challenges direct-stiffness outputs against a separately derived reduced-coordinate analytical solution; this does not establish real-world structural reliability or a general CAL false-PASS rate.",
     }
 
 
