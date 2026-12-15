@@ -23,8 +23,9 @@ class ReferenceHarnessTests(unittest.TestCase):
         for case in generate_cases():
             result = solve_truss(case)
             anchor = analytical_symmetric_vertical_anchor(case)
-            self.assertTrue(math.isclose(result["apex_displacement_x"], 0.0,
-                                         rel_tol=0.0, abs_tol=1e-12))
+            self.assertTrue(math.isclose(result["apex_displacement_x"],
+                                         anchor["apex_displacement_x"],
+                                         rel_tol=1e-9, abs_tol=1e-12))
             self.assertTrue(math.isclose(result["apex_displacement_y"],
                                          anchor["apex_displacement_y"],
                                          rel_tol=1e-9, abs_tol=1e-12))
