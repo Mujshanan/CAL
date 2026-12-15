@@ -132,12 +132,19 @@ def analytical_symmetric_vertical_anchor(case: dict[str, Any]) -> dict[str, floa
         raise ValueError("anchor requires zero horizontal load")
     L, H, A, E, Fy = (float(case[k]) for k in ("L", "H", "A", "E", "Fy"))
     length = math.hypot(0.5 * L, H)
-    # Apex vertical stiffness: 2*(EA/l)*sin(theta)^2.
-    uy = Fy * length**3 / (2.0 * A * E * H**2)
+    # Closed-form reduced system for the asymmetric pin/roller restraints:
+    # free DOFs are right-base ux and apex ux,uy.
+    c, s = (0.5 * L / length), (H / length)
+    q, q_base = (A * E / length), (A * E / L)
+    d = q_base + 0.5 * q * c * c
+    coupling = q * c * s
+    uy = Fy / (2.0 * q * s * s - coupling * coupling / d)
+    right_base_ux = -coupling * uy / d
+    ux = 0.5 * right_base_ux
     diagonal_force = Fy * length / (2.0 * H)
     base_force = Fy * L / (4.0 * H)
     return {
-        "apex_displacement_x": 0.0,
+        "apex_displacement_x": ux,
         "apex_displacement_y": uy,
         "left_diagonal_force": diagonal_force,
         "right_diagonal_force": diagonal_force,
