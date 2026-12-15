@@ -20,7 +20,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install numerical dependency\n        run: python -m pip install --disable-pip-version-check "numpy==2.2.6"\n      - name: Run reference harness tests
+      - name: Install pinned numerical dependency
+        run: python -m pip install --disable-pip-version-check "numpy==2.2.6"
+      - name: Run reference and surrogate tests
         run: |
           python -m unittest discover \
             -s experiments/structural_ml_cal_004 \
@@ -30,6 +32,16 @@ jobs:
         run: |
           python experiments/structural_ml_cal_004/reference_harness.py \
             --output /tmp/reference_corpus.json
-      - name: Train frozen-seed surrogate and evaluate untouched test split\n        run: |\n          python experiments/structural_ml_cal_004/train_surrogate.py \\\n            --out-dir /tmp/cal004-artifacts\n      - name: Upload reproducible benchmark artifacts\n        uses: actions/upload-artifact@v4\n        with:\n          name: cal-structural-ml-004-surrogate\n          path: /tmp/cal004-artifacts/\n          if-no-files-found: error\n      - name: Validate generated corpus
+      - name: Train frozen-seed surrogate and evaluate untouched test split
+        run: |
+          python experiments/structural_ml_cal_004/train_surrogate.py \
+            --out-dir /tmp/cal004-artifacts
+      - name: Upload reproducible benchmark artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cal-structural-ml-004-surrogate
+          path: /tmp/cal004-artifacts/
+          if-no-files-found: error
+      - name: Validate generated corpus
         run: |
           python -c "import json; p=json.load(open('/tmp/reference_corpus.json')); assert p['status']=='REFERENCE_CORPUS_GENERATED_NOT_ML_EVALUATION'; assert len(p['cases']) == 6; print('case_count=', len(p['cases']))"
