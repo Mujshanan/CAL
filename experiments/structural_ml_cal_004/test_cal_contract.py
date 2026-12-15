@@ -1,8 +1,8 @@
 import copy
 import unittest
 
-from cal_contract import build_evidence, verify_evidence
-from reference_harness import sha256
+from cal_contract import analytical_reference, build_evidence, verify_evidence
+from reference_harness import generate_cases, sha256, solve_truss
 
 
 MODEL_HASH = "a" * 64
@@ -35,6 +35,18 @@ class CALContractTests(unittest.TestCase):
             expected_run_id=RUN_ID,
             expected_model_artifact_sha256=MODEL_HASH,
         )
+
+    def test_independent_reduced_solution_matches_direct_stiffness(self):
+        for case in generate_cases():
+            primary = solve_truss(case)
+            independent = analytical_reference(case)
+            self.assertAlmostEqual(primary["apex_displacement_x"],
+                                   independent["apex_displacement_x"], places=11)
+            self.assertAlmostEqual(primary["apex_displacement_y"],
+                                   independent["apex_displacement_y"], places=11)
+            for a, b in zip(primary["member_axial_forces"],
+                            independent["member_axial_forces"]):
+                self.assertAlmostEqual(a, b, places=6)
 
     def test_complete_in_domain_evidence_passes(self):
         case = valid_case()
