@@ -1,0 +1,35 @@
+name: CAL structural ML-004 reference harness
+
+on:
+  push:
+    branches:
+      - experiment/structural-ml-cal-004
+  pull_request:
+    paths:
+      - "experiments/structural_ml_cal_004/**"
+      - ".github/workflows/structural-ml-004.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  reference-harness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run reference harness tests
+        run: |
+          python -m unittest discover \
+            -s experiments/structural_ml_cal_004 \
+            -p "test_*.py" \
+            -v
+      - name: Generate deterministic reference corpus
+        run: |
+          python experiments/structural_ml_cal_004/reference_harness.py \
+            --output /tmp/reference_corpus.json
+      - name: Validate generated corpus
+        run: |
+          python -c "import json; p=json.load(open('/tmp/reference_corpus.json')); assert p['status']=='REFERENCE_CORPUS_GENERATED_NOT_ML_EVALUATION'; assert len(p['cases']) == 6; print('case_count=', len(p['cases']))"
