@@ -1,0 +1,10 @@
+{
+  "schema_version": "cal-crt-negative/1",
+  "base_vector": "crt-valid.json",
+  "mutation": {
+    "field": "authorization_event.signature_b64",
+    "replacement": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+  },
+  "expected": "ABSTAIN_AUTHORIZATION_SIGNATURE_INVALID",
+  "security_property": "A recomputable SHA-256 authorization event hash does not authenticate the authorization authority."
+}
