@@ -57,6 +57,69 @@ def normalized_response(case: dict[str, Any], reference: dict[str, Any]) -> list
     ]
 
 
+def analytical_reference(case: dict[str, Any]) -> dict[str, Any]:
+    """Independent reduced-coordinate solution, not the assembled FEM routine."""
+    L, H, A, E, Fx, Fy = (
+        float(case[k]) for k in ("L", "H", "A", "E", "Fx", "Fy")
+    )
+    length = math.hypot(0.5 * L, H)
+    c, s = 0.5 * L / length, H / length
+    q, qb = A * E / length, A * E / L
+    # Coordinates are [right-support ux, apex ux, apex uy].
+    matrix = [
+        [qb + q*c*c, -q*c*c, q*c*s],
+        [-q*c*c, 2.0*q*c*c, 0.0],
+        [q*c*s, 0.0, 2.0*q*s*s],
+    ]
+    rhs = [0.0, Fx, Fy]
+    # Cramer's rule on the independently derived reduced 3x3 stiffness.
+    def det3(m):
+        return (
+            m[0][0] * (m[1][1]*m[2][2] - m[1][2]*m[2][1])
+            - m[0][1] * (m[1][0]*m[2][2] - m[1][2]*m[2][0])
+            + m[0][2] * (m[1][0]*m[2][1] - m[1][1]*m[2][0])
+        )
+    determinant = det3(matrix)
+    if not math.isfinite(determinant) or abs(determinant) <= 1e-18:
+        raise ValueError("singular reduced analytical stiffness")
+    solution = []
+    for col in range(3):
+        replaced = [row[:] for row in matrix]
+        for row in range(3):
+            replaced[row][col] = rhs[row]
+        solution.append(det3(replaced) / determinant)
+    right_ux, apex_ux, apex_uy = solution
+    axial = [
+        q * (c * apex_ux + s * apex_uy),
+        q * (c * right_ux - c * apex_ux + s * apex_uy),
+        qb * right_ux,
+    ]
+    return {
+        "apex_displacement_x": apex_ux,
+        "apex_displacement_y": apex_uy,
+        "member_axial_forces": axial,
+    }
+
+
+def _reference_matches(claimed: dict[str, Any], recomputed: dict[str, Any]) -> bool:
+    try:
+        for key in ("apex_displacement_x", "apex_displacement_y"):
+            a, b = float(claimed[key]), float(recomputed[key])
+            if not math.isfinite(a) or not math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-12):
+                return False
+        left = claimed["member_axial_forces"]
+        right = recomputed["member_axial_forces"]
+        if len(left) != 3:
+            return False
+        for a_raw, b_raw in zip(left, right):
+            a, b = float(a_raw), float(b_raw)
+            if not math.isfinite(a) or not math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-8):
+                return False
+        return claimed.get("units") == {"displacement": "m", "force": "N"}
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def exact_response_check(case: dict[str, Any], reference: dict[str, Any]) -> str:
     values = normalized_response(case, reference)
     if not all(math.isfinite(v) for v in values):
@@ -147,12 +210,12 @@ def verify_evidence(
         return {"verdict": "ABSTAIN", "reason": "reference_result_digest_invalid"}
 
     try:
-        recomputed = solve_truss(case)
+        recomputed = analytical_reference(case)
     except Exception:
-        return {"verdict": "ABSTAIN", "reason": "reference_solver_unavailable"}
+        return {"verdict": "ABSTAIN", "reason": "independent_reference_unavailable"}
 
-    if claimed_reference != recomputed:
-        return {"verdict": "FAIL", "reason": "reference_result_mismatch"}
+    if not _reference_matches(claimed_reference, recomputed):
+        return {"verdict": "FAIL", "reason": "independent_reference_mismatch"}
 
     exact_verdict = exact_response_check(case, recomputed)
     if evidence["check_verdict"] != exact_verdict:
