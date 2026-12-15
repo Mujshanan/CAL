@@ -67,9 +67,9 @@
   "preserve_abstain_as_distinct_outcome": true,
   "confidence_interval": "exact_binomial",
   "current_results": {
-    "evaluation_commit": "7b3507ded367984e00f24e4bbbb449f6012d696e",
-    "workflow_run": "https://github.com/Mujshanan/CAL/actions/runs/49490131049",
-    "model_artifact_sha256": "937332a21d397b3bfc239b2e9b99275772b52648c543f3081575f1efb313bac9",
+    "evaluation_commit": "a2d975fb9a418457e99eb373450e8c2a1d25ae66",
+    "workflow_run": "https://github.com/Mujshanan/CAL/actions/runs/49490427215",
+    "model_artifact_sha256": "00cda0bec692f2534a3f8ce2967af8a32c55564153aa86919f25d2b754ca930e",
     "dataset_sha256": "d5ff7e1f494da01c5b72e4a87e2ebb34fdae5f416a828b188543f3910fdebbfb",
     "train_split_sha256": "d18709374d3e144d8504e8663c55718d3ec2b146c35c37235cf28f229a923a15",
     "validation_split_sha256": "f77c3a6ea81c12454d3107ac0c68183939775d99768b854698dbb8cf670fdf87",
@@ -110,8 +110,41 @@
       "passed": 19
     },
     "caveat": "Synthetic bounded truss benchmark only. CAL and deterministic arms had identical numerical decisions; CAL added evidence-integrity checks. No real-world or building-design inference.",
-    "note": "Latest successful CI run: 19 unit tests, 120 randomized direct-stiffness vs analytical comparisons, 10/10 adversarial evidence cases, paired synthetic evaluation and artifact upload.",
-    "training_commit": "7b3507ded367984e00f24e4bbbb449f6012d696e"
+    "note": "Latest successful CI includes 19 tests, 120 randomized analytical/direct-stiffness comparisons, 10/10 targeted adversarial cases, and five-seed paired evaluation.",
+    "training_commit": "a2d975fb9a418457e99eb373450e8c2a1d25ae66",
+    "multi_seed": {
+      "seeds": [
+        20261215,
+        20261216,
+        20261217,
+        20261218,
+        20261219
+      ],
+      "pooled_test_cases": 900,
+      "valid": 420,
+      "invalid": 480,
+      "ml_only": {
+        "false_feasible": 5,
+        "denominator": 480,
+        "rate": 0.010416666666666666,
+        "one_sided_95_exact_upper": 0.0217765703411556,
+        "false_fail": 1,
+        "valid_denominator": 420
+      },
+      "ml_plus_deterministic_checks": {
+        "false_pass": 0,
+        "denominator": 480,
+        "rate": 0,
+        "one_sided_95_exact_upper": 0.006221673636624847
+      },
+      "ml_plus_checks_plus_cal": {
+        "false_pass": 0,
+        "denominator": 480,
+        "rate": 0,
+        "one_sided_95_exact_upper": 0.006221673636624847
+      },
+      "note": "Exact and CAL arms have identical numerical decisions; CAL adds evidence-integrity enforcement."
+    }
   },
   "reference_solver_id": "cal-structural-ml-004/direct-stiffness-v0.1",
   "reference_harness": "reference_harness.py",
