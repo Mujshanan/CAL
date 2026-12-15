@@ -45,3 +45,11 @@ PR-head workflow [#49642830163](https://github.com/Mujshanan/CAL/actions/runs/49
 - **Release approval:** not granted.
 
 PR #28 is merged. Keep the package unreleased until the remaining ownership/provenance, naming, hash-locked dependency, independent operational-security and production threat-model gates are resolved. Do not tag, publish or describe this candidate as production-certified.
+
+
+## Mainline feature integrations — 2026-12-15
+
+- PR #29 merged revision-bound engineering evidence contracts at `efc2d01ac55ca916d7ac5b30ca1aa51696732ef3`. CI run #49646356155 passed Python 3.11/3.12 tests, wheel/SBOM, lint and Tessera sidecar compatibility.
+- PR #30 merged the Tessera graph assurance envelope at `74126f5e71f67c875535c9495b96032aeb86af10`. Final CI run #49647432337 passed after two validation fixes: immutable mapping/list representations are normalized before canonical hashing, and the tests compare against a JSON-compatible source snapshot.
+- PR #31 merged the bounded agent execution runtime at `180fdc2d1348afd0d236b5ee1fd40a5dac5aff04`. CI run #49647643385 passed Python 3.11/3.12, wheel/SBOM, lint and Tessera sidecar compatibility. The runtime now reuses CAL's canonical Verdict and hashing functions rather than defining a parallel verdict identity.
+- The three integrations are software contracts and policy helpers. They do not independently authenticate verifier identities, validate engineering assumptions, prove FEM correctness, certify structural safety or confer EoR approval. The full Tessera graph admit/execute/verify vertical slice remains unimplemented.
