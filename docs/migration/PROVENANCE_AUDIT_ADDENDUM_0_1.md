@@ -23,7 +23,7 @@ The candidate includes the post-snapshot changes listed in `EXTRACTION_PROVENANC
 
 The CAL CI compatibility job now pins Tessera main at `ec0c325eadd190c8de75ca355083efd720aea121`, which includes merged Tessera PRs #70–#73 and the updated repository status. The pinned commit's `tests/test_cal_structural_integration.py` exists. Tessera CI run [#49640969241](https://github.com/Mujshanan/Tessera/actions/runs/49640969241) passed its Python tests on that commit.
 
-PR-head workflow [#49642830163](https://github.com/Mujshanan/CAL/actions/runs/49642830163) passed on the final PR head before merge: Python 3.11/3.12 tests, wheel build/install, Ruff, SBOM generation/upload and the pinned Tessera sidecar integration job. The merge commit also triggered a fresh main-branch CI run; its result is tracked separately and should be checked before treating mainline CI as green.
+PR-head workflow [#49642830163](https://github.com/Mujshanan/CAL/actions/runs/49642830163) passed on the final PR head before merge: Python 3.11/3.12 tests, wheel build/install, Ruff, SBOM generation/upload and the pinned Tessera sidecar integration job. Post-merge main CI run [#49643066831](https://github.com/Mujshanan/CAL/actions/runs/49643066831) completed successfully on merge commit `570eb53a159a90c89c702b7e32c77da3da02fca3`.
 
 ## Findings requiring follow-up
 
