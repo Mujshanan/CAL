@@ -40,10 +40,11 @@ ledger durability. These are not smuggled into the theorem as proved facts.
 
 The function returns `EligibleForLedgerCommit`, not `PASS`. This is deliberate:
 the current SQLite evidence-ledger implementation lives in the broader MovingSpace
-CAL kernel. The Rust CRT module does not pretend it has committed a durable event.
-The caller must complete durable ledger append, verify the complete ledger chain,
-read back the exact transfer event, and only then may the release boundary accept
-the transferred certificate.
+CAL kernel. The Rust CRT module does not pretend it has committed a durable event or consumed a
+single-use certificate. The caller must atomically reject any prior accepted use of the
+source certificate or decision, append the durable ledger event, verify the complete
+ledger chain, read back the exact transfer event, and only then may the release boundary
+accept the transferred certificate.
 
 ## Canonical hash compatibility
 
@@ -53,11 +54,11 @@ sorted object map and compact UTF-8 serialization. CRT payloads are restricted t
 strings, booleans, nulls, and unsigned integers to avoid cross-language floating
 point formatting ambiguity.
 
-One frozen valid-transfer vector exists at `cal-verify/vectors/crt-valid.json`, and a
+A frozen valid-transfer vector exists at `cal-verify/vectors/crt-valid.json`, and a
 negative forged-authority-signature mutation vector exists at
-`cal-verify/vectors/crt-forged-authority.json`.
-It was authored using Python canonical JSON and deterministic test-only Ed25519 keys
-for the authorization authority and reviewer.
+`cal-verify/vectors/crt-forged-authority.json`. The positive vector was authored using
+Python canonical JSON and deterministic test-only Ed25519 keys for the authorization
+authority and reviewer.
 The Python test recomputes revision, certificate, decision, and authorization hashes,
 verifies both the authorization-authority signature and reviewer signature, and checks
 the slack outcome. The Rust test consumes the same
@@ -74,9 +75,10 @@ code across both runtimes remain required.
    tampering, wrong reviewer keys, self-approval, changed requirements, replay, and
    slack-exhaustion cases; the valid transfer and forged-authority-signature vectors
    are now shared across both runtimes.
-The MovingSpace Python guard already enforces single-use source-certificate and
-CRT-decision identities against its verified ledger; the Rust/sidecar release boundary
-must implement the equivalent ledger-closed check.
+   The MovingSpace Python guard already enforces single-use source-certificate and
+   CRT-decision identities using a verified pre-check plus atomic SQLite
+   `BEGIN IMMEDIATE` append-once; the Rust/sidecar release boundary must implement the
+   equivalent ledger-closed check.
 3. A Rust-side durable ledger receipt verifier or a supervised CAL sidecar protocol
    that cryptographically binds the Rust eligibility result to the ledger-closed
    transfer event.
