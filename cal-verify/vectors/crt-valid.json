@@ -1,0 +1,67 @@
+{
+  "schema_version": "cal-crt/1",
+  "source": {
+    "project_id": "project-crt-vector-01",
+    "revision_id": "R1",
+    "parent_state_hash": null,
+    "requirements_hash": "406e9e24f8d16c498cbb05e2c2fe51d7a2444bfa7f10c31ef93ab7fb72d7537a",
+    "physical_state_hash": "41d54b54efd10dae470439c472407790cb9e8507113862f5ac07fbabfb2d9fdc",
+    "computational_state_hash": "4011bd976ccc4113dcb24015bed33e2a73f6cb086aa0851d67508d28de2cf554"
+  },
+  "target": {
+    "project_id": "project-crt-vector-01",
+    "revision_id": "R2",
+    "parent_state_hash": "1f27db088bfa8af4936fa9f496b350661e68364d99b5eb256a86f9b4f9a592c7",
+    "requirements_hash": "406e9e24f8d16c498cbb05e2c2fe51d7a2444bfa7f10c31ef93ab7fb72d7537a",
+    "physical_state_hash": "1cefe25e34c86371d8ddd594abc95f1f058c142a05f2e50beefc7c24c95f1951",
+    "computational_state_hash": "bb71518cc68035cc6ef03d8532c11e671c9fedcb83df80c9714b0bafed79c308"
+  },
+  "certificate": {
+    "certificate_id": "CERT-VECTOR-01",
+    "issuer_id": "engineer-A",
+    "project_id": "project-crt-vector-01",
+    "revision_hash": "1f27db088bfa8af4936fa9f496b350661e68364d99b5eb256a86f9b4f9a592c7",
+    "requirements_hash": "406e9e24f8d16c498cbb05e2c2fe51d7a2444bfa7f10c31ef93ab7fb72d7537a",
+    "contract_hash": "4f60ba79cba832dbc098dc5c13aac548152b6ccb60d75ab80f7dff2d91a4cdc3",
+    "evidence_hash": "4894982cd1abbc0de0b3e9bd761ad048452b9ba2c76db8fade2c63bdf7cf94c6",
+    "verdict": "PASS",
+    "remaining_slack_units": 100,
+    "certificate_hash": "3bf5aa15c87a3bf41088b97779b87aaeac9738790cea82388cf854dd33ade476"
+  },
+  "decision": {
+    "decision_id": "CRT-VECTOR-01",
+    "action": "TRANSFER",
+    "source_certificate_hash": "3bf5aa15c87a3bf41088b97779b87aaeac9738790cea82388cf854dd33ade476",
+    "source_revision_hash": "1f27db088bfa8af4936fa9f496b350661e68364d99b5eb256a86f9b4f9a592c7",
+    "target_revision_hash": "158d07d1b66184462a222d5c739bb9659b16f18210057dd32853c02169748a08",
+    "policy_hash": "c09738191fae85f224d111c6948e806c0b1d9f769dc6b77f6af80bb4cc4ca27d",
+    "authorization_event_hash": "3d8df3d59b842b6ea3fe6bd338205f8f82186e67af6c82591b2c8759e1667198",
+    "principal_id": "reviewer-B",
+    "debit_units": 25,
+    "reason": "Independent one-hop transfer review.",
+    "decision_hash": "6796852d8d5a3816609c4223aa87a94357638707cde7e35f25f958b13d35ee9f",
+    "signature_b64": "Rko/urrZXGXJrKuEVUM5RqPD6S0vWEyU/9jLXx7ZK9LXj19YhdbfbucoEE0EXCVlNaORLj10a262l2Kxkpz3CQ=="
+  },
+  "authorization_event": {
+    "sequence": 0,
+    "task_id": "R2",
+    "operation": "certificate_transfer",
+    "input_hash": "268de3027c034a8244da9e5a29aab5b310bf596607dc46cf196a607731b69211",
+    "manifest_hash": "c09738191fae85f224d111c6948e806c0b1d9f769dc6b77f6af80bb4cc4ca27d",
+    "principal_id": "reviewer-B",
+    "action": "TRANSFER",
+    "scope": "certificate:transfer",
+    "authorized": true,
+    "reason": "Exact principal, operation, and scope grant matched.",
+    "previous_event_hash": null,
+    "event_hash": "3d8df3d59b842b6ea3fe6bd338205f8f82186e67af6c82591b2c8759e1667198"
+  },
+  "trusted_public_keys": {
+    "reviewer-B": "ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c"
+  },
+  "expected": {
+    "eligibility": "ELIGIBLE_FOR_LEDGER_COMMIT",
+    "remaining_slack_units": 75,
+    "decision_hash": "6796852d8d5a3816609c4223aa87a94357638707cde7e35f25f958b13d35ee9f"
+  }
+}
