@@ -82,3 +82,24 @@ def mesh_component_digests(mesh: dict[str, Any]) -> dict[str, str]:
         "mesh_geometry": geometry_digest,
         "mesh_state": state_digest,
     }
+
+
+def check_1d_mesh_admissibility(mesh: dict[str, Any]) -> tuple[bool, str]:
+    """Independently check positive 1D element orientation and nonzero length."""
+    try:
+        _validate_mesh(mesh)
+        if any(len(mesh["coordinates"][node_id]) != 1 for node_id in mesh["node_ids"]):
+            return False, "T02 1D checker requires scalar node coordinates"
+        coordinates = {
+            node_id: parse_q(mesh["coordinates"][node_id][0])
+            for node_id in mesh["node_ids"]
+        }
+        for element in mesh["elements"]:
+            if element["type"] != "line2" or len(element["connectivity"]) != 2:
+                return False, "unsupported element type or connectivity for T02"
+            x0, x1 = (coordinates[node] for node in element["connectivity"])
+            if x1 <= x0:
+                return False, f"element {element['element_id']} has nonpositive 1D Jacobian"
+        return True, "all realized 1D element Jacobians are strictly positive"
+    except (KeyError, TypeError, ValueError) as exc:
+        return False, f"mesh is malformed or inadmissible: {exc}"
