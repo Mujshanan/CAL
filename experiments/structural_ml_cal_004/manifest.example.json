@@ -1,7 +1,7 @@
 {
   "benchmark_id": "CAL-STRUCTURAL-ML-004",
   "version": "0.1.0",
-  "status": "SPECIFICATION_ONLY",
+  "status": "REFERENCE_HARNESS_IMPLEMENTED_ML_EVALUATION_PENDING",
   "scope": {
     "structure": "linear_elastic_planar_three_member_truss",
     "intended_predictions": [
@@ -65,5 +65,8 @@
   "metrics_require_denominators": true,
   "preserve_abstain_as_distinct_outcome": true,
   "confidence_interval": "exact_binomial",
-  "current_results": null
+  "current_results": null,
+  "reference_solver_id": "cal-structural-ml-004/direct-stiffness-v0.1",
+  "reference_harness": "reference_harness.py",
+  "test_file": "test_reference_harness.py"
 }
