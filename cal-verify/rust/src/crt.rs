@@ -117,7 +117,9 @@ pub struct AuthorizationEvent {
     pub authorized: bool,
     pub reason: String,
     pub previous_event_hash: Option<String>,
+    pub authority_id: String,
     pub event_hash: String,
+    pub signature_b64: String,
 }
 
 impl AuthorizationEvent {
@@ -134,6 +136,7 @@ impl AuthorizationEvent {
             "authorized": self.authorized,
             "reason": self.reason,
             "previous_event_hash": self.previous_event_hash,
+            "authority_id": self.authority_id,
         })
     }
     pub fn computed_hash(&self) -> String { digest(&self.payload()) }
@@ -167,8 +170,18 @@ fn valid_authorization(
     decision: &Decision,
     certificate: &Certificate,
     target: &Revision,
+    trusted_authority_keys: &BTreeMap<String, [u8; 32]>,
 ) -> bool {
-    event.computed_hash() == event.event_hash
+    let authority_signature_valid = trusted_authority_keys
+        .get(&event.authority_id)
+        .and_then(|key_bytes| VerifyingKey::from_bytes(key_bytes).ok())
+        .and_then(|key| BASE64.decode(&event.signature_b64).ok()
+            .and_then(|bytes| Signature::from_slice(&bytes).ok())
+            .map(|signature| key.verify(event.event_hash.as_bytes(), &signature).is_ok()))
+        .unwrap_or(false);
+
+    authority_signature_valid
+        && event.computed_hash() == event.event_hash
         && event.event_hash == decision.authorization_event_hash
         && event.authorized
         && event.principal_id == decision.principal_id
@@ -199,6 +212,7 @@ pub fn check_transfer(
     decision: &Decision,
     authorization: &AuthorizationEvent,
     trusted_keys: &BTreeMap<String, [u8; 32]>,
+    trusted_authority_keys: &BTreeMap<String, [u8; 32]>,
 ) -> TransferCheck {
     let abstain = |reason| TransferCheck::Abstain(reason);
 
@@ -211,7 +225,7 @@ pub fn check_transfer(
     if !valid_signature(decision, trusted_keys) {
         return abstain("UNTRUSTED_OR_INVALID_REVIEWER_SIGNATURE");
     }
-    if !valid_authorization(authorization, decision, certificate, target) {
+    if !valid_authorization(authorization, decision, certificate, target, trusted_authority_keys) {
         return abstain("AUTHORIZATION_EVENT_INVALID_OR_OUT_OF_SCOPE");
     }
     for hash in [
@@ -297,7 +311,7 @@ mod tests {
             authorized: true, reason: "ok".into(), previous_event_hash: None,
             event_hash: h("auth"),
         };
-        let outcome = check_transfer(&rev, &rev, &cert, &fake, &auth, &keys);
+        let outcome = check_transfer(&rev, &rev, &cert, &fake, &auth, &keys, &BTreeMap::new());
         assert_eq!(outcome, TransferCheck::Abstain("CERTIFICATE_HASH_MISMATCH"));
     }
 
@@ -330,7 +344,7 @@ mod tests {
     fn frozen_python_authored_crt_vector_matches_rust() {
         let fixture: Value = serde_json::from_str(include_str!("../../vectors/crt-valid.json"))
             .expect("frozen CRT fixture");
-        assert_eq!(s(&fixture, "schema_version"), "cal-crt/1");
+        assert_eq!(s(&fixture, "schema_version"), "cal-crt/2");
 
         let sv = &fixture["source"];
         let source = Revision {
@@ -391,7 +405,9 @@ mod tests {
             authorized: av["authorized"].as_bool().expect("authorized"),
             reason: s(av, "reason").into(),
             previous_event_hash: None,
+            authority_id: s(av, "authority_id").into(),
             event_hash: s(av, "event_hash").into(),
+            signature_b64: s(av, "signature_b64").into(),
         };
         let mut keys = BTreeMap::new();
         keys.insert(
@@ -405,11 +421,82 @@ mod tests {
         assert_eq!(decision.computed_hash(), decision.decision_hash);
         assert_eq!(authorization.computed_hash(), authorization.event_hash);
 
-        let result = check_transfer(&source, &target, &certificate, &decision, &authorization, &keys);
+        let mut authority_keys = BTreeMap::new();
+        authority_keys.insert(
+            "cal-authz-01".to_string(),
+            hex32(s(&fixture["trusted_authority_public_keys"], "cal-authz-01")),
+        );
+        let result = check_transfer(
+            &source, &target, &certificate, &decision, &authorization, &keys, &authority_keys
+        );
         assert_eq!(result, TransferCheck::EligibleForLedgerCommit {
             remaining_slack: fixture["expected"]["remaining_slack_units"].as_u64().unwrap(),
             decision_hash: decision.decision_hash,
         });
+    }
+
+    #[test]
+    fn rejects_authorization_event_without_trusted_authority_signature() {
+        let fixture: Value = serde_json::from_str(include_str!("../../vectors/crt-valid.json"))
+            .expect("frozen CRT fixture");
+        let av = &fixture["authorization_event"];
+        let mut event = AuthorizationEvent {
+            sequence: av["sequence"].as_u64().unwrap(),
+            task_id: s(av, "task_id").into(),
+            operation: s(av, "operation").into(),
+            input_hash: s(av, "input_hash").into(),
+            manifest_hash: s(av, "manifest_hash").into(),
+            principal_id: s(av, "principal_id").into(),
+            action: s(av, "action").into(),
+            scope: s(av, "scope").into(),
+            authorized: av["authorized"].as_bool().unwrap(),
+            reason: s(av, "reason").into(),
+            previous_event_hash: None,
+            authority_id: s(av, "authority_id").into(),
+            event_hash: s(av, "event_hash").into(),
+            signature_b64: BASE64.encode([0u8; 64]),
+        };
+        assert_eq!(event.computed_hash(), event.event_hash);
+        let dv = &fixture["decision"];
+        let decision = Decision {
+            decision_id: s(dv, "decision_id").into(), action: s(dv, "action").into(),
+            source_certificate_hash: s(dv, "source_certificate_hash").into(),
+            source_revision_hash: s(dv, "source_revision_hash").into(),
+            target_revision_hash: s(dv, "target_revision_hash").into(),
+            policy_hash: s(dv, "policy_hash").into(),
+            authorization_event_hash: s(dv, "authorization_event_hash").into(),
+            principal_id: s(dv, "principal_id").into(),
+            debit: dv["debit_units"].as_u64().unwrap(), reason: s(dv, "reason").into(),
+            decision_hash: s(dv, "decision_hash").into(),
+            signature_b64: s(dv, "signature_b64").into(),
+        };
+        let mut authority_keys = BTreeMap::new();
+        authority_keys.insert(
+            "cal-authz-01".to_string(),
+            hex32(s(&fixture["trusted_authority_public_keys"], "cal-authz-01")),
+        );
+        assert!(!valid_authorization(
+            &event, &decision,
+            &Certificate {
+                certificate_id: "c".into(), issuer_id: "issuer".into(),
+                project_id: "project-crt-vector-01".into(),
+                revision_hash: s(&fixture["expected"], "source_revision_hash").into(),
+                requirements_hash: s(&fixture["source"], "requirements_hash").into(),
+                contract_hash: s(&fixture["certificate"], "contract_hash").into(),
+                evidence_hash: s(&fixture["certificate"], "evidence_hash").into(),
+                verdict: "PASS".into(), remaining_slack: 100,
+                certificate_hash: s(&fixture["certificate"], "certificate_hash").into(),
+            },
+            &Revision {
+                project_id: s(&fixture["target"], "project_id").into(),
+                revision_id: s(&fixture["target"], "revision_id").into(),
+                parent_state_hash: Some(s(&fixture["target"], "parent_state_hash").into()),
+                requirements_hash: s(&fixture["target"], "requirements_hash").into(),
+                physical_state_hash: s(&fixture["target"], "physical_state_hash").into(),
+                computational_state_hash: s(&fixture["target"], "computational_state_hash").into(),
+            },
+            &authority_keys
+        ));
     }
 
 }
