@@ -1,7 +1,7 @@
 {
   "benchmark_id": "CAL-STRUCTURAL-ML-004",
   "version": "0.1.0",
-  "status": "REFERENCE_HARNESS_IMPLEMENTED_ML_EVALUATION_PENDING",
+  "status": "SURROGATE_IMPLEMENTED_HELDOUT_EVALUATION_PENDING_CI",
   "scope": {
     "structure": "linear_elastic_planar_three_member_truss",
     "intended_predictions": [
@@ -70,5 +70,56 @@
   "reference_harness": "reference_harness.py",
   "test_file": "test_reference_harness.py",
   "reference_corpus_label": "UNLABELLED_REFERENCE_ONLY",
-  "note": "The generated six-case corpus contains reference responses only; it does not assign engineering feasibility labels."
+  "note": "Reference responses and surrogate regression are synthetic. No feasibility labels, three-arm decision comparison, or CAL false-PASS measurement yet.",
+  "surrogate": {
+    "model_id": "mlp-3x10x5-tanh-v0.1",
+    "architecture": [
+      3,
+      10,
+      5
+    ],
+    "activation": "tanh_hidden_linear_output",
+    "parameter_count": 95,
+    "input_features": [
+      "L_over_H",
+      "Fx_over_Fref",
+      "Fy_over_Fref"
+    ],
+    "output_features": [
+      "normalized_apex_ux",
+      "normalized_apex_uy",
+      "normalized_left_diagonal_force",
+      "normalized_right_diagonal_force",
+      "normalized_bottom_chord_force"
+    ],
+    "fixed_parameters": {
+      "H_m": 4,
+      "A_m2": 0.005,
+      "E_Pa": 200000000000,
+      "Fref_N": 200000
+    },
+    "domain": {
+      "L_over_H": [
+        0.75,
+        2.5
+      ],
+      "Fx_over_Fref": [
+        -0.75,
+        0.75
+      ],
+      "Fy_over_Fref": [
+        -1,
+        0.25
+      ]
+    },
+    "dataset_count": 1200,
+    "split_ratio": {
+      "train": 0.7,
+      "validation": 0.15,
+      "test": 0.15
+    },
+    "seed": 20261215,
+    "trainer": "train_surrogate.py",
+    "evaluation": "untouched_test_split_regression_only"
+  }
 }
