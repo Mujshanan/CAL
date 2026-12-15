@@ -115,7 +115,12 @@ def _reference_matches(claimed: dict[str, Any], recomputed: dict[str, Any]) -> b
             a, b = float(a_raw), float(b_raw)
             if not math.isfinite(a) or not math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-8):
                 return False
-        return claimed.get("units") == {"displacement": "m", "force": "N"}
+        if claimed.get("solver_id") != SOLVER_ID:
+            return False
+        if claimed.get("units") != {"displacement": "m", "force": "N"}:
+            return False
+        residual = float(claimed["free_dof_residual_inf"])
+        return math.isfinite(residual) and residual >= 0.0
     except (KeyError, TypeError, ValueError):
         return False
 
@@ -203,10 +208,14 @@ def verify_evidence(
         return {"verdict": "ABSTAIN", "reason": "solver_execution_unverified"}
 
     claimed_reference = evidence["reference_result"]
-    if (
-        not isinstance(claimed_reference, dict)
-        or evidence["reference_result_sha256"] != sha256(claimed_reference)
-    ):
+    try:
+        reference_digest_valid = (
+            isinstance(claimed_reference, dict)
+            and evidence["reference_result_sha256"] == sha256(claimed_reference)
+        )
+    except (TypeError, ValueError):
+        reference_digest_valid = False
+    if not reference_digest_valid:
         return {"verdict": "ABSTAIN", "reason": "reference_result_digest_invalid"}
 
     try:
