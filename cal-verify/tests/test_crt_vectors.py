@@ -37,7 +37,7 @@ def test_python_authored_crt_vector_hashes_and_signature_are_valid():
                          if k not in {"decision_hash", "signature_b64"}}
     assert canonical_hash(decision_payload) == decision["decision_hash"]
 
-    auth_payload = {k: v for k, v in authorization.items() if k != "event_hash"}
+    auth_payload = {k: v for k, v in authorization.items()\n                    if k not in {"event_hash", "signature_b64"}}
     assert canonical_hash(auth_payload) == authorization["event_hash"]
 
     auth_input = canonical_hash({
@@ -47,6 +47,16 @@ def test_python_authored_crt_vector_hashes_and_signature_are_valid():
         "debit_units": decision["debit_units"],
     })
     assert auth_input == authorization["input_hash"]
+
+    authority_public_key = bytes.fromhex(
+        vector["trusted_authority_public_keys"]["cal-authz-01"]
+    )
+    authority_signature = base64.b64decode(
+        authorization["signature_b64"], validate=True
+    )
+    Ed25519PublicKey.from_public_bytes(authority_public_key).verify(
+        authority_signature, authorization["event_hash"].encode("ascii")
+    )
 
     public_key = bytes.fromhex(vector["trusted_public_keys"]["reviewer-B"])
     signature = base64.b64decode(decision["signature_b64"], validate=True)
