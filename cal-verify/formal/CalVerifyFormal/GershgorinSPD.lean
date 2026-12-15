@@ -3,14 +3,15 @@ import Mathlib
 /-!
 # CAL-VERIFY-FORMAL-002 — Gershgorin/SPD bridge
 
-This module isolates the coercivity implication needed by the eventual
-Gershgorin proof.  A strictly positive lower bound on the quadratic form
-implies positive definiteness.  The row-diagonal-dominance argument that
-constructs this lower bound is deliberately not assumed to have been proved
-here; it is the next proof obligation in this milestone.
+This module proves two related implications for real Hermitian matrices:
+a uniform quadratic-form coercivity certificate implies positive
+definiteness, and strict row diagonal dominance implies positive
+definiteness via Mathlib's Gershgorin eigenvalue bound.
 
-This boundary is intentional: the theorem below does not claim that
-strict diagonal dominance alone has already been formalized.
+The strict diagonal-dominance theorem is a spectral proof. It does not yet
+construct the explicit uniform coercivity margin used by
+QuadraticCoercivityCertificate; that stronger quantitative bridge remains
+a separate possible refinement.
 -/
 
 namespace CALVerifyFormal
