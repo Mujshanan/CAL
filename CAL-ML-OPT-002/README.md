@@ -17,6 +17,9 @@ This is an **adversarial assurance and certificate-lifecycle benchmark**, not a 
 - [Normative benchmark specification](SPECIFICATION.md)
 - [Threat model and trust boundaries](threat_model.md)
 - [Certificate and revision-closure contract](certificate_contract.md)
+- [Certificate JSON Schema](schemas/certificate.schema.json)
+- [Revision-closure JSON Schema](schemas/revision_closure.schema.json)
+- [Benchmark-run manifest JSON Schema](schemas/benchmark_run_manifest.schema.json)
 
 ## Governing principle
 
