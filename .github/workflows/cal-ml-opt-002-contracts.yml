@@ -43,4 +43,4 @@ jobs:
         with:
           cache: false
       - name: Run Rust canonicalization parity tests
-        run: cargo test --locked
+        run: cargo test
