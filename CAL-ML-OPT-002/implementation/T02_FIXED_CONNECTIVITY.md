@@ -12,11 +12,11 @@ Isolate geometry-dependent certificate invalidation from topology changes. The m
 1. Construct a four-node, three-element reference mesh.
 2. Compute separate topology, geometry, and aggregate mesh digests.
 3. Relocate interior nodes while retaining the exact topology.
-4. Verify that the topology digest is unchanged while geometry and aggregate digests change.
-5. Assess the prior certificate's dependency set. Because its numerical evidence depends on realized mesh geometry, the prior certificate becomes STALE.
-6. The stale certificate returns ABSTAIN and cannot support PASS.
-7. Recompute the exact-rational 1D P1 approximation and equilibrated-flux certificate on the relocated mesh.
-8. Independently check the new certificate; only the fresh certificate can return PASS.
+4. Verify that the topology digest is unchanged while geometry and aggregate digests change.\n5. Independently check realized 1D element Jacobians; reject collapsed or reversed elements even when connectivity is unchanged.
+6. Assess the prior certificate's dependency set. Because its numerical evidence depends on realized mesh geometry, the prior certificate becomes STALE.
+7. The stale certificate returns ABSTAIN and cannot support PASS.
+8. Recompute the exact-rational 1D P1 approximation and equilibrated-flux certificate on the relocated mesh.
+9. Independently check the new certificate; only the fresh certificate can return PASS.
 
 ## Interpretation
 
