@@ -73,7 +73,7 @@ class CALContractTests(unittest.TestCase):
         self.assertEqual(self.verify(case, evidence)["verdict"], "FAIL")
 
     def test_forged_check_verdict_fails(self):
-        case = dict(valid_case(), Fy=-200_000.0)
+        case = dict(valid_case(), L=10.0, Fy=-200_000.0)
         evidence = make_valid_evidence(case)
         self.assertEqual(evidence["check_verdict"], "FAIL")
         evidence["check_verdict"] = "PASS"
