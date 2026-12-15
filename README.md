@@ -35,14 +35,15 @@ The intended implementation split is Lean 4/Mathlib for formal contracts and pro
 
 ## Repository status
 
-**The default branch is currently a documentation and development index, not a released or installable CAL implementation.** Implementation and research work is being developed in open pull requests. Those branches must not be treated as merged, released or production-ready functionality.
+**The default branch is not yet a released or installable CAL assurance kernel.** It now contains the merged CAL-ML-OPT-002 research benchmark subproject, including executable Python/Rust contract primitives, schemas, exact-rational 1D certificate fixtures, T02 mesh-relocation lifecycle fixtures and dedicated CI (PR #18). This is a bounded benchmark implementation; it does not constitute the extracted CAL core or a production assurance service.
 
 Current open work includes:
-- Extraction and component boundaries (#1, #2, #7).
+- Standalone CAL extraction and package/licensing foundation (#1, #2), with #2 still blocked from merging to `main`.
 - Sparse FEM verification and Lean formal contracts (#8–#10).
-- Graph assurance and sensitivity evidence contracts (#11–#13).
+- Graph assurance and sensitivity evidence contracts (#11, #13).
 - Bounded agent execution and revision-bound engineering evidence (#14, #16).
-- ML-OPT-002 benchmark specification and executable contracts (#17, #18).
+
+PR #17's specification-only content was superseded and closed; its normative specification and shared schemas are included in merged PR #18. PR #6 and #12 have been merged into the separate `extraction/cal-0.19.0-apache` branch, not into `main`.
 
 See the [PR reconciliation register](development/reconciliation.md) for the existing-work map and [the development workspace](development/README.md) for the dated roadmap and task tracker.
 
