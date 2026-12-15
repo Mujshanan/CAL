@@ -501,4 +501,30 @@ mod tests {
         ));
     }
 
+    #[test]
+    fn negative_forged_authority_signature_vector_is_rejected() {
+        let base: Value = serde_json::from_str(include_str!("../../vectors/crt-valid.json"))
+            .expect("base CRT vector");
+        let negative: Value = serde_json::from_str(
+            include_str!("../../vectors/crt-forged-authority.json")
+        ).expect("negative CRT vector");
+        assert_eq!(s(&negative, "schema_version"), "cal-crt-negative/1");
+
+        let authorization = &base["authorization_event"];
+        let mut unsigned = authorization.clone();
+        let object = unsigned.as_object_mut().expect("authorization object");
+        object.remove("event_hash");
+        object.remove("signature_b64");
+        assert_eq!(digest(&unsigned), s(authorization, "event_hash"));
+
+        let authority_id = s(authorization, "authority_id");
+        let public_key = hex32(s(&base["trusted_authority_public_keys"], authority_id));
+        let key = VerifyingKey::from_bytes(&public_key).expect("trusted authority key");
+        let forged_signature = BASE64.decode(
+            s(&negative["mutation"], "replacement")
+        ).expect("forged signature bytes");
+        let signature = Signature::from_slice(&forged_signature).expect("signature shape");
+        assert!(key.verify(s(authorization, "event_hash").as_bytes(), &signature).is_err());
+    }
+
 }
