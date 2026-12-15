@@ -20,7 +20,7 @@ The reference solver and engineering checks must be identical across arms. Repor
 ## Benchmark v0.1 scope
 
 Start with a small, linear-elastic, planar three-member truss. This is a software-assurance benchmark, not a building-design validation.
-- Geometry, section areas, elastic moduli, supports, and nodal loads are explicit inputs.
+- Geometry, section areas, elastic moduli, supports, and nodal loads are explicit inputs. The harness currently fixes the left base node in x/y and restrains the right base node in y (right-base x and both apex DOFs are free).
 - The reference response is computed by a deterministic direct-stiffness implementation.
 - An independent reference implementation or analytically solvable anchor cases must challenge the primary solver.
 - The ML model predicts declared response quantities only (initially apex displacements and member axial forces).
@@ -100,12 +100,12 @@ Do not claim CAL reduces false PASS until:
 Implemented in this branch:
 - `reference_harness.py`: standard-library-only direct-stiffness solver for the declared three-member truss, canonical JSON hashing, deterministic six-case reference corpus generation, free-DOF equilibrium residual check, and a closed-form symmetric vertical-load anchor.
 - `test_reference_harness.py`: repeatability, analytical-anchor, equilibrium, horizontal-load, and invalid-input tests.
-- The harness labels its output `REFERENCE_CORPUS_GENERATED_NOT_ML_EVALUATION`; generated cases are illustrative synthetic fixtures, not independent validation of a structural ML model.
+- The harness labels its output `REFERENCE_CORPUS_GENERATED_NOT_ML_EVALUATION`; generated cases are illustrative synthetic fixtures with `UNLABELLED_REFERENCE_ONLY` status, not valid/invalid feasibility labels and not independent validation of a structural ML model.
 
 Not yet implemented or measured:
 - compact ML model and frozen train/validation/test splits;
 - adversarial case corpus and CAL evidence-verification arm;
 - paired three-arm runs, false-PASS/false-feasible rates, confidence intervals, runtime or speedup;
-- external independent solver cross-check beyond the analytical symmetric-load anchor.
+- external independent solver cross-check beyond the analytical pin/roller displacement anchor; feasibility limits and valid/invalid labels.
 
 No structural safety or building-design claim is supported by this stage.
