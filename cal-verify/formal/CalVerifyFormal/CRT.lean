@@ -35,6 +35,7 @@ structure Decision where
   sourceRevisionHash : String
   targetRevisionHash : String
   reviewerId : String
+  authorityId : String
   actionTransfer : Bool
   debit : Nat
 
@@ -56,6 +57,7 @@ def TransferEligible
   decision.sourceRevisionHash = source.stateHash ∧
   decision.targetRevisionHash = target.stateHash ∧
   decision.reviewerId ≠ cert.issuerId ∧
+  decision.authorityId ≠ decision.reviewerId ∧
   decision.actionTransfer = true ∧
   0 < decision.debit ∧
   decision.debit ≤ cert.remainingSlack
@@ -99,10 +101,11 @@ theorem eligible_transfer_invariants
     (h : TransferEligible source target cert decision certificateHash) :
     target.parentStateHash = some source.stateHash ∧
     target.requirementsHash = source.requirementsHash ∧
+    decision.authorityId ≠ decision.reviewerId ∧
     decision.reviewerId ≠ cert.issuerId ∧
     0 < decision.debit ∧
     decision.debit ≤ cert.remainingSlack := by
   rcases h with ⟨_hPass, _hCertProject, _hTargetProject, _hCertSource,
     hParent, _hCertReq, hTargetReq, _hCertHash, _hSourceHash, _hTargetHash,
-    hReviewer, _hAction, hPositive, hWithin⟩
-  exact ⟨hParent, hTargetReq, hReviewer, hPositive, hWithin⟩
+    hReviewer, hAuthorityReviewer, _hAction, hPositive, hWithin⟩
+  exact ⟨hParent, hTargetReq, hAuthorityReviewer, hReviewer, hPositive, hWithin⟩
