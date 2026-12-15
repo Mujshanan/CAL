@@ -81,12 +81,13 @@ def solve_truss(case: dict[str, Any]) -> dict[str, Any]:
         dx, dy = xj - xi, yj - yi
         length = math.hypot(dx, dy)
         c, s = dx / length, dy / length
-        k = (A * E / length) * (
+        scale_k = A * E / length
+        k = tuple(tuple(scale_k * value for value in row) for row in (
             (c*c, c*s, -c*c, -c*s),
             (c*s, s*s, -c*s, -s*s),
             (-c*c, -c*s, c*c, c*s),
             (-c*s, -s*s, c*s, s*s),
-        )
+        ))
         dofs = (2*ni, 2*ni+1, 2*nj, 2*nj+1)
         for r in range(4):
             for col in range(4):
