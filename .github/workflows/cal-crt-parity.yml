@@ -1,0 +1,56 @@
+name: CAL-CRT-parity
+
+on:
+  push:
+    branches: ["feature/cal-verify-formal-002"]
+    paths:
+      - "cal-verify/rust/**"
+      - "cal-verify/formal/**"
+      - ".github/workflows/cal-crt-parity.yml"
+  pull_request:
+    paths:
+      - "cal-verify/rust/**"
+      - "cal-verify/formal/**"
+      - ".github/workflows/cal-crt-parity.yml"
+  workflow_dispatch:
+
+jobs:
+  rust-crt:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cal-verify/rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test Rust verifier and CRT module
+        run: cargo test --locked
+      - name: Build release verifier
+        run: cargo build --release --locked
+
+  lean-crt:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cal-verify/formal
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          set -euo pipefail
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh
+          sh elan-init.sh -y --default-toolchain none --no-modify-path
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Install pinned Lean toolchain
+        run: |
+          elan toolchain install "$(cat lean-toolchain)"
+          lean --version
+      - name: Resolve Mathlib and build proofs
+        run: |
+          lake update
+          lake exe cache get
+          if grep -R -n -E '\\b(sorry|admit)\\b' --include='*.lean' .; then
+            echo "Unfinished Lean proof found"
+            exit 1
+          fi
+          lake build
