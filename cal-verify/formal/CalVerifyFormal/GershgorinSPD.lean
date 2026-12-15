@@ -53,6 +53,8 @@ theorem coercivity_positive_on_nonzero
 
 end CALVerifyFormal
 
+namespace CALVerifyFormal
+
 /-- Strict row diagonal dominance with positive diagonal entries implies
 positive definiteness for a Hermitian real matrix. The proof applies
 Gershgorin's circle theorem to each real eigenvalue. -/
@@ -80,3 +82,5 @@ theorem posDef_of_strict_diagonal_dominance
     Finset.sum_nonneg fun j hj => abs_nonneg _
   have hinterval := abs_le.mp hkabs
   linarith [hDom k, hsum]
+
+end CALVerifyFormal
