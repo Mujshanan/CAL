@@ -48,3 +48,14 @@ The extraction candidate includes local ledger, anchoring and witness/provider a
 5. Do not merge solely to reduce open-PR count.
 6. Update phase status only after acceptance criteria are evidenced.
 7. Do not release until ownership/provenance, security and package gates are reviewed.
+
+
+## C11–C13 — Engineering evidence, graph binding and bounded agent execution
+
+- [PR #29](https://github.com/Mujshanan/CAL/pull/29) — revision-bound engineering evidence contract, JSON Schema v1, verifier-check binding, self-certification rejection and ABSTAIN > FAIL > PASS. Merged as `efc2d01ac55ca916d7ac5b30ca1aa51696732ef3`; CI run #49646356155 passed.
+- [PR #30](https://github.com/Mujshanan/CAL/pull/30) — Tessera graph assurance envelope over the existing `cal.external-assurance/1` protocol. Reconciliation added recursively immutable snapshots, node-manifest validation, exact result closure and strict return-code/output validation. Merged as `74126f5e71f67c875535c9495b96032aeb86af10`; final CI run #49647432337 passed.
+- [PR #31](https://github.com/Mujshanan/CAL/pull/31) — GHRS–SCALE bounded agent execution contract, budget/retry policy, deterministic enclosure reduction, pre-stamp checks, quarantine and retraining isolation. Reuses CAL's canonical `Verdict`, `canonical_json` and `content_hash`. Merged as `180fdc2d1348afd0d236b5ee1fd40a5dac5aff04`; CI run #49647643385 passed.
+
+**Boundary:** Tessera owns graph compilation, scheduling, adapters and solver dispatch. CAL binds and evaluates evidence through its registered verifier lifecycle. The agent runtime enforces local execution policy but does not cryptographically authenticate agents, prove solver correctness or replace EoR approval. `CERTIFIED` is a computational gate status only. The graph adapter still needs a full Tessera admit/execute/verify integration test before production deployment.
+
+**Action:** Wire the engineering evidence contract into the registered verifier path, then implement the three-member truss vertical slice: Tessera IFC4 normalization → OpenSeesPy producer → independent direct-stiffness reference → revision-bound evidence package → CAL verdict. Require model identity, equilibrium, displacement parity, reaction parity and artifact provenance checks. Keep the verifier identity in the trusted deployment registry.
