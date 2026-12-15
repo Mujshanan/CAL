@@ -5,7 +5,7 @@ permissions:
 
 on:
   push:
-    branches: ["main", "foundation/**", "feature/**"]
+    branches: ["main", "foundation/**", "feature/**", "integration/**"]
   pull_request:
   workflow_dispatch:
 
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           repository: Mujshanan/Tessera
-          ref: 7914f709bcaa877758dc47c6371debb110b69892 # pinned Tessera main at audit time
+          ref: ec0c325eadd190c8de75ca355083efd720aea121 # Tessera main after PRs #70–#73
           path: tessera
           persist-credentials: false
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
