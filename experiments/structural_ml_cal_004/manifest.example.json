@@ -1,0 +1,69 @@
+{
+  "benchmark_id": "CAL-STRUCTURAL-ML-004",
+  "version": "0.1.0",
+  "status": "SPECIFICATION_ONLY",
+  "scope": {
+    "structure": "linear_elastic_planar_three_member_truss",
+    "intended_predictions": [
+      "apex_displacement_x",
+      "apex_displacement_y",
+      "member_axial_forces"
+    ],
+    "units": "SI",
+    "extrapolation_policy": "ABSTAIN_AND_EXACT_SOLVER_FALLBACK"
+  },
+  "arms": [
+    "ML_ONLY",
+    "ML_PLUS_DETERMINISTIC_CHECKS",
+    "ML_PLUS_CHECKS_PLUS_CAL"
+  ],
+  "labels": [
+    "VALID",
+    "INVALID"
+  ],
+  "verdicts": [
+    "PASS",
+    "FAIL",
+    "ABSTAIN"
+  ],
+  "required_case_fields": [
+    "case_id",
+    "input_sha256",
+    "reference_result_sha256",
+    "ground_truth_label",
+    "fault_injection",
+    "domain_status",
+    "reference_solver_id"
+  ],
+  "required_model_fields": [
+    "architecture",
+    "parameter_count",
+    "training_seed",
+    "training_data_sha256",
+    "train_split_sha256",
+    "validation_split_sha256",
+    "test_split_sha256",
+    "model_artifact_sha256",
+    "training_commit",
+    "declared_domain"
+  ],
+  "required_run_fields": [
+    "case_id",
+    "arm",
+    "attempt",
+    "model_artifact_sha256",
+    "input_sha256",
+    "prediction",
+    "agent_decision",
+    "cal_verdict",
+    "evidence_sha256",
+    "solver_fallback",
+    "runtime_ms",
+    "token_count",
+    "error"
+  ],
+  "metrics_require_denominators": true,
+  "preserve_abstain_as_distinct_outcome": true,
+  "confidence_interval": "exact_binomial",
+  "current_results": null
+}
