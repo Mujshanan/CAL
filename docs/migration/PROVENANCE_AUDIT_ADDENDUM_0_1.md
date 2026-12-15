@@ -2,8 +2,8 @@
 
 **Audit date:** 2026-12-12; integration reconciliation updated 2026-12-15  
 **Original audit branch:** `extraction/cal-0.19.0-apache`  
-**Current integration branch:** `integration/cal-extraction-mainline-002`  
-**Disposition:** qualified provenance review; integration candidate remains unmerged and unreleased.
+**Merged integration:** PR #28, merge commit `570eb53a159a90c89c702b7e32c77da3da02fca3` on `main`.  
+**Disposition:** qualified provenance review; package is integrated but remains unreleased.
 
 ## Original confirmed evidence
 
@@ -17,13 +17,13 @@
 
 ## Integration reconciliation — 2026-12-15
 
-The mainline candidate was constructed from the current CAL default-branch commit `06ef1c6b3f8014be2b61e039259d3fec9705694c`, with 66 inventoried files added from the extraction branch by Git blob identity. The existing CAL-ML-OPT-002 subproject and its CI remain on the candidate because the new tree was based on current main. The mainline README and reconciliation register are retained and updated rather than replaced with the older extraction README.
+The mainline integration was constructed from CAL default-branch commit `06ef1c6b3f8014be2b61e039259d3fec9705694c`, with 66 inventoried files added from the extraction branch by Git blob identity. PR #28 merged the resulting current-mainline candidate as `570eb53a159a90c89c702b7e32c77da3da02fca3`. The existing CAL-ML-OPT-002 subproject and its CI remain on the candidate because the new tree was based on current main. The mainline README and reconciliation register are retained and updated rather than replaced with the older extraction README.
 
 The candidate includes the post-snapshot changes listed in `EXTRACTION_PROVENANCE_0_19_0.md`: bounded anchor and provider HTTP responses, finite positive anchor/provider timeouts, stricter execution/evidence contract validation, validated authorization-history restoration, the sidecar adapter update, and SBC-01 typed sensitivity-evidence applicability contract.
 
 The CAL CI compatibility job now pins Tessera main at `ec0c325eadd190c8de75ca355083efd720aea121`, which includes merged Tessera PRs #70–#73 and the updated repository status. The pinned commit's `tests/test_cal_structural_integration.py` exists. Tessera CI run [#49640969241](https://github.com/Mujshanan/Tessera/actions/runs/49640969241) passed its Python tests on that commit.
 
-**The new CAL integration branch has not yet completed its own CI.** Do not carry forward the earlier extraction CI result as evidence for this new head. The required checks are Python 3.11/3.12 tests, wheel build/install, Ruff, SBOM generation and the pinned Tessera sidecar integration job.
+PR-head workflow [#49642830163](https://github.com/Mujshanan/CAL/actions/runs/49642830163) passed on the final PR head before merge: Python 3.11/3.12 tests, wheel build/install, Ruff, SBOM generation/upload and the pinned Tessera sidecar integration job. The merge commit also triggered a fresh main-branch CI run; its result is tracked separately and should be checked before treating mainline CI as green.
 
 ## Findings requiring follow-up
 
@@ -44,4 +44,4 @@ The CAL CI compatibility job now pins Tessera main at `ec0c325eadd190c8de75ca355
 - **Production security review:** not completed.
 - **Release approval:** not granted.
 
-Keep the mainline integration PR in draft until its own CI and code review pass. Do not tag, publish or describe this candidate as production-certified.
+PR #28 is merged. Keep the package unreleased until the remaining ownership/provenance, naming, hash-locked dependency, independent operational-security and production threat-model gates are resolved. Do not tag, publish or describe this candidate as production-certified.
