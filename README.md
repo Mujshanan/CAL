@@ -45,7 +45,7 @@ PR #28 integrated the standalone CAL package onto current mainline while preserv
 - The SBC-01 typed sensitivity-evidence applicability contract. SBC-01 checks scope, validator attestations, provenance and margin obligations; it does **not** prove a sensitivity theorem or certify an engineering design.
 - Package metadata, CI, a development Makefile, API/security/architecture documents and extraction provenance records.
 
-The extraction is now merged into mainline, but it remains an unreleased development baseline. PR-head CI run [#49642830163](https://github.com/Mujshanan/CAL/actions/runs/49642830163) passed Python 3.11 and 3.12 tests, wheel build/install, Ruff, SBOM generation/upload and Tessera sidecar compatibility against pinned Tessera main. This is test evidence for the declared suite, not independent proof of security or engineering correctness.
+The extraction is now merged into mainline, but it remains an unreleased development baseline. PR-head CI run [#49642830163](https://github.com/Mujshanan/CAL/actions/runs/49642830163) and post-merge main CI run [#49643066831](https://github.com/Mujshanan/CAL/actions/runs/49643066831) passed Python 3.11 and 3.12 tests, wheel build/install, Ruff, SBOM generation/upload and Tessera sidecar compatibility against pinned Tessera main. This is test evidence for the declared suite, not independent proof of security or engineering correctness.
 
 ## Ownership and release limitations
 
