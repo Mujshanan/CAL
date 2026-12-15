@@ -49,6 +49,7 @@ from .ledger import (
     EvidenceLedger, LedgerEvent, LedgerVerification, ProcessClosureVerification,
     RunClosureVerification,
 )
+from .graph_assurance import GraphNodeBinding, GraphRunBinding
 from .runtime import RuntimeAttestation, RuntimeFileMeasurement, RuntimeVerification
 from .supervisor import (
     BundleFile, ExecutionBundle, ExecutionReceipt, StagedBundle, SupervisedProcessRunner,
@@ -62,6 +63,7 @@ from .lifecycle import (
 )
 
 __all__ = [
+    "GraphNodeBinding", "GraphRunBinding",
     "EngineeringAdapterIdentity", "EngineeringArtifactRef", "EngineeringEvidencePackage",
     "EngineeringRunBinding", "EngineeringVerificationCheck", "resolve_engineering_verdict",
     "AdapterCapabilities", "AnchorHTTPClient", "AnchorRejected", "AnchorStore",
