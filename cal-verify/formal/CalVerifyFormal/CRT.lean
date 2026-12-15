@@ -77,7 +77,8 @@ theorem transfer_slack_strictly_decreases
     (hPositive : 0 < decision.debit)
     (hWithin : decision.debit ≤ cert.remainingSlack) :
     transferredRemainingSlack cert decision < cert.remainingSlack := by
-  exact Nat.sub_lt (Nat.lt_of_lt_of_le hPositive hWithin) hPositive
+  simp [transferredRemainingSlack]
+  omega
 
 /-- Exact accounting identity: before = debit + after. -/
 theorem transfer_slack_conservation
@@ -100,9 +101,7 @@ theorem eligible_transfer_invariants
     decision.reviewerId ≠ cert.issuerId ∧
     0 < decision.debit ∧
     decision.debit ≤ cert.remainingSlack := by
-  exact ⟨h.2.2.2.2.1, h.2.2.2.2.2.2.1,
-    h.2.2.2.2.2.2.2.2.2.2.1,
-    h.2.2.2.2.2.2.2.2.2.2.2.1,
-    h.2.2.2.2.2.2.2.2.2.2.2.2⟩
-
-end CalVerifyFormal.CRT
+  rcases h with ⟨_hPass, _hCertProject, _hTargetProject, _hCertSource,
+    hParent, _hCertReq, hTargetReq, _hCertHash, _hSourceHash, _hTargetHash,
+    hReviewer, _hAction, hPositive, hWithin⟩
+  exact ⟨hParent, hTargetReq, hReviewer, hPositive, hWithin⟩
