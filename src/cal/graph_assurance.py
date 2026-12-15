@@ -101,7 +101,7 @@ class GraphRunBinding:
             value = getattr(self, name)
             if not isinstance(value, Mapping):
                 raise TypeError(f"{name} must be a mapping")
-            detached = json.loads(canonical_json(dict(value)))
+            detached = json.loads(canonical_json(_thaw_json(value)))
             object.__setattr__(self, name, _freeze_json(detached))
         object.__setattr__(self, "nodes", nodes)
 
