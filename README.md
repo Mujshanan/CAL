@@ -31,21 +31,21 @@ A PASS is scoped to a specific contract, inputs, implementation, policy, verifie
 - **Cryptographic trust governance** — content identity, signed attestations and controlled trust policy, subject to explicit implementation and independent validation.
 - **Formal and numerical verification** — Lean 4/Mathlib for selected mathematical contracts; independent numerical references and adversarial tests for executable implementations.
 
-The intended long-term split is Lean 4/Mathlib for formal contracts and proofs, Rust for a small deterministic verification core, and Python for orchestration and adapters. The extracted CAL package in this integration candidate is Python-first. The separate CAL-ML-OPT-002 benchmark contains its own Python/Rust contract implementation; it is not the Rust implementation of the CAL core.
+The intended long-term split is Lean 4/Mathlib for formal contracts and proofs, Rust for a small deterministic verification core, and Python for orchestration and adapters. The extracted CAL package on the default branch is Python-first. The separate CAL-ML-OPT-002 benchmark contains its own Python/Rust contract implementation; it is not the Rust implementation of the CAL core.
 
 ## Repository and integration status
 
-The default branch contains the merged CAL-ML-OPT-002 research benchmark (PR #18): a bounded specification, schemas, Python/Rust canonicalization contracts, exact-rational 1D certificate fixtures and a T02 mesh-relocation lifecycle fixture. It is not the extracted CAL core or a production assurance service.
+The default branch now contains both the extracted CAL 0.19.0 Python core (merged through PR #28) and the separate CAL-ML-OPT-002 research benchmark (PR #18). The benchmark remains a bounded specification and implementation; it is not the Rust implementation of the CAL core or a production assurance service.
 
-The branch `integration/cal-extraction-mainline-002` prepares the standalone CAL 0.19.0 extraction for mainline review while preserving the existing default-branch benchmark and development records. It adds:
+PR #28 integrated the standalone CAL package onto current mainline while preserving the CAL-ML-OPT-002 benchmark, development records and product identity. The merged package includes:
 
 - The headless Python package under `src/cal/`, including execution contracts, authorization, evidence ledger, lifecycle, anchoring, witnessing and supervised runtime components.
 - The legacy `cal.external_assurance` interface and regression coverage for existing Tessera compatibility.
-- Destination hardening for typed execution/verification records, defensive JSON snapshots, bounded anchor HTTP responses, finite timeout validation and validated authorization-history restoration.
+- Destination hardening for typed execution/verification records, defensive JSON snapshots, bounded anchor/provider HTTP responses, finite positive timeout validation for anchor/provider clients and provider state storage, and validated authorization-history restoration.
 - The SBC-01 typed sensitivity-evidence applicability contract. SBC-01 checks scope, validator attestations, provenance and margin obligations; it does **not** prove a sensitivity theorem or certify an engineering design.
 - Package metadata, CI, a development Makefile, API/security/architecture documents and extraction provenance records.
 
-This is an integration candidate, not a merged or released capability. The new mainline integration PR must pass its own Python 3.11/3.12 tests, wheel build/install, Ruff, SBOM and current Tessera compatibility job. Earlier extraction-branch CI does not substitute for CI on the new integration head.
+The extraction is now merged into mainline, but it remains an unreleased development baseline. PR-head CI run [#49642830163](https://github.com/Mujshanan/CAL/actions/runs/49642830163) passed Python 3.11 and 3.12 tests, wheel build/install, Ruff, SBOM generation/upload and Tessera sidecar compatibility against pinned Tessera main. This is test evidence for the declared suite, not independent proof of security or engineering correctness.
 
 ## Ownership and release limitations
 
@@ -59,7 +59,7 @@ No release, production security certification, secure-host guarantee, WORM stora
 
 Requires Python 3.11 or later.
 
-On the integration branch, install the package and development dependencies:
+On the current mainline, install the package and development dependencies:
 
 ```bash
 python -m pip install -e ".[dev]"
