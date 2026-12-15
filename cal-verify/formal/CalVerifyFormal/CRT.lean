@@ -77,7 +77,7 @@ theorem transfer_slack_strictly_decreases
     (hPositive : 0 < decision.debit)
     (hWithin : decision.debit ≤ cert.remainingSlack) :
     transferredRemainingSlack cert decision < cert.remainingSlack := by
-  simp [transferredRemainingSlack]
+  dsimp [transferredRemainingSlack]
   omega
 
 /-- Exact accounting identity: before = debit + after. -/
@@ -86,7 +86,8 @@ theorem transfer_slack_conservation
     (hWithin : decision.debit ≤ cert.remainingSlack) :
     cert.remainingSlack =
       decision.debit + transferredRemainingSlack cert decision := by
-  simp [transferredRemainingSlack, Nat.add_sub_of_le hWithin]
+  dsimp [transferredRemainingSlack]
+  omega
 
 /-- Eligibility implies one-hop lineage, unchanged requirements, and separation
 of certificate issuer from transfer reviewer. -/
