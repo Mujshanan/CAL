@@ -49,6 +49,7 @@ as first-party changes:
 | `src/cal/contracts.py` | `31a6e784e38937a59e11521d2b383506ddbc50f0` | `c7c2a0635ca477ff7df9ec69fdcbb68887c2b529` | Validate typed status/verdict fields, mapping types, SHA-256 identities and detach caller-owned JSON mappings. |
 | `src/cal/governance.py` | `8cb56ebafaf89ca61dfb8449109c933257983a9a` | `a9d0678ac36c88a007508f3976ada25248878e5b` | Add defensive grants snapshot and validated restoration of authorization event history. |
 | `src/cal/external_assurance.py` | `caef8cd7593a34f7bb2655e62c207e426ad7d7ca` | `5c3dc7f9977031edb4864f42109547c1617a5a42` | Route persisted authorization history through the validated public restoration method. |
+| `src/cal/provider_service.py` | `85be904143585720f7f65560a25210cbc9285b31` | `b648f8430391bb9e04eb4e3110c9eb7255c93923` | Reject non-finite and non-positive SQLite and HTTP timeouts. |
 
 The SBC-01 sensitivity-evidence implementation is additive work from CAL PR #12,
 not part of the historical 0.19.0 source snapshot:
@@ -63,7 +64,9 @@ structural design. The mathematical result and theorem remain owned by
 MovingSpace; CAL validates the supplied typed evidence and trust bindings.
 
 The destination also includes regression tests for authorization restoration,
-SBC-01, generic verdict resolution and direct Tessera sidecar compatibility.
+SBC-01, generic verdict resolution, direct Tessera sidecar compatibility and
+finite positive provider-store/provider-client timeout validation. The current
+provider timeout test blob is `f7a920fcf6aabb9258f5f0f958d3332a10d06cff`.
 The original CAL 0.10.0 external-assurance regression suite remains separately
 preserved.
 
