@@ -99,13 +99,24 @@ Do not claim CAL reduces false PASS until:
 
 Implemented in this branch:
 - `reference_harness.py`: standard-library-only direct-stiffness solver for the declared three-member truss, canonical JSON hashing, deterministic six-case reference corpus generation, free-DOF equilibrium residual check, and a closed-form symmetric vertical-load anchor.
-- `test_reference_harness.py`: repeatability, analytical-anchor, equilibrium, horizontal-load, and invalid-input tests.
+- `test_reference_harness.py`: repeatability, analytical-anchor, equilibrium, horizontal-load, and invalid-input tests.\n- `train_surrogate.py`: deterministic synthetic data generation, 70/15/15 train/validation/test split, and a 95-parameter `3-10-5` tanh MLP response surrogate trained with Adam. The test split is not used for fitting or early stopping.\n- `test_surrogate.py`: parameter-count, split-disjointness, and held-out prediction tests.\n- CI pins NumPy, trains the model with a fixed seed, evaluates the untouched test split, and uploads the dataset, split IDs, model, and training report as a workflow artifact.
 - The harness labels its output `REFERENCE_CORPUS_GENERATED_NOT_ML_EVALUATION`; generated cases are illustrative synthetic fixtures with `UNLABELLED_REFERENCE_ONLY` status, not valid/invalid feasibility labels and not independent validation of a structural ML model.
 
 Not yet implemented or measured:
-- compact ML model and frozen train/validation/test splits;
+- feasibility labels and a decision policy; CAL evidence-verification arm and adversarial corpus;
 - adversarial case corpus and CAL evidence-verification arm;
 - paired three-arm runs, false-PASS/false-feasible rates, confidence intervals, runtime or speedup;
 - external independent solver cross-check beyond the analytical pin/roller displacement anchor; feasibility limits and valid/invalid labels.
 
 No structural safety or building-design claim is supported by this stage.
+
+
+## Surrogate v0.1 definition
+
+- Architecture: 3 inputs → 10 tanh hidden units → 5 linear outputs; 95 trainable parameters including biases.
+- Inputs: (L/H), (F_x/200\,\mathrm{kN}), (F_y/200\,\mathrm{kN}). The benchmark fixes (H=4\,\mathrm{m}), (A=0.005\,\mathrm{m}^2), and (E=200\,\mathrm{GPa}).
+- Outputs: dimensionless apex (u_x,u_y), and the three member axial forces normalized by 200 kN.
+- Sampling domain: (L/H\in[0.75,2.5]), (F_x/200\,\mathrm{kN}\in[-0.75,0.75]), (F_y/200\,\mathrm{kN}\in[-1.0,0.25]).
+- Dataset: 1,200 deterministic synthetic cases; 70/15/15 split, seeded and hashed.
+- Training: fixed seed, Adam, validation-based early stopping. Test data is used only for final regression reporting.
+- This is response regression only. It does not classify structural feasibility, perform code checks, or produce CAL PASS/FAIL/ABSTAIN decisions.
