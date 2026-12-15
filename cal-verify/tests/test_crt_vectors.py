@@ -19,7 +19,7 @@ def canonical_hash(value):
 
 def test_python_authored_crt_vector_hashes_and_signature_are_valid():
     vector = json.loads(FIXTURE.read_text(encoding="utf-8"))
-    assert vector["schema_version"] == "cal-crt/1"
+    assert vector["schema_version"] == "cal-crt/2"
 
     source = vector["source"]
     target = vector["target"]
@@ -37,7 +37,8 @@ def test_python_authored_crt_vector_hashes_and_signature_are_valid():
                          if k not in {"decision_hash", "signature_b64"}}
     assert canonical_hash(decision_payload) == decision["decision_hash"]
 
-    auth_payload = {k: v for k, v in authorization.items()\n                    if k not in {"event_hash", "signature_b64"}}
+    auth_payload = {k: v for k, v in authorization.items()
+                    if k not in {"event_hash", "signature_b64"}}
     assert canonical_hash(auth_payload) == authorization["event_hash"]
 
     auth_input = canonical_hash({
