@@ -99,13 +99,13 @@ Do not claim CAL reduces false PASS until:
 
 Implemented in this branch:
 - `reference_harness.py`: standard-library-only direct-stiffness solver for the declared three-member truss, canonical JSON hashing, deterministic six-case reference corpus generation, free-DOF equilibrium residual check, and a closed-form symmetric vertical-load anchor.
-- `test_reference_harness.py`: repeatability, analytical-anchor, equilibrium, horizontal-load, and invalid-input tests.\n- `train_surrogate.py`: deterministic synthetic data generation, 70/15/15 train/validation/test split, and a 95-parameter `3-10-5` tanh MLP response surrogate trained with Adam. The test split is not used for fitting or early stopping.\n- `test_surrogate.py`: parameter-count, split-disjointness, and held-out prediction tests.\n- CI pins NumPy, trains the model with a fixed seed, evaluates the untouched test split, and uploads the dataset, split IDs, model, and training report as a workflow artifact.
+- `test_reference_harness.py`: repeatability, analytical-anchor, equilibrium, horizontal-load, and invalid-input tests.\n- `train_surrogate.py`: deterministic synthetic data generation, 70/15/15 train/validation/test split, and a 95-parameter `3-10-5` tanh MLP response surrogate trained with Adam. The test split is not used for fitting or early stopping.\n- `test_surrogate.py`: parameter-count, split-disjointness, and held-out prediction tests.\n- `cal_contract.py`: fail-closed evidence verification of run/input/model provenance, prediction digest, exact solver output, and synthetic response-envelope result.\n- `evaluate_arms.py`: paired ML-only, exact-check, and exact-check-plus-CAL evaluation, plus ten evidence-tampering/out-of-domain cases.\n- CI pins NumPy, trains the model with a fixed seed, evaluates the untouched test split, and uploads the dataset, split IDs, model, and training report as a workflow artifact.
 - The harness labels its output `REFERENCE_CORPUS_GENERATED_NOT_ML_EVALUATION`; generated cases are illustrative synthetic fixtures with `UNLABELLED_REFERENCE_ONLY` status, not valid/invalid feasibility labels and not independent validation of a structural ML model.
 
 Not yet implemented or measured:
 - feasibility labels and a decision policy; CAL evidence-verification arm and adversarial corpus;
 - adversarial case corpus and CAL evidence-verification arm;
-- paired three-arm runs, false-PASS/false-feasible rates, confidence intervals, runtime or speedup;
+- broader, independently sourced engineering cases; repeated seeds; external solver cross-checks; and real-world false-PASS/false-feasible rates, confidence intervals, runtime or speedup;
 - external independent solver cross-check beyond the analytical pin/roller displacement anchor; feasibility limits and valid/invalid labels.
 
 No structural safety or building-design claim is supported by this stage.
@@ -120,3 +120,15 @@ No structural safety or building-design claim is supported by this stage.
 - Dataset: 1,200 deterministic synthetic cases; 70/15/15 split, seeded and hashed.
 - Training: fixed seed, Adam, validation-based early stopping. Test data is used only for final regression reporting.
 - This is response regression only. It does not classify structural feasibility, perform code checks, or produce CAL PASS/FAIL/ABSTAIN decisions.
+
+
+## Synthetic response-envelope decision protocol
+
+The prototype envelope is deliberately synthetic: normalized apex displacement magnitude ≤ 1.0 and normalized member axial-force magnitude ≤ 1.25. It creates a reproducible screening label for this toy model family only. These thresholds are not code limits, allowable stresses, serviceability criteria, or a structural design basis.
+
+The three arms are evaluated on the same untouched test cases:
+- ML-only uses the MLP prediction against the synthetic envelope.
+- ML + deterministic checks uses the exact direct-stiffness result.
+- ML + checks + CAL additionally verifies run/input/model provenance, evidence hashes, solver execution, recomputed reference outputs, and check-scope identity.
+
+CAL PASS is therefore limited to this synthetic envelope and evidence contract. It must not be described as design approval or a general structural safety certificate.
