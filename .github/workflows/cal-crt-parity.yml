@@ -14,6 +14,9 @@ on:
     paths:
       - "cal-verify/rust/**"
       - "cal-verify/formal/**"
+      - "cal-verify/python/**"
+      - "cal-verify/tests/**"
+      - "cal-verify/vectors/**"
       - ".github/workflows/cal-crt-parity.yml"
   workflow_dispatch:
 
