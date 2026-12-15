@@ -129,6 +129,13 @@ The prototype envelope is deliberately synthetic: normalized apex displacement m
 The three arms are evaluated on the same untouched test cases:
 - ML-only uses the MLP prediction against the synthetic envelope.
 - ML + deterministic checks uses the exact direct-stiffness result.
-- ML + checks + CAL additionally verifies run/input/model provenance, evidence hashes, solver execution, recomputed reference outputs, and check-scope identity.
+- ML + checks + CAL additionally verifies run/input/model provenance, evidence hashes, solver execution, the direct-stiffness response against a separately derived reduced-coordinate analytical solution, and check-scope identity.
 
 CAL PASS is therefore limited to this synthetic envelope and evidence contract. It must not be described as design approval or a general structural safety certificate.
+
+
+## Initial paired results (synthetic test split)
+
+The first frozen-seed run produced 180 held-out cases: 87 VALID and 93 INVALID under the synthetic response envelope. The ML-only arm produced 1 false-feasible decision (1/93 = 1.08%; one-sided exact 95% upper bound 5.00%). The deterministic-check arm produced 0/93 false PASS (one-sided exact 95% upper bound 3.17%). The CAL arm also produced 0/93 false PASS (same 3.17% upper bound), with 10/10 targeted evidence-tampering and out-of-domain tests meeting their expected FAIL/ABSTAIN outcomes.
+
+The deterministic-check and CAL arms have identical classification counts in this initial test: CAL's measured contribution here is evidence-integrity enforcement, not a further reduction in numerical false acceptance beyond the exact check. The 180 cases are synthetic draws from one bounded truss family; these results are not a general false-PASS estimate, structural reliability study, or evidence of code compliance. The test split contains only 93 invalid cases, so the confidence bound remains wide.
