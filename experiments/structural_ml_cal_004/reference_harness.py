@@ -14,7 +14,7 @@ from typing import Any
 
 SOLVER_ID = "cal-structural-ml-004/direct-stiffness-v0.1"
 DOF_COUNT = 6
-FREE_DOFS = (3, 4, 5)  # right support ux; apex ux, uy
+FREE_DOFS = (2, 4, 5)  # right support ux; apex ux, uy
 ELEMENTS = ((0, 2), (1, 2), (0, 1))
 
 
