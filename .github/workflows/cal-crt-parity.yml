@@ -6,6 +6,9 @@ on:
     paths:
       - "cal-verify/rust/**"
       - "cal-verify/formal/**"
+      - "cal-verify/python/**"
+      - "cal-verify/tests/**"
+      - "cal-verify/vectors/**"
       - ".github/workflows/cal-crt-parity.yml"
   pull_request:
     paths:
@@ -15,6 +18,18 @@ on:
   workflow_dispatch:
 
 jobs:
+  python-crt-vector:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python test dependencies
+        run: python -m pip install pytest cryptography
+      - name: Verify frozen CRT vector independently in Python
+        run: python -m pytest cal-verify/tests/test_crt_vectors.py -q
+
   rust-crt:
     runs-on: ubuntu-latest
     defaults:
