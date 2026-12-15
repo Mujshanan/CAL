@@ -5,7 +5,8 @@ This register distinguishes merged work, branch integrations and release gates. 
 
 ## C1–C2 — Kernel, architecture and contracts
 
-- [PR #2](https://github.com/Mujshanan/CAL/pull/2) — original standalone extraction PR; retained as historical source, now superseded by the current-mainline integration candidate.
+- [PR #2](https://github.com/Mujshanan/CAL/pull/2) — original divergent extraction PR; closed as superseded after preserving its source branch and provenance.
+- [PR #28](https://github.com/Mujshanan/CAL/pull/28) — clean current-mainline extraction integration; open as draft pending its own CI and code review.
 - [PR #6](https://github.com/Mujshanan/CAL/pull/6) — agent-readiness docs; merged into the extraction branch.
 - [PR #17](https://github.com/Mujshanan/CAL/pull/17) — duplicate specification-only work; closed as superseded.
 - [PR #18](https://github.com/Mujshanan/CAL/pull/18) — executable CAL-ML-OPT-002 contracts; merged into `main` as `c838548a0197314bb23d7ba2cfb6308ee854d7ed`.
