@@ -1,7 +1,7 @@
 {
   "benchmark_id": "CAL-STRUCTURAL-ML-004",
   "version": "0.1.0",
-  "status": "SURROGATE_IMPLEMENTED_HELDOUT_EVALUATION_PENDING_CI",
+  "status": "INITIAL_SYNTHETIC_PAIRED_EVALUATION_COMPLETE",
   "scope": {
     "structure": "linear_elastic_planar_three_member_truss",
     "intended_predictions": [
@@ -65,7 +65,51 @@
   "metrics_require_denominators": true,
   "preserve_abstain_as_distinct_outcome": true,
   "confidence_interval": "exact_binomial",
-  "current_results": null,
+  "current_results": {
+    "evaluation_commit": "cc50d7a752b25db849920041d80664c7396e8db3",
+    "workflow_run": "https://github.com/Mujshanan/CAL/actions/runs/49489494405",
+    "model_artifact_sha256": "fba7c3a4b7510b360ee33db510606443eeaef2e9bd7584c121e0dd1acdc472d8",
+    "dataset_sha256": "d5ff7e1f494da01c5b72e4a87e2ebb34fdae5f416a828b188543f3910fdebbfb",
+    "train_split_sha256": "d18709374d3e144d8504e8663c55718d3ec2b146c35c37235cf28f229a923a15",
+    "validation_split_sha256": "f77c3a6ea81c12454d3107ac0c68183939775d99768b854698dbb8cf670fdf87",
+    "test_split_sha256": "5a417162de243a29e9c07cbe5f97c9e15d4f3e86943c4c095eecf3e727001900",
+    "test_case_ids_sha256": "89c05988179cef9302f47563afa0e5d88e58e6a174bb1553cb2141771b47a443",
+    "test_cases": 180,
+    "exact_labels": {
+      "valid": 87,
+      "invalid": 93
+    },
+    "ml_only": {
+      "false_feasible": 1,
+      "invalid_denominator": 93,
+      "false_feasible_rate": 0.010752688172043012,
+      "one_sided_95_exact_upper": 0.0499939783879883,
+      "false_fail": 0,
+      "valid_denominator": 87
+    },
+    "ml_plus_deterministic_checks": {
+      "false_pass": 0,
+      "invalid_denominator": 93,
+      "one_sided_95_exact_upper": 0.03169888899111484,
+      "false_fail": 0,
+      "valid_denominator": 87
+    },
+    "ml_plus_checks_plus_cal": {
+      "false_pass": 0,
+      "invalid_denominator": 93,
+      "one_sided_95_exact_upper": 0.03169888899111484,
+      "false_fail": 0,
+      "valid_denominator": 87
+    },
+    "adversarial_contract_tests": {
+      "passed": 10,
+      "total": 10
+    },
+    "unit_tests": {
+      "passed": 17
+    },
+    "caveat": "Synthetic bounded truss benchmark only. CAL and deterministic arms had identical numerical decisions; CAL added evidence-integrity checks. No real-world or building-design inference."
+  },
   "reference_solver_id": "cal-structural-ml-004/direct-stiffness-v0.1",
   "reference_harness": "reference_harness.py",
   "test_file": "test_reference_harness.py",
