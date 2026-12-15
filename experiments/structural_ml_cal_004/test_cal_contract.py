@@ -2,7 +2,7 @@ import copy
 import unittest
 
 from cal_contract import analytical_reference, build_evidence, verify_evidence
-from reference_harness import generate_cases, sha256, solve_truss
+from reference_harness import generate_cases, sha256, solve_truss\nfrom train_surrogate import generate_dataset
 
 
 MODEL_HASH = "a" * 64
@@ -47,6 +47,26 @@ class CALContractTests(unittest.TestCase):
             for a, b in zip(primary["member_axial_forces"],
                             independent["member_axial_forces"]):
                 self.assertAlmostEqual(a, b, places=6)
+
+    def test_independent_reduced_solution_matches_randomized_domain(self):
+        rows = generate_dataset(count=120, seed=4404)
+        for row in rows:
+            case = row["case"]
+            primary = solve_truss(case)
+            independent = analytical_reference(case)
+            self.assertAlmostEqual(primary["apex_displacement_x"],
+                                   independent["apex_displacement_x"], places=10)
+            self.assertAlmostEqual(primary["apex_displacement_y"],
+                                   independent["apex_displacement_y"], places=10)
+            for a, b in zip(primary["member_axial_forces"],
+                            independent["member_axial_forces"]):
+                self.assertAlmostEqual(a, b, places=5)
+
+    def test_nan_reference_payload_abstains_without_crashing(self):
+        case = valid_case()
+        evidence = make_valid_evidence(case)
+        evidence["reference_result"]["apex_displacement_y"] = float("nan")
+        self.assertEqual(self.verify(case, evidence)["verdict"], "ABSTAIN")
 
     def test_complete_in_domain_evidence_passes(self):
         case = valid_case()
