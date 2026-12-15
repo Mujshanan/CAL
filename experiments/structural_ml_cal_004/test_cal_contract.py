@@ -1,4 +1,3 @@
-import copy
 import unittest
 
 from cal_contract import analytical_reference, build_evidence, verify_evidence
