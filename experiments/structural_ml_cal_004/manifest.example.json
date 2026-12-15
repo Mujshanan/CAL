@@ -121,5 +121,20 @@
     "seed": 20261215,
     "trainer": "train_surrogate.py",
     "evaluation": "untouched_test_split_regression_only"
-  }
+  },
+  "synthetic_response_envelope": {
+    "id": "synthetic-response-envelope-v0.1",
+    "max_abs_normalized_apex_displacement": 1,
+    "max_abs_normalized_member_force": 1.25,
+    "normalization": {
+      "F_ref_N": 200000,
+      "H_m": 4,
+      "A_m2": 0.005,
+      "E_Pa": 200000000000
+    },
+    "note": "Synthetic screening labels only; not code limits or structural design criteria."
+  },
+  "cal_contract": "cal_contract.py",
+  "paired_evaluator": "evaluate_arms.py",
+  "adversarial_contract_cases": 10
 }
