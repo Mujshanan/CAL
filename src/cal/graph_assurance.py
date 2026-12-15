@@ -53,10 +53,10 @@ class GraphNodeBinding:
         if self.cal_policy not in {"required", "exempt"}:
             raise ValueError("cal_policy must be 'required' or 'exempt'")
         capabilities = tuple(self.required_capabilities)
-        if len(set(capabilities)) != len(capabilities):
-            raise ValueError("required_capabilities must be unique")
         if any(not isinstance(value, str) or not value.strip() for value in capabilities):
             raise ValueError("required_capabilities entries must be non-empty")
+        if len(set(capabilities)) != len(capabilities):
+            raise ValueError("required_capabilities must be unique")
         object.__setattr__(self, "required_capabilities", capabilities)
 
     def to_payload(self) -> dict[str, Any]:
@@ -85,13 +85,15 @@ class GraphRunBinding:
     adapter_version: str
 
     def __post_init__(self) -> None:
-        if any(not value.strip() for value in (
+        if any(not isinstance(value, str) or not value.strip() for value in (
             self.project_id, self.revision_id, self.run_id, self.adapter_version
         )):
             raise ValueError("project, revision, run, and adapter identities are required")
         nodes = tuple(self.nodes)
         if not nodes:
             raise ValueError("a graph run must contain at least one node")
+        if not all(isinstance(node, GraphNodeBinding) for node in nodes):
+            raise TypeError("nodes must contain GraphNodeBinding values")
         node_ids = [node.node_id for node in nodes]
         if len(set(node_ids)) != len(node_ids):
             raise ValueError("graph node IDs must be unique")
@@ -180,8 +182,10 @@ class GraphRunBinding:
         verifier: Mapping[str, str],
     ) -> dict[str, Any]:
         """Build a CAL external-assurance admission request; CAL performs admission."""
-        if not request_id.strip():
+        if not isinstance(request_id, str) or not request_id.strip():
             raise ValueError("request_id is required")
+        if not isinstance(version_manifest, Mapping) or not isinstance(artifact_attestation, Mapping) or not isinstance(verifier, Mapping):
+            raise TypeError("version_manifest, artifact_attestation, and verifier must be mappings")
         task = self.task
         execution = {
             "project_id": self.project_id,
@@ -252,6 +256,8 @@ class GraphRunBinding:
             raise ValueError("a failed graph run must identify a non-successful node")
         if return_code is not None and (isinstance(return_code, bool) or not isinstance(return_code, int)):
             raise ValueError("return_code must be an integer or None")
+        if status == "SUCCEEDED" and return_code not in (None, 0):
+            raise ValueError("a successful graph run cannot have a nonzero return_code")
         if not isinstance(outputs, Mapping):
             raise ValueError("outputs must be a mapping")
         output = {
