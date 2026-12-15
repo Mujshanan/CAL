@@ -68,5 +68,7 @@
   "current_results": null,
   "reference_solver_id": "cal-structural-ml-004/direct-stiffness-v0.1",
   "reference_harness": "reference_harness.py",
-  "test_file": "test_reference_harness.py"
+  "test_file": "test_reference_harness.py",
+  "reference_corpus_label": "UNLABELLED_REFERENCE_ONLY",
+  "note": "The generated six-case corpus contains reference responses only; it does not assign engineering feasibility labels."
 }
