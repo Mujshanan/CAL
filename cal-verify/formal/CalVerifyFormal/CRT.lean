@@ -109,3 +109,56 @@ theorem eligible_transfer_invariants
     hParent, _hCertReq, hTargetReq, _hCertHash, _hSourceHash, _hTargetHash,
     hReviewer, hAuthorityReviewer, _hAction, hPositive, hWithin⟩
   exact ⟨hParent, hTargetReq, hAuthorityReviewer, hReviewer, hPositive, hWithin⟩
+
+
+/-- The verified ledger's single-use state, abstracted from its durable storage. -/
+structure LedgerState where
+  consumedCertificateHashes : Finset String
+  consumedDecisionHashes : Finset String
+
+/-- Consume a certificate and CRT decision atomically. A prior use of either
+identity rejects the transition. The durable implementation must refine this
+transition with an atomic append-once operation. -/
+def consumeTransfer
+    (state : LedgerState)
+    (certificateHash decisionHash : String) : Option LedgerState :=
+  if certificateHash ∈ state.consumedCertificateHashes then none
+  else if decisionHash ∈ state.consumedDecisionHashes then none
+  else
+    some {
+      consumedCertificateHashes := insert certificateHash state.consumedCertificateHashes
+      consumedDecisionHashes := insert decisionHash state.consumedDecisionHashes
+    }
+
+/-- A certificate identity already present in the ledger cannot be consumed again. -/
+theorem consumeTransfer_rejects_certificate_replay
+    (state : LedgerState) (certificateHash decisionHash : String)
+    (hUsed : certificateHash ∈ state.consumedCertificateHashes) :
+    consumeTransfer state certificateHash decisionHash = none := by
+  simp [consumeTransfer, hUsed]
+
+/-- A decision identity already present in the ledger cannot be replayed. -/
+theorem consumeTransfer_rejects_decision_replay
+    (state : LedgerState) (certificateHash decisionHash : String)
+    (hUsed : decisionHash ∈ state.consumedDecisionHashes) :
+    consumeTransfer state certificateHash decisionHash = none := by
+  simp [consumeTransfer, hUsed]
+
+/-- A successful atomic consumption records both identities as spent. -/
+theorem consumeTransfer_records_both
+    (state : LedgerState) (certificateHash decisionHash : String)
+    (next : LedgerState)
+    (h : consumeTransfer state certificateHash decisionHash = some next) :
+    certificateHash ∈ next.consumedCertificateHashes ∧
+    decisionHash ∈ next.consumedDecisionHashes := by
+  unfold consumeTransfer at h
+  split at h
+  · contradiction
+  · split at h
+    · contradiction
+    · injection h with hNext
+      subst next
+      simp
+
+
+end CalVerifyFormal.CRT
