@@ -1,5 +1,5 @@
 {
-  "schema_version": "cal-crt/1",
+  "schema_version": "cal-crt/2",
   "source": {
     "project_id": "project-crt-vector-01",
     "revision_id": "R1",
@@ -35,12 +35,12 @@
     "source_revision_hash": "1f27db088bfa8af4936fa9f496b350661e68364d99b5eb256a86f9b4f9a592c7",
     "target_revision_hash": "158d07d1b66184462a222d5c739bb9659b16f18210057dd32853c02169748a08",
     "policy_hash": "c09738191fae85f224d111c6948e806c0b1d9f769dc6b77f6af80bb4cc4ca27d",
-    "authorization_event_hash": "3d8df3d59b842b6ea3fe6bd338205f8f82186e67af6c82591b2c8759e1667198",
+    "authorization_event_hash": "0de8d39ad43a28c969b6da18e034d2d15306ffa2a209cb07b88e84b76119ce6a",
     "principal_id": "reviewer-B",
     "debit_units": 25,
     "reason": "Independent one-hop transfer review.",
-    "decision_hash": "6796852d8d5a3816609c4223aa87a94357638707cde7e35f25f958b13d35ee9f",
-    "signature_b64": "Rko/urrZXGXJrKuEVUM5RqPD6S0vWEyU/9jLXx7ZK9LXj19YhdbfbucoEE0EXCVlNaORLj10a262l2Kxkpz3CQ=="
+    "decision_hash": "65f2967a101012629c29d6ca3c816235309157b17f4d0ed91404ebdc6a383dee",
+    "signature_b64": "fI1MYKw7ggaEiCwA3bQIem/HKa6NI56UGU8UWxoGYXjK/GtPIQVYugzhdijbMYJ6KeW2SU2VAjI8w9xFjR9lDQ=="
   },
   "authorization_event": {
     "sequence": 0,
@@ -54,16 +54,21 @@
     "authorized": true,
     "reason": "Exact principal, operation, and scope grant matched.",
     "previous_event_hash": null,
-    "event_hash": "3d8df3d59b842b6ea3fe6bd338205f8f82186e67af6c82591b2c8759e1667198"
+    "authority_id": "cal-authz-01",
+    "event_hash": "0de8d39ad43a28c969b6da18e034d2d15306ffa2a209cb07b88e84b76119ce6a",
+    "signature_b64": "+/Zi4CMk11AgufV4Tbt+0oh28VemkQ7GbiSQNl4BO164iavt7Hch0UVamsuHIsAN3UcWbuOCA85A/fD/Iy+IDQ=="
   },
   "trusted_public_keys": {
     "reviewer-B": "ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c"
+  },
+  "trusted_authority_public_keys": {
+    "cal-authz-01": "fd1724385aa0c75b64fb78cd602fa1d991fdebf76b13c58ed702eac835e9f618"
   },
   "expected": {
     "eligibility": "ELIGIBLE_FOR_LEDGER_COMMIT",
     "source_revision_hash": "1f27db088bfa8af4936fa9f496b350661e68364d99b5eb256a86f9b4f9a592c7",
     "target_revision_hash": "158d07d1b66184462a222d5c739bb9659b16f18210057dd32853c02169748a08",
     "remaining_slack_units": 75,
-    "decision_hash": "6796852d8d5a3816609c4223aa87a94357638707cde7e35f25f958b13d35ee9f"
+    "decision_hash": "65f2967a101012629c29d6ca3c816235309157b17f4d0ed91404ebdc6a383dee"
   }
 }
