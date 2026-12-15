@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cal.example/schemas/engineering-evidence-v1.schema.json",
+  "title": "CAL Engineering Evidence Package v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "domain", "adapter", "binding", "artifacts", "checks"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "domain": { "type": "string", "minLength": 1 },
+    "adapter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["adapter_id", "adapter_version", "operation", "deterministic"],
+      "properties": {
+        "adapter_id": { "type": "string", "minLength": 1 },
+        "adapter_version": { "type": "string", "minLength": 1 },
+        "operation": { "type": "string", "minLength": 1 },
+        "deterministic": { "type": "boolean" }
+      }
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project_id", "revision_id", "run_id", "model_fingerprint", "input_hash", "configuration_hash"],
+      "properties": {
+        "project_id": { "type": "string", "minLength": 1 },
+        "revision_id": { "type": "string", "minLength": 1 },
+        "run_id": { "type": "string", "minLength": 1 },
+        "model_fingerprint": { "type": "string", "minLength": 1 },
+        "input_hash": { "$ref": "#/$defs/sha256" },
+        "configuration_hash": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "sha256", "size_bytes", "media_type"],
+        "properties": {
+          "role": { "type": "string", "minLength": 1 },
+          "sha256": { "$ref": "#/$defs/sha256" },
+          "size_bytes": { "type": "integer", "minimum": 0 },
+          "media_type": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["check_id", "verifier_id", "verdict", "binding_hash", "reason", "evidence"],
+        "properties": {
+          "check_id": { "type": "string", "minLength": 1 },
+          "verifier_id": { "type": "string", "minLength": 1 },
+          "verdict": { "enum": ["PASS", "FAIL", "ABSTAIN"] },
+          "binding_hash": { "$ref": "#/$defs/sha256" },
+          "reason": { "type": "string", "minLength": 1 },
+          "evidence": { "type": "object" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}
