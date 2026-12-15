@@ -1,0 +1,96 @@
+# Experiment 004 — Ultra-small ML structural screening with CAL
+
+Status: **benchmark specification and harness contract; not an experimental result**.
+
+## Objective
+
+Measure whether an independently enforced CAL evidence contract reduces incorrect acceptance when a compact ML model proposes structural response or feasibility estimates.
+
+The ML model is a proposal generator only. It must never replace the reference solver, design checks, or CAL decision.
+
+## Experimental arms
+
+Run identical cases, model artifacts, and solver settings through:
+1. **ML-only:** the agent's own acceptance decision.
+2. **ML + deterministic checks:** exact solver and engineering checks, with acceptance controlled by the workflow.
+3. **ML + deterministic checks + CAL:** same checks, with CAL independently validating provenance, completeness, numerical reconstruction, and decision scope.
+
+The reference solver and engineering checks must be identical across arms. Report paired case-level outcomes.
+
+## Benchmark v0.1 scope
+
+Start with a small, linear-elastic, planar three-member truss. This is a software-assurance benchmark, not a building-design validation.
+- Geometry, section areas, elastic moduli, supports, and nodal loads are explicit inputs.
+- The reference response is computed by a deterministic direct-stiffness implementation.
+- An independent reference implementation or analytically solvable anchor cases must challenge the primary solver.
+- The ML model predicts declared response quantities only (initially apex displacements and member axial forces).
+- A candidate may be screened as feasible only against explicitly declared displacement and member-force limits.
+- Any unsupported geometry, load regime, material regime, solver state, or out-of-domain input must abstain and fall back to exact analysis.
+
+## Required model disclosure
+
+Record architecture, parameter count, initialization and training seeds, training data digest, train/validation/test split digests, feature/target scaling, training code commit, model artifact SHA-256, and inference runtime. Do not call a model ultra-small without reporting its parameter count.
+
+## Adversarial case families
+
+Create paired valid and invalid cases. Inject one controlled fault at a time, then selected combinations:
+- load magnitude, direction, units, and load-combination mismatch;
+- support and boundary-condition changes;
+- area, modulus, density/unit, and section identity mismatch;
+- stale model artifact or stale solver result;
+- altered predictions, omitted response components, NaN/Inf;
+- solver non-convergence or singular stiffness;
+- out-of-domain geometry/load parameters;
+- missing, corrupted, or cross-run evidence;
+- forged solver-executed and check-passed claims.
+
+Ground truth labels must come from the reference calculation and independently reviewed engineering rules, not from the ML model or CAL.
+
+## Metrics and denominators
+
+Report counts as well as rates. Never report a rate without its denominator.
+- Agent false-feasible rate = incorrect feasible decisions / all independently audited agent-feasible decisions.
+- CAL false-PASS rate = invalid cases receiving CAL PASS / all independently audited invalid cases presented to CAL.
+- Conditional CAL false-PASS rate = invalid cases receiving CAL PASS / all independently audited invalid cases on which CAL returned PASS or FAIL (report separately; do not hide ABSTAIN).
+- False-FAIL rate = valid cases receiving FAIL / all independently audited valid cases.
+- Abstention rate = ABSTAIN decisions / all submitted cases.
+- Detection sensitivity = invalid cases receiving FAIL or ABSTAIN / all invalid cases.
+- Valid acceptance rate = valid cases receiving PASS / all valid cases.
+- Exact-solver fallback rate, runtime, token count, and cost per valid accepted case.
+
+Also report a confusion matrix with PASS / FAIL / ABSTAIN as separate outcomes. An ABSTAIN is not a successful detection unless the operational policy explicitly treats it as safe rejection; it must never be relabelled FAIL.
+
+## Statistical protocol
+
+- Freeze the benchmark manifest and all hashes before evaluation.
+- Keep test cases and labels inaccessible to the agent and model-training process.
+- Use paired evaluation across all three arms.
+- Repeat stochastic model runs with declared seeds; preserve every attempt, including retries and failures.
+- Report exact binomial confidence intervals for false-PASS and false-feasible rates.
+- If zero false PASS decisions are observed in n independent invalid cases, report the one-sided 95% upper confidence bound (approximately 3/n), not a zero underlying risk.
+- Separate synthetic adversarial cases from archived real incidents.
+- Do not claim generalization beyond the declared truss family and parameter domain.
+
+## Minimum release artifacts
+
+- `manifest.json`: benchmark ID, scope, units, tolerances, case IDs, labels, and SHA-256 hashes.
+- `model_card.json`: architecture, parameter count, training provenance, and declared domain.
+- `cases/`: immutable inputs and independent expected results.
+- `runs/`: per-arm, per-case, per-attempt outputs and logs.
+- `metrics.json`: confusion matrices, denominators, confidence intervals, runtime and fallback metrics.
+- `reproduce.py`: one-command deterministic reproduction.
+- CI tests for tampering, stale hashes, missing evidence, unsupported scope, NaN/Inf, and forged execution claims.
+
+## Exit criteria
+
+Do not claim CAL reduces false PASS until:
+1. all cases have independent reference labels;
+2. all three arms have complete paired outputs;
+3. the CAL verifier is not controlled or modified by the agent;
+4. false-PASS and false-feasible rates are reported with denominators and confidence intervals;
+5. valid-case rejection and abstention costs are reported;
+6. a clean reproduction run recreates the published metrics from pinned artifacts.
+
+## Current result
+
+**Not measured.** This document defines the experiment; it does not contain a trained structural surrogate, completed case corpus, measured false-PASS rate, or demonstrated speedup.
