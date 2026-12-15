@@ -3,6 +3,8 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 
@@ -73,6 +75,33 @@ def test_python_authored_crt_vector_hashes_and_signature_are_valid():
     assert certificate["remaining_slack_units"] - decision["debit_units"] == (
         vector["expected"]["remaining_slack_units"]
     )
+
+
+def test_forged_authority_signature_negative_vector_is_rejected():
+    negative = json.loads(
+        (Path(__file__).parents[1] / "vectors" / "crt-forged-authority.json")
+        .read_text(encoding="utf-8")
+    )
+    base = json.loads((Path(__file__).parents[1] / "vectors" / negative["base_vector"])
+                      .read_text(encoding="utf-8"))
+    assert negative["schema_version"] == "cal-crt-negative/1"
+    authorization = base["authorization_event"]
+    unsigned = {
+        key: value for key, value in authorization.items()
+        if key not in {"event_hash", "signature_b64"}
+    }
+    assert canonical_hash(unsigned) == authorization["event_hash"]
+
+    public_key = bytes.fromhex(
+        base["trusted_authority_public_keys"][authorization["authority_id"]]
+    )
+    forged_signature = base64.b64decode(
+        negative["mutation"]["replacement"], validate=True
+    )
+    with pytest.raises(InvalidSignature):
+        Ed25519PublicKey.from_public_bytes(public_key).verify(
+            forged_signature, authorization["event_hash"].encode("ascii")
+        )
 
 
 def test_tampered_crt_decision_is_detected_by_frozen_vector():
