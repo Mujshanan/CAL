@@ -1,0 +1,73 @@
+# CAL-CRT-001 — Cross-language revision-transfer assurance
+
+## Scope
+
+This milestone adds a discrete Lean contract and an independent Rust implementation
+of the deterministic CRT checks. It is intentionally narrower than the full
+certificate-release protocol.
+
+## Lean contract
+
+`CalVerifyFormal.CRT` models:
+- source and target revision identity;
+- immediate-child lineage;
+- unchanged requirements identity;
+- PASS-only source certificate;
+- exact source/target/certificate bindings;
+- reviewer/issuer separation;
+- positive debit bounded by remaining slack.
+
+Theorems establish:
+- transfer cannot increase slack;
+- a positive valid debit strictly decreases slack;
+- before = debit + after;
+- eligibility implies the one-hop, unchanged-requirements, separation-of-duties,
+  and bounded-debit invariants.
+
+Lean does not prove SHA-256, Ed25519, authorization-service behavior, or evidence
+ledger durability. These are not smuggled into the theorem as proved facts.
+
+## Rust contract
+
+`cal-verify/rust/src/crt.rs` independently recomputes:
+- revision state hashes;
+- source certificate hashes;
+- CRT decision hashes;
+- authorization-event hashes;
+- trusted reviewer Ed25519 signatures;
+- project, lineage, requirements, reviewer, action, and slack conditions.
+
+The function returns `EligibleForLedgerCommit`, not `PASS`. This is deliberate:
+the current SQLite evidence-ledger implementation lives in the broader MovingSpace
+CAL kernel. The Rust CRT module does not pretend it has committed a durable event.
+The caller must complete durable ledger append, verify the complete ledger chain,
+read back the exact transfer event, and only then may the release boundary accept
+the transferred certificate.
+
+## Canonical hash compatibility
+
+The Python implementation hashes canonical JSON with sorted keys, compact
+separators, UTF-8 text, and finite JSON values. The Rust module uses serde_json's
+sorted object map and compact UTF-8 serialization. CRT payloads are restricted to
+strings, booleans, nulls, and unsigned integers to avoid cross-language floating
+point formatting ambiguity.
+
+Before claiming Python/Rust parity, frozen golden vectors must be generated from
+independently authored expected outcomes and run against both implementations.
+The existing Rust unit tests are smoke tests, not a cross-language parity proof.
+
+## Remaining integration gates
+
+1. Compiler-verified Lean CI and passing Rust CI.
+2. Frozen Python/Rust CRT golden vectors, including valid, stale, tampered,
+   wrong-key, self-approval, changed-requirements, replay, and slack-exhaustion cases.
+3. A Rust-side durable ledger receipt verifier or a supervised CAL sidecar protocol
+   that cryptographically binds the Rust eligibility result to the ledger-closed
+   transfer event.
+4. A single release API that accepts only ledger-closed CAL outcomes and rejects
+   caller-supplied PASS labels.
+5. End-to-end stale-state / TOCTOU tests from Tessera orchestration through release.
+
+Until these gates pass, the CRT implementation is an experimental enforcement
+slice and P0 remains open. It does not certify solver correctness, structural
+adequacy, code compliance, or engineering safety.
