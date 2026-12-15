@@ -19,7 +19,7 @@
 
 The mainline candidate was constructed from the current CAL default-branch commit `06ef1c6b3f8014be2b61e039259d3fec9705694c`, with 66 inventoried files added from the extraction branch by Git blob identity. The existing CAL-ML-OPT-002 subproject and its CI remain on the candidate because the new tree was based on current main. The mainline README and reconciliation register are retained and updated rather than replaced with the older extraction README.
 
-The candidate includes the post-snapshot changes listed in `EXTRACTION_PROVENANCE_0_19_0.md`: bounded anchor responses/timeouts, stricter execution/evidence contract validation, validated authorization-history restoration, the sidecar adapter update, and SBC-01 typed sensitivity-evidence applicability contract.
+The candidate includes the post-snapshot changes listed in `EXTRACTION_PROVENANCE_0_19_0.md`: bounded anchor and provider HTTP responses, finite positive anchor/provider timeouts, stricter execution/evidence contract validation, validated authorization-history restoration, the sidecar adapter update, and SBC-01 typed sensitivity-evidence applicability contract.
 
 The CAL CI compatibility job now pins Tessera main at `ec0c325eadd190c8de75ca355083efd720aea121`, which includes merged Tessera PRs #70–#73 and the updated repository status. The pinned commit's `tests/test_cal_structural_integration.py` exists. Tessera CI run [#49640969241](https://github.com/Mujshanan/Tessera/actions/runs/49640969241) passed its Python tests on that commit.
 
