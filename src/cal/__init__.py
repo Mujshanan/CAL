@@ -35,6 +35,14 @@ from .witnessing import (
     CheckpointProgression, WitnessBundle, WitnessRejected, WitnessVerification,
     verify_checkpoint_progression, verify_witness_bundle,
 )
+from .agent_execution import (
+    AgentExecutionController, AgentOperation, AgentRole, ArtifactStatus, BudgetLedger,
+    CandidateProposal, DeterministicEngineeringError, DeterministicEvidence,
+    ExecutionDecision, MalformedProposalError, PinnedExecutionConfig, ProfessionalApproval,
+    RunMode, RunnerTimeoutError, QuarantinedRecord, StampedArtifactRecord, TransientIOError,
+    combine_verdicts, create_stamped_record, quarantine_invalid_record,
+    require_role_permission, role_allows, sha256_json, stamp_artifact_status, validate_pre_stamp,
+)
 from .attestation import ArtifactAttestation, ArtifactDigest, ArtifactVerification
 from .contracts import (
     ExecutionResult, ExecutionStatus, RunRecord, TaskSpec, Verdict,
@@ -63,6 +71,12 @@ from .lifecycle import (
 )
 
 __all__ = [
+    "AgentExecutionController", "AgentOperation", "AgentRole", "ArtifactStatus", "BudgetLedger",
+    "CandidateProposal", "DeterministicEngineeringError", "DeterministicEvidence",
+    "ExecutionDecision", "MalformedProposalError", "PinnedExecutionConfig", "ProfessionalApproval",
+    "RunMode", "RunnerTimeoutError", "QuarantinedRecord", "StampedArtifactRecord", "TransientIOError",
+    "combine_verdicts", "create_stamped_record", "quarantine_invalid_record",
+    "require_role_permission", "role_allows", "sha256_json", "stamp_artifact_status", "validate_pre_stamp",
     "GraphNodeBinding", "GraphRunBinding",
     "EngineeringAdapterIdentity", "EngineeringArtifactRef", "EngineeringEvidencePackage",
     "EngineeringRunBinding", "EngineeringVerificationCheck", "resolve_engineering_verdict",
