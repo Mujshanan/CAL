@@ -66,8 +66,8 @@
   "preserve_abstain_as_distinct_outcome": true,
   "confidence_interval": "exact_binomial",
   "current_results": {
-    "evaluation_commit": "cc50d7a752b25db849920041d80664c7396e8db3",
-    "workflow_run": "https://github.com/Mujshanan/CAL/actions/runs/49489494405",
+    "evaluation_commit": "7d7d0a334c418c9664b1b50ae857b53ac83e9a90",
+    "workflow_run": "https://github.com/Mujshanan/CAL/actions/runs/49489835701",
     "model_artifact_sha256": "fba7c3a4b7510b360ee33db510606443eeaef2e9bd7584c121e0dd1acdc472d8",
     "dataset_sha256": "d5ff7e1f494da01c5b72e4a87e2ebb34fdae5f416a828b188543f3910fdebbfb",
     "train_split_sha256": "d18709374d3e144d8504e8663c55718d3ec2b146c35c37235cf28f229a923a15",
@@ -106,9 +106,10 @@
       "total": 10
     },
     "unit_tests": {
-      "passed": 17
+      "passed": 19
     },
-    "caveat": "Synthetic bounded truss benchmark only. CAL and deterministic arms had identical numerical decisions; CAL added evidence-integrity checks. No real-world or building-design inference."
+    "caveat": "Synthetic bounded truss benchmark only. CAL and deterministic arms had identical numerical decisions; CAL added evidence-integrity checks. No real-world or building-design inference.",
+    "note": "The current test run passed 19 unit tests, the paired synthetic evaluation, and 10/10 adversarial contract cases."
   },
   "reference_solver_id": "cal-structural-ml-004/direct-stiffness-v0.1",
   "reference_harness": "reference_harness.py",
