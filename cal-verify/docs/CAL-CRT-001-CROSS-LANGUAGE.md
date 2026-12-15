@@ -52,9 +52,14 @@ sorted object map and compact UTF-8 serialization. CRT payloads are restricted t
 strings, booleans, nulls, and unsigned integers to avoid cross-language floating
 point formatting ambiguity.
 
-Before claiming Python/Rust parity, frozen golden vectors must be generated from
-independently authored expected outcomes and run against both implementations.
-The existing Rust unit tests are smoke tests, not a cross-language parity proof.
+One frozen valid-transfer vector now exists at `cal-verify/vectors/crt-valid.json`.
+It was authored using Python canonical JSON and a deterministic Ed25519 test key.
+The Python test recomputes revision, certificate, decision, and authorization hashes,
+verifies the signature, and checks the slack outcome. The Rust test consumes the same
+fixture and checks the same hashes, signature, bindings, and `EligibleForLedgerCommit`
+result. Both tests passed in the dedicated workflow. This is one positive golden
+vector, not comprehensive parity: negative/tamper/replay vectors and a runner that
+compares every reason code across both runtimes remain required.
 
 ## Remaining integration gates
 
