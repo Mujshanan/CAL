@@ -1,7 +1,8 @@
 import unittest
 
 from cal_contract import analytical_reference, build_evidence, verify_evidence
-from reference_harness import generate_cases, sha256, solve_truss\nfrom train_surrogate import generate_dataset
+from reference_harness import generate_cases, sha256, solve_truss
+from train_surrogate import generate_dataset
 
 
 MODEL_HASH = "a" * 64
