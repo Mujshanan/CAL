@@ -181,6 +181,7 @@ fn valid_authorization(
         .unwrap_or(false);
 
     authority_signature_valid
+        && event.authority_id != decision.principal_id
         && event.computed_hash() == event.event_hash
         && event.event_hash == decision.authorization_event_hash
         && event.authorized
