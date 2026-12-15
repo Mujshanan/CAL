@@ -20,6 +20,10 @@ Both implementations use the same binary digest encoding: little-endian uint64 d
 
 PASS is limited to this contract. It does not establish physical-model correctness, general solver correctness, structural safety, or design-code compliance. Provenance fields are not digitally signed in this initial version. The Gershgorin check is not an interval-arithmetic proof.
 
+## MovingSpace certificate bridge
+
+The proposed PEDAT-V04A-to-CAL boundary is specified in [`CAL_MS_BRIDGE_001.md`](CAL_MS_BRIDGE_001.md). It is a design contract, not yet an implemented or Lean-verified certificate path. See its assurance-level distinctions and acceptance criteria before claiming MovingSpace-to-CAL certification.
+
 ## Frozen vectors
 
 - `vectors/vectors.json` contains inputs only.
