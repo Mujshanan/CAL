@@ -309,7 +309,8 @@ mod tests {
             input_hash: h("input"), manifest_hash: h("p"), principal_id: "reviewer".into(),
             action: "TRANSFER".into(), scope: "certificate:transfer".into(),
             authorized: true, reason: "ok".into(), previous_event_hash: None,
-            event_hash: h("auth"),
+            authority_id: "authz".into(), event_hash: h("auth"),
+            signature_b64: BASE64.encode([0u8; 64]),
         };
         let outcome = check_transfer(&rev, &rev, &cert, &fake, &auth, &keys, &BTreeMap::new());
         assert_eq!(outcome, TransferCheck::Abstain("CERTIFICATE_HASH_MISMATCH"));
@@ -440,7 +441,7 @@ mod tests {
         let fixture: Value = serde_json::from_str(include_str!("../../vectors/crt-valid.json"))
             .expect("frozen CRT fixture");
         let av = &fixture["authorization_event"];
-        let mut event = AuthorizationEvent {
+        let event = AuthorizationEvent {
             sequence: av["sequence"].as_u64().unwrap(),
             task_id: s(av, "task_id").into(),
             operation: s(av, "operation").into(),
