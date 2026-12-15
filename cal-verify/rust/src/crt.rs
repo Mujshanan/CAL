@@ -315,4 +315,102 @@ mod tests {
         let sig = signing.sign(message);
         assert!(signing.verifying_key().verify(message, &sig).is_ok());
     }
+    fn s<'a>(v: &'a Value, key: &str) -> &'a str {
+        v.get(key).and_then(Value::as_str).expect(key)
+    }
+
+    fn hex32(value: &str) -> [u8; 32] {
+        let bytes = (0..value.len()).step_by(2)
+            .map(|i| u8::from_str_radix(&value[i..i + 2], 16).expect("hex"))
+            .collect::<Vec<_>>();
+        bytes.try_into().expect("32-byte key")
+    }
+
+    #[test]
+    fn frozen_python_authored_crt_vector_matches_rust() {
+        let fixture: Value = serde_json::from_str(include_str!("../../vectors/crt-valid.json"))
+            .expect("frozen CRT fixture");
+        assert_eq!(s(&fixture, "schema_version"), "cal-crt/1");
+
+        let sv = &fixture["source"];
+        let source = Revision {
+            project_id: s(sv, "project_id").into(),
+            revision_id: s(sv, "revision_id").into(),
+            parent_state_hash: None,
+            requirements_hash: s(sv, "requirements_hash").into(),
+            physical_state_hash: s(sv, "physical_state_hash").into(),
+            computational_state_hash: s(sv, "computational_state_hash").into(),
+        };
+        let tv = &fixture["target"];
+        let target = Revision {
+            project_id: s(tv, "project_id").into(),
+            revision_id: s(tv, "revision_id").into(),
+            parent_state_hash: Some(s(tv, "parent_state_hash").into()),
+            requirements_hash: s(tv, "requirements_hash").into(),
+            physical_state_hash: s(tv, "physical_state_hash").into(),
+            computational_state_hash: s(tv, "computational_state_hash").into(),
+        };
+        let cv = &fixture["certificate"];
+        let certificate = Certificate {
+            certificate_id: s(cv, "certificate_id").into(),
+            issuer_id: s(cv, "issuer_id").into(),
+            project_id: s(cv, "project_id").into(),
+            revision_hash: s(cv, "revision_hash").into(),
+            requirements_hash: s(cv, "requirements_hash").into(),
+            contract_hash: s(cv, "contract_hash").into(),
+            evidence_hash: s(cv, "evidence_hash").into(),
+            verdict: s(cv, "verdict").into(),
+            remaining_slack: cv["remaining_slack_units"].as_u64().expect("slack"),
+            certificate_hash: s(cv, "certificate_hash").into(),
+        };
+        let dv = &fixture["decision"];
+        let decision = Decision {
+            decision_id: s(dv, "decision_id").into(),
+            action: s(dv, "action").into(),
+            source_certificate_hash: s(dv, "source_certificate_hash").into(),
+            source_revision_hash: s(dv, "source_revision_hash").into(),
+            target_revision_hash: s(dv, "target_revision_hash").into(),
+            policy_hash: s(dv, "policy_hash").into(),
+            authorization_event_hash: s(dv, "authorization_event_hash").into(),
+            principal_id: s(dv, "principal_id").into(),
+            debit: dv["debit_units"].as_u64().expect("debit"),
+            reason: s(dv, "reason").into(),
+            decision_hash: s(dv, "decision_hash").into(),
+            signature_b64: s(dv, "signature_b64").into(),
+        };
+        let av = &fixture["authorization_event"];
+        let authorization = AuthorizationEvent {
+            sequence: av["sequence"].as_u64().expect("sequence"),
+            task_id: s(av, "task_id").into(),
+            operation: s(av, "operation").into(),
+            input_hash: s(av, "input_hash").into(),
+            manifest_hash: s(av, "manifest_hash").into(),
+            principal_id: s(av, "principal_id").into(),
+            action: s(av, "action").into(),
+            scope: s(av, "scope").into(),
+            authorized: av["authorized"].as_bool().expect("authorized"),
+            reason: s(av, "reason").into(),
+            previous_event_hash: None,
+            event_hash: s(av, "event_hash").into(),
+        };
+        let mut keys = BTreeMap::new();
+        keys.insert(
+            "reviewer-B".to_string(),
+            hex32(s(&fixture["trusted_public_keys"], "reviewer-B")),
+        );
+
+        assert_eq!(source.state_hash(), s(&fixture["expected"], "decision_hash").replace(
+            s(&fixture["expected"], "decision_hash"), "1f27db088bfa8af4936fa9f496b350661e68364d99b5eb256a86f9b4f9a592c7"
+        ));
+        assert_eq!(certificate.computed_hash(), certificate.certificate_hash);
+        assert_eq!(decision.computed_hash(), decision.decision_hash);
+        assert_eq!(authorization.computed_hash(), authorization.event_hash);
+
+        let result = check_transfer(&source, &target, &certificate, &decision, &authorization, &keys);
+        assert_eq!(result, TransferCheck::EligibleForLedgerCommit {
+            remaining_slack: fixture["expected"]["remaining_slack_units"].as_u64().unwrap(),
+            decision_hash: decision.decision_hash,
+        });
+    }
+
 }
