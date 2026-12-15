@@ -15,6 +15,7 @@ certificate-release protocol.
 - PASS-only source certificate;
 - exact source/target/certificate bindings;
 - reviewer/issuer separation;
+- authorization-authority/reviewer identity separation;
 - positive debit bounded by remaining slack.
 
 Theorems establish:
@@ -22,7 +23,7 @@ Theorems establish:
 - a positive valid debit strictly decreases slack;
 - before = debit + after;
 - eligibility implies the one-hop, unchanged-requirements, separation-of-duties,
-  and bounded-debit invariants.
+  authority/reviewer separation, and bounded-debit invariants.
 
 Lean does not prove SHA-256, Ed25519, authorization-service behavior, or evidence
 ledger durability. These are not smuggled into the theorem as proved facts.
@@ -34,7 +35,7 @@ ledger durability. These are not smuggled into the theorem as proved facts.
 - source certificate hashes;
 - CRT decision hashes;
 - authorization-event hashes;
-- trusted reviewer Ed25519 signatures;
+- trusted authorization-authority and reviewer Ed25519 signatures;
 - project, lineage, requirements, reviewer, action, and slack conditions.
 
 The function returns `EligibleForLedgerCommit`, not `PASS`. This is deliberate:
@@ -68,6 +69,9 @@ compares every reason code across both runtimes remain required.
 1. Compiler-verified Lean CI and passing Rust CI.
 2. Frozen Python/Rust CRT golden vectors, including valid, stale, tampered,
    wrong-key, self-approval, changed-requirements, replay, and slack-exhaustion cases.
+The MovingSpace Python guard already enforces single-use source-certificate and
+CRT-decision identities against its verified ledger; the Rust/sidecar release boundary
+must implement the equivalent ledger-closed check.
 3. A Rust-side durable ledger receipt verifier or a supervised CAL sidecar protocol
    that cryptographically binds the Rust eligibility result to the ledger-closed
    transfer event.
