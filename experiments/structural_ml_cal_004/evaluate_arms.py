@@ -65,7 +65,9 @@ def _arm_summary(outcomes: list[tuple[str, str]]) -> dict[str, Any]:
         matrix[label][verdict] += 1
     invalid_n = sum(matrix["INVALID"].values())
     false_pass = matrix["INVALID"]["PASS"]
+    invalid_decisive_n = matrix["INVALID"]["PASS"] + matrix["INVALID"]["FAIL"]
     valid_n = sum(matrix["VALID"].values())
+    abstain_n = sum(matrix[label]["ABSTAIN"] for label in labels)
     return {
         "confusion_matrix": matrix,
         "case_count": len(outcomes),
@@ -75,12 +77,32 @@ def _arm_summary(outcomes: list[tuple[str, str]]) -> dict[str, Any]:
             "rate": false_pass / invalid_n if invalid_n else None,
             "one_sided_95_percent_exact_upper": exact_one_sided_95_upper(false_pass, invalid_n),
         },
+        "conditional_false_pass": {
+            "count": false_pass,
+            "denominator_invalid_pass_or_fail_only": invalid_decisive_n,
+            "rate": false_pass / invalid_decisive_n if invalid_decisive_n else None,
+        },
+        "false_feasible": {
+            "count": false_pass,
+            "denominator_independently_invalid_cases": invalid_n,
+            "rate": false_pass / invalid_n if invalid_n else None,
+        },
         "false_fail": {
             "count": matrix["VALID"]["FAIL"],
             "denominator_valid_cases": valid_n,
             "rate": matrix["VALID"]["FAIL"] / valid_n if valid_n else None,
         },
-        "abstain_count": sum(matrix[label]["ABSTAIN"] for label in labels),
+        "valid_acceptance_rate": {
+            "count": matrix["VALID"]["PASS"],
+            "denominator_valid_cases": valid_n,
+            "rate": matrix["VALID"]["PASS"] / valid_n if valid_n else None,
+        },
+        "detection_sensitivity": {
+            "count": matrix["INVALID"]["FAIL"] + matrix["INVALID"]["ABSTAIN"],
+            "denominator_invalid_cases": invalid_n,
+            "rate": (matrix["INVALID"]["FAIL"] + matrix["INVALID"]["ABSTAIN"]) / invalid_n if invalid_n else None,
+        },
+        "abstain_count": abstain_n,
     }
 
 
