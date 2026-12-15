@@ -6,10 +6,11 @@ this package and resolves a verdict from policy-required independent checks.
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
-from .contracts import Verdict, content_hash
+from .contracts import Verdict, canonical_json, content_hash
 
 
 def _non_empty(value: str, field_name: str) -> None:
@@ -110,15 +111,8 @@ class EngineeringVerificationCheck:
         if not isinstance(self.evidence, Mapping):
             raise TypeError("evidence must be a mapping")
         # Validate the supported JSON subset and detach caller-owned structures.
-        copied = content_hash(dict(self.evidence))
-        del copied
-        import json
-        object.__setattr__(
-            self, "evidence",
-            json.loads(__import__("cal.contracts", fromlist=["canonical_json"]).canonical_json(
-                dict(self.evidence)
-            )),
-        )
+        copied = json.loads(canonical_json(dict(self.evidence)))
+        object.__setattr__(self, "evidence", copied)
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,7 +128,7 @@ class EngineeringEvidencePackage:
 
     def __post_init__(self) -> None:
         _non_empty(self.domain, "domain")
-        if self.schema_version != 1:
+        if isinstance(self.schema_version, bool) or self.schema_version != 1:
             raise ValueError("unsupported engineering evidence schema_version")
         if not isinstance(self.adapter, EngineeringAdapterIdentity):
             raise TypeError("adapter must be EngineeringAdapterIdentity")
