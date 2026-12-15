@@ -134,7 +134,7 @@ def analytical_symmetric_vertical_anchor(case: dict[str, Any]) -> dict[str, floa
     # Apex vertical stiffness: 2*(EA/l)*sin(theta)^2.
     uy = Fy * length**3 / (2.0 * A * E * H**2)
     diagonal_force = Fy * length / (2.0 * H)
-    base_force = Fy * L**2 / (8.0 * H**2)
+    base_force = Fy * L / (4.0 * H)
     return {
         "apex_displacement_x": 0.0,
         "apex_displacement_y": uy,
