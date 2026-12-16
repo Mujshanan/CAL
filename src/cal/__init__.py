@@ -35,6 +35,11 @@ from .witnessing import (
     CheckpointProgression, WitnessBundle, WitnessRejected, WitnessVerification,
     verify_checkpoint_progression, verify_witness_bundle,
 )
+from .cbc import (
+    ClaimContract, ClaimMode, Decision as CBCDecision, EvidenceStrength,
+    StatisticalEvidence, decide_state_claim, decide_universal_guarantee,
+    deterministic_promotion_allowed, require_deterministic_strength,
+)
 from .agent_execution import (
     AgentExecutionController, AgentOperation, AgentRole, ArtifactStatus, BudgetLedger,
     CandidateProposal, DeterministicEngineeringError, DeterministicEvidence,
@@ -71,6 +76,9 @@ from .lifecycle import (
 )
 
 __all__ = [
+    "ClaimContract", "ClaimMode", "CBCDecision", "EvidenceStrength", "StatisticalEvidence",
+    "decide_state_claim", "decide_universal_guarantee", "deterministic_promotion_allowed",
+    "require_deterministic_strength",
     "AgentExecutionController", "AgentOperation", "AgentRole", "ArtifactStatus", "BudgetLedger",
     "CandidateProposal", "DeterministicEngineeringError", "DeterministicEvidence",
     "ExecutionDecision", "MalformedProposalError", "PinnedExecutionConfig", "ProfessionalApproval",
