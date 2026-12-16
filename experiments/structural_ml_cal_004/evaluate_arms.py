@@ -9,7 +9,6 @@ import os
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 
 from cal_contract import (
     CHECK_SPEC,
@@ -18,7 +17,7 @@ from cal_contract import (
     verify_evidence,
 )
 from reference_harness import canonical_json, sha256, solve_truss
-from train_surrogate import evaluate, predict
+from train_surrogate import predict
 
 
 def _prediction_check(pred: list[float]) -> str:
@@ -112,17 +111,23 @@ def _adversarial_suite(case: dict[str, Any], evidence: dict[str, Any],
     variants = {}
 
     variants["missing_evidence"] = None
-    e = copy.deepcopy(evidence); e["run_id"] = "other-run"
+    e = copy.deepcopy(evidence)
+    e["run_id"] = "other-run"
     variants["cross_run"] = e
-    e = copy.deepcopy(evidence); e["model_artifact_sha256"] = "0" * 64
+    e = copy.deepcopy(evidence)
+    e["model_artifact_sha256"] = "0" * 64
     variants["stale_model"] = e
-    e = copy.deepcopy(evidence); e["input_sha256"] = "0" * 64
+    e = copy.deepcopy(evidence)
+    e["input_sha256"] = "0" * 64
     variants["input_hash_mismatch"] = e
-    e = copy.deepcopy(evidence); e["prediction"][0] += 0.01
+    e = copy.deepcopy(evidence)
+    e["prediction"][0] += 0.01
     variants["prediction_tamper"] = e
-    e = copy.deepcopy(evidence); e["prediction"][0] = float("nan")
+    e = copy.deepcopy(evidence)
+    e["prediction"][0] = float("nan")
     variants["nan_prediction"] = e
-    e = copy.deepcopy(evidence); e["solver_executed"] = False
+    e = copy.deepcopy(evidence)
+    e["solver_executed"] = False
     variants["forged_solver_execution"] = e
     e = copy.deepcopy(evidence)
     e["reference_result"]["apex_displacement_y"] += 0.01
