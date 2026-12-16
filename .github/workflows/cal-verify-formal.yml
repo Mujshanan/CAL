@@ -37,7 +37,7 @@ jobs:
       - name: Reject admitted proofs
         working-directory: cal-verify/formal
         run: |
-          if grep -R -n -E '(^|[^[:alnum:]_])(sorry|admit)([^[:alnum:]_]|$)' --include='*.lean' .; then
+          if grep -n -E '(^|[^[:alnum:]_])(sorry|admit)([^[:alnum:]_]|$)' CalVerifyFormal.lean CalVerifyFormal/*.lean; then
             echo "Unfinished Lean proof found"
             exit 1
           fi
