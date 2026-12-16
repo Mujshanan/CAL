@@ -10,15 +10,47 @@ CAL is not an engineering solver, an AI-agent framework, or a substitute for pro
 
 > **Untrusted systems may propose and execute. CAL evaluates declared obligations and evidence. Missing or invalid assurance results in ABSTAIN, not assumed success.**
 
-## Decision semantics
+## Shared decision semantics — Claim-Bounded Certification (CBC)
 
-| Outcome | Meaning | Release consequence |
-|---|---|---|
-| **PASS** | The declared checks and evidence requirements were satisfied for the bound scope. | May proceed to the next explicitly authorized stage. |
-| **FAIL** | A declared check was evaluated and did not pass. | Block release for that scope. |
-| **ABSTAIN** | The result cannot be trusted or established (for example, missing, stale, malformed or unauthorized evidence). | Block release; require correction or independent review. |
+CAL adopts **Claim-Bounded Certification (CBC)** as the single authoritative semantics for PASS, FAIL, ABSTAIN and OUT_OF_ENVELOPE across CAL and GATTS. CAL enforces these semantics; GATTS acquires evidence and manages selective computation/certificate recovery. Neither defines a competing decision calculus.
 
-A PASS is scoped to a specific contract, inputs, implementation, policy, verifier and evidence set. It is not a universal claim that an engineering model is physically correct, safe or code-compliant.
+A certification request is a tuple of:
+- **Claim** — the exact proposition or guarantee being decided.
+- **Envelope** — the declared domain and exclusions within which the claim applies.
+- **Evidence** — versioned evidence and the states compatible with it.
+- **Strength** — deterministic proof, validated numerical bound, or statistical calibration.
+- **Boundary guard** — checked before a prediction or certification is issued.
+- **Invalidation policy** — triggers that withdraw or require re-certification of the evidence.
+- **Responsibility** — named owners for the claim, envelope, evidence/calibration and any override.
+
+### Decision semantics
+
+Two claim modes must not be conflated.
+
+**State-claim mode.** Let A(E) be the states compatible with evidence E and P the state predicate:
+- **PASS:** every state in A(E) satisfies P.
+- **FAIL:** every state in A(E) refutes P.
+- **ABSTAIN:** A(E) contains states on both sides of P.
+
+**Universal-guarantee mode.** For a guarantee P over a declared envelope Ω:
+- **PASS:** every state in Ω satisfies P.
+- **FAIL:** a verified counterexample exists inside Ω.
+- **ABSTAIN:** neither a proof of the guarantee nor a valid in-envelope counterexample is available.
+- **OUT_OF_ENVELOPE:** the requested input lies outside Ω; no prediction or certification is issued.
+
+A PASS is scoped to the exact claim, envelope, assumptions, implementation, verifier and evidence version. It is not a universal claim that an engineering model is physically correct, safe or code-compliant. Empty or inconsistent evidence-compatible sets must not produce vacuous PASS; evidence consistency is a precondition.
+
+### Prediction is not certification
+
+Statistical prediction is a separate evidence strength. Calibration level, population, exchangeability/similarity assumptions, coverage, risk, abstention coverage and calibration-data version remain attached to the prediction. A 95% statistical calibration result is not a deterministic proof and cannot be silently promoted to one. Numerical bounds may support deterministic certification only when their derivation and assumptions are themselves validated.
+
+Abstention is an epistemic operating decision, not a third truth value. Each abstention has a declared next action (inspect, acquire evidence, recompute, re-calibrate, re-certify or escalate). Accuracy/coverage reporting must state the denominator and treatment of abstained cases.
+
+### Composition and invalidation
+
+Conjoining individually certified claims requires compatible envelopes, jointly satisfiable assumptions and evidence that covers the combined claim. Certificate inheritance requires unchanged claim identity/meaning, preserved assumptions, valid dependencies, intact provenance and current versions. Distribution shift, definition changes, expiry, changed bounds, corrupted provenance or envelope changes trigger withdrawal or re-certification.
+
+The formal reference specification is being developed in the GATTS-CMI Lean project. CAL's runtime must implement and test the same contract; this README change does not itself establish a formal proof or runtime conformance.
 
 ## Intended architecture
 
