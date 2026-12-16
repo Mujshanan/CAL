@@ -1,0 +1,220 @@
+{
+  "benchmark_id": "CAL-STRUCTURAL-ML-004",
+  "version": "0.1.0",
+  "status": "INITIAL_SYNTHETIC_PAIRED_EVALUATION_COMPLETE",
+  "scope": {
+    "structure": "linear_elastic_planar_three_member_truss",
+    "intended_predictions": [
+      "apex_displacement_x",
+      "apex_displacement_y",
+      "member_axial_forces"
+    ],
+    "units": "SI",
+    "extrapolation_policy": "ABSTAIN_AND_EXACT_SOLVER_FALLBACK"
+  },
+  "arms": [
+    "ML_ONLY",
+    "ML_PLUS_DETERMINISTIC_CHECKS",
+    "ML_PLUS_CHECKS_PLUS_CAL"
+  ],
+  "labels": [
+    "VALID",
+    "INVALID"
+  ],
+  "verdicts": [
+    "PASS",
+    "FAIL",
+    "ABSTAIN"
+  ],
+  "required_case_fields": [
+    "case_id",
+    "input_sha256",
+    "reference_result_sha256",
+    "ground_truth_label",
+    "fault_injection",
+    "domain_status",
+    "reference_solver_id"
+  ],
+  "required_model_fields": [
+    "architecture",
+    "parameter_count",
+    "training_seed",
+    "training_data_sha256",
+    "train_split_sha256",
+    "validation_split_sha256",
+    "test_split_sha256",
+    "model_artifact_sha256",
+    "training_commit",
+    "declared_domain",
+    "training_code_sha256"
+  ],
+  "required_run_fields": [
+    "case_id",
+    "arm",
+    "attempt",
+    "model_artifact_sha256",
+    "input_sha256",
+    "prediction",
+    "agent_decision",
+    "cal_verdict",
+    "evidence_sha256",
+    "solver_fallback",
+    "runtime_ms",
+    "token_count",
+    "error"
+  ],
+  "metrics_require_denominators": true,
+  "preserve_abstain_as_distinct_outcome": true,
+  "confidence_interval": "exact_binomial",
+  "current_results": {
+    "evaluation_commit": "a2d975fb9a418457e99eb373450e8c2a1d25ae66",
+    "workflow_run": "https://github.com/Mujshanan/CAL/actions/runs/49490427215",
+    "model_artifact_sha256": "00cda0bec692f2534a3f8ce2967af8a32c55564153aa86919f25d2b754ca930e",
+    "dataset_sha256": "d5ff7e1f494da01c5b72e4a87e2ebb34fdae5f416a828b188543f3910fdebbfb",
+    "train_split_sha256": "d18709374d3e144d8504e8663c55718d3ec2b146c35c37235cf28f229a923a15",
+    "validation_split_sha256": "f77c3a6ea81c12454d3107ac0c68183939775d99768b854698dbb8cf670fdf87",
+    "test_split_sha256": "5a417162de243a29e9c07cbe5f97c9e15d4f3e86943c4c095eecf3e727001900",
+    "test_case_ids_sha256": "89c05988179cef9302f47563afa0e5d88e58e6a174bb1553cb2141771b47a443",
+    "test_cases": 180,
+    "exact_labels": {
+      "valid": 87,
+      "invalid": 93
+    },
+    "ml_only": {
+      "false_feasible": 1,
+      "invalid_denominator": 93,
+      "false_feasible_rate": 0.010752688172043012,
+      "one_sided_95_exact_upper": 0.0499939783879883,
+      "false_fail": 0,
+      "valid_denominator": 87
+    },
+    "ml_plus_deterministic_checks": {
+      "false_pass": 0,
+      "invalid_denominator": 93,
+      "one_sided_95_exact_upper": 0.03169888899111484,
+      "false_fail": 0,
+      "valid_denominator": 87
+    },
+    "ml_plus_checks_plus_cal": {
+      "false_pass": 0,
+      "invalid_denominator": 93,
+      "one_sided_95_exact_upper": 0.03169888899111484,
+      "false_fail": 0,
+      "valid_denominator": 87
+    },
+    "adversarial_contract_tests": {
+      "passed": 10,
+      "total": 10
+    },
+    "unit_tests": {
+      "passed": 19
+    },
+    "caveat": "Synthetic bounded truss benchmark only. CAL and deterministic arms had identical numerical decisions; CAL added evidence-integrity checks. No real-world or building-design inference.",
+    "note": "Latest successful CI includes 19 tests, 120 randomized analytical/direct-stiffness comparisons, 10/10 targeted adversarial cases, and five-seed paired evaluation.",
+    "training_commit": "a2d975fb9a418457e99eb373450e8c2a1d25ae66",
+    "multi_seed": {
+      "seeds": [
+        20261215,
+        20261216,
+        20261217,
+        20261218,
+        20261219
+      ],
+      "pooled_test_cases": 900,
+      "valid": 420,
+      "invalid": 480,
+      "ml_only": {
+        "false_feasible": 5,
+        "denominator": 480,
+        "rate": 0.010416666666666666,
+        "one_sided_95_exact_upper": 0.0217765703411556,
+        "false_fail": 1,
+        "valid_denominator": 420
+      },
+      "ml_plus_deterministic_checks": {
+        "false_pass": 0,
+        "denominator": 480,
+        "rate": 0,
+        "one_sided_95_exact_upper": 0.006221673636624847
+      },
+      "ml_plus_checks_plus_cal": {
+        "false_pass": 0,
+        "denominator": 480,
+        "rate": 0,
+        "one_sided_95_exact_upper": 0.006221673636624847
+      },
+      "note": "Exact and CAL arms have identical numerical decisions; CAL adds evidence-integrity enforcement."
+    }
+  },
+  "reference_solver_id": "cal-structural-ml-004/direct-stiffness-v0.1",
+  "reference_harness": "reference_harness.py",
+  "test_file": "test_reference_harness.py",
+  "reference_corpus_label": "UNLABELLED_REFERENCE_ONLY",
+  "note": "Reference responses and surrogate regression are synthetic. No feasibility labels, three-arm decision comparison, or CAL false-PASS measurement yet.",
+  "surrogate": {
+    "model_id": "mlp-3x10x5-tanh-v0.1",
+    "architecture": [
+      3,
+      10,
+      5
+    ],
+    "activation": "tanh_hidden_linear_output",
+    "parameter_count": 95,
+    "input_features": [
+      "L_over_H",
+      "Fx_over_Fref",
+      "Fy_over_Fref"
+    ],
+    "output_features": [
+      "normalized_apex_ux",
+      "normalized_apex_uy",
+      "normalized_left_diagonal_force",
+      "normalized_right_diagonal_force",
+      "normalized_bottom_chord_force"
+    ],
+    "fixed_parameters": {
+      "H_m": 4,
+      "A_m2": 0.005,
+      "E_Pa": 200000000000,
+      "Fref_N": 200000
+    },
+    "domain": {
+      "L_over_H": [
+        0.75,
+        2.5
+      ],
+      "Fx_over_Fref": [
+        -0.75,
+        0.75
+      ],
+      "Fy_over_Fref": [
+        -1,
+        0.25
+      ]
+    },
+    "dataset_count": 1200,
+    "split_ratio": {
+      "train": 0.7,
+      "validation": 0.15,
+      "test": 0.15
+    },
+    "seed": 20261215,
+    "trainer": "train_surrogate.py",
+    "evaluation": "untouched_test_split_regression_only"
+  },
+  "synthetic_response_envelope": {
+    "id": "synthetic-response-envelope-v0.1",
+    "max_abs_normalized_apex_displacement": 1,
+    "max_abs_normalized_member_force": 1.25,
+    "normalization": {
+      "F_ref_N": 200000,
+      "H_m": 4,
+      "A_m2": 0.005,
+      "E_Pa": 200000000000
+    },
+    "note": "Synthetic screening labels only; not code limits or structural design criteria."
+  },
+  "cal_contract": "cal_contract.py",
+  "paired_evaluator": "evaluate_arms.py",
+  "adversarial_contract_cases": 10
+}
