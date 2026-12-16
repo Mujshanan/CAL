@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CAL-VERIFY-001 sparse FEM solve evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "matrix", "rhs", "solution", "policy", "conditioning_certificate", "refinement_log", "provenance"],
+  "properties": {
+    "schema_version": {"const": "cal-verify/1"},
+    "matrix": {
+      "type": "object", "additionalProperties": false,
+      "required": ["n", "indptr", "indices", "data"],
+      "properties": {
+        "n": {"type": "integer", "minimum": 1},
+        "indptr": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 2},
+        "indices": {"type": "array", "items": {"type": "integer", "minimum": 0}},
+        "data": {"type": "array", "items": {"type": "number"}}
+      }
+    },
+    "rhs": {"type": "array", "items": {"type": "number"}},
+    "solution": {"type": "array", "items": {"type": "number"}},
+    "policy": {
+      "type": "object", "additionalProperties": false,
+      "required": ["max_backward_error"],
+      "properties": {
+        "max_backward_error": {"type": "number", "minimum": 0, "maximum": 1},
+        "symmetry_tolerance": {"type": "number", "minimum": 0, "maximum": 1, "default": 1e-12},
+        "refinement_monotonic_slack": {"type": "number", "minimum": 0, "maximum": 1, "default": 1e-12}
+      }
+    },
+    "conditioning_certificate": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "matrix_sha256", "lambda_min_lower_bound", "lambda_max_upper_bound", "condition_number_upper_bound"],
+      "properties": {
+        "kind": {"const": "gershgorin-spd-v1"},
+        "matrix_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "lambda_min_lower_bound": {"type": "number", "exclusiveMinimum": 0},
+        "lambda_max_upper_bound": {"type": "number", "exclusiveMinimum": 0},
+        "condition_number_upper_bound": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "refinement_log": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["iteration", "residual_inf"],
+        "properties": {
+          "iteration": {"type": "integer", "minimum": 0},
+          "residual_inf": {"type": "number", "minimum": 0}
+        }
+      }
+    },
+    "provenance": {
+      "type": "object", "additionalProperties": false,
+      "required": ["solver_id", "solver_version", "run_id", "source_revision", "input_sha256"],
+      "properties": {
+        "solver_id": {"type": "string", "minLength": 1},
+        "solver_version": {"type": "string", "minLength": 1},
+        "run_id": {"type": "string", "minLength": 1},
+        "source_revision": {"type": "string", "minLength": 1},
+        "input_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    }
+  }
+}
