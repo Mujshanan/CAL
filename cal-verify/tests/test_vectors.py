@@ -53,3 +53,25 @@ def test_out_of_range_policy_abstains():
     item = json.loads((ROOT / "vectors/vectors.json").read_text())["cases"][0]["input"]
     item["policy"]["max_backward_error"] = 2.0
     assert verify(item)["verdict"] == "ABSTAIN"
+
+
+def test_spectral_bounds_are_strictly_conservative():
+    vectors = json.loads((ROOT / "vectors/vectors.json").read_text())
+    expected = json.loads((ROOT / "vectors/expected.json").read_text())["expected"]
+    selected = {
+        "certificate-lower-bound-overclaim-fail",
+        "certificate-upper-bound-underclaim-fail",
+        "condition-number-underclaim-fail",
+    }
+    for item in vectors["cases"]:
+        if item["id"] in selected:
+            result = verify(item["input"])
+            assert {"verdict": result["verdict"], "reason": result["reason"]} == expected[item["id"]]
+
+
+def test_unsigned_integer_overflow_abstains():
+    vectors = json.loads((ROOT / "vectors/vectors.json").read_text())
+    item = next(x for x in vectors["cases"] if x["id"] == "u64-refinement-index-overflow-abstain")
+    result = verify(item["input"])
+    assert result["verdict"] == "ABSTAIN"
+    assert result["reason"] == "INVALID_OR_INCOMPLETE_EVIDENCE"
