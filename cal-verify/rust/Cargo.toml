@@ -1,0 +1,10 @@
+[package]
+name = "cal-verify"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Fail-closed sparse FEM solve evidence verifier"
+
+[dependencies]
+serde_json = "=1.0.140"
+sha2 = "=0.10.8"
