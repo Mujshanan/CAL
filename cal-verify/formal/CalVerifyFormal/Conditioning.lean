@@ -13,6 +13,7 @@ certificate. This Lean module checks the mathematical implication once the
 spectral bounds are supplied as hypotheses.
 -/
 
+/-- Theorems in this file are conditional on a supplied, independently validated enclosure. -/
 namespace CALVerifyFormal
 
 /-- Spectral enclosure data used by the initial conditioning contract. -/
