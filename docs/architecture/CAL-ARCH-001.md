@@ -259,7 +259,7 @@ Evidence dispositions and state invalidation remain governed by ASTT. GHRS-SCALE
 | Structural surrogate orchestration | Draft PR #3 | Adapter/example | Keep domain-specific; do not place in generic core |
 | FFD hybrid sweep | Draft PR #5 | Adapter/example / MovingSpace | Preserve as experimental domain workflow |
 | Everyday structural screening | Draft PR #4 | MovingSpace / verifier examples | Do not call it a complete CAL-NP suite |
-| Independent numerical verifier | CAL-VERIFY-001 draft PR #8; narrow Gershgorin-certified CSR domain | VERIFY | Reconcile and review numerical contract, vectors, and CI before merge |
+| Independent numerical verifier | CAL-VERIFY-001 merged; narrow Gershgorin-certified CSR domain | VERIFY | Expand supported domains only through independently specified contracts and proof/validation gates |
 | Numerical evaluation policy | Partial evaluation contracts and experiment reports; no complete CAL-NP component | NP | Specify evidence classes and benchmark report requirements |
 | Canonical binary encoding and frozen golden vectors | Not established in baseline | CONTRACT | Review CAN-001 and GV-001 before coding |
 | ASTT / GHRS-SCALE integration | Partial prototypes; bounded agent runtime now integrated in `agent_execution.py` | Cross-cutting | Keep policy semantics versioned; independently review trusted runner and evidence verification |
@@ -329,4 +329,9 @@ This specification does not claim that:
 
 The architecture has been reconciled with current mainline. PR #28 integrated the CAL 0.19.0 extraction without discarding the pre-existing ML-OPT-002 work. PR #29 added revision-bound engineering evidence contracts. PR #30 added the immutable Tessera graph-run assurance adapter. PR #31 added bounded agent-execution policy orchestration and reused the canonical `cal.contracts.Verdict` and hashing functions. These additions do not alter the ownership boundary: Tessera remains the engineering workflow/orchestration layer; MovingSpace remains the numerical-methods and proof-research layer; CAL remains the domain-independent assurance/evidence layer.
 
-CAL-VERIFY-001 (PR #8), its Lean formalization (PR #9), the coercivity/CRT stack (PR #10), and the PEDAT bridge (PR #13) remain distinct draft work. The synthetic ML benchmark (PR #15) remains an experiment and is not a production numerical verifier. None of these draft states should be described as merged or production-certified.
+CAL-VERIFY-001 is now merged as a narrow Python/Rust sparse linear-system evidence verifier. Its Lean formalization (PR #9), the coercivity/CRT stack (PR #10), and the PEDAT bridge (PR #13) remain distinct draft work. The synthetic ML benchmark (PR #15) remains an experiment and is not a production numerical verifier. None of these draft states should be described as merged or production-certified.
+
+
+### CAL-VERIFY-001 integration update (2026-12-16)
+
+CAL-VERIFY-001 was integrated by PR #34. It supports only symmetric strictly diagonally dominant CSR matrices under the `gershgorin-spd-v1` sufficient certificate. Its Python and Rust implementations agree on 13 frozen vectors, including adversarial tests for non-conservative spectral bounds and unsigned-64-bit overflow. This is not a general sparse-SPD verifier and does not use directed-rounding interval arithmetic. A committed Cargo.lock and exact Rust toolchain pin remain release gates.
