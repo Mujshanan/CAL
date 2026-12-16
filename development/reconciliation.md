@@ -59,3 +59,15 @@ The extraction candidate includes local ledger, anchoring and witness/provider a
 **Boundary:** Tessera owns graph compilation, scheduling, adapters and solver dispatch. CAL binds and evaluates evidence through its registered verifier lifecycle. The agent runtime enforces local execution policy but does not cryptographically authenticate agents, prove solver correctness or replace EoR approval. `CERTIFIED` is a computational gate status only. The graph adapter still needs a full Tessera admit/execute/verify integration test before production deployment.
 
 **Action:** Wire the engineering evidence contract into the registered verifier path, then implement the three-member truss vertical slice: Tessera IFC4 normalization → OpenSeesPy producer → independent direct-stiffness reference → revision-bound evidence package → CAL verdict. Require model identity, equilibrium, displacement parity, reaction parity and artifact provenance checks. Keep the verifier identity in the trusted deployment registry.
+
+
+## CAL mainline reconciliation update — 2026-12-16
+
+- PR #28: extraction core integrated; old PR #2 superseded.
+- PR #29: revision-bound engineering evidence contract integrated.
+- PR #30: immutable Tessera graph assurance adapter integrated after hardening nested snapshot immutability and validation.
+- PR #31: bounded agent-execution contract integrated; canonical CAL Verdict and hashing reused.
+- PR #33: seven-component architecture record reconciled with mainline.
+- PR #34: CAL-VERIFY-001 sparse CSR verifier integrated; 13 frozen Python/Rust vectors pass. The contract is limited to symmetric strictly diagonally dominant CSR matrices and ordinary binary64 arithmetic. Cargo.lock and exact Rust toolchain pin remain pre-release gates.
+
+Still separate draft work: PR #9 Lean formalization, PR #10 coercivity/CRT formalization and ledger-closure follow-up, PR #13 PEDAT-V04A bridge, and PR #15 synthetic ML screening benchmark. None is promoted to a production certification by the above merges.
