@@ -40,6 +40,14 @@ Two claim modes must not be conflated.
 
 A PASS is scoped to the exact claim, envelope, assumptions, implementation, verifier and evidence version. It is not a universal claim that an engineering model is physically correct, safe or code-compliant. Empty or inconsistent evidence-compatible sets must not produce vacuous PASS; evidence consistency is a precondition.
 
+### Executable CBC reference implementation
+
+The first CAL reference implementation is in `src/cal/cbc.py`. It exposes the decision API as `cal.CBCDecision`, `cal.ClaimContract`, `cal.ClaimMode`, and the `decide_state_claim` / `decide_universal_guarantee` functions. This avoids a naming collision with CAL's existing execution `Verdict`.
+
+The conformance vectors in `tests/vectors/cbc_decisions.json` are mirrored in the GATTS-CMI Lean project. The pytest suite consumes the JSON vectors directly; Lean contains corresponding executable examples. Run the normal `make test` target to execute the CAL suite.
+
+This reference layer classifies the supplied evidence status. It does not validate proof objects, independently verify counterexamples, prove numerical enclosure bounds, assess calibration quality, or authenticate evidence provenance. Those checks remain explicit upstream obligations.
+
 ### Prediction is not certification
 
 Statistical prediction is a separate evidence strength. Calibration level, population, exchangeability/similarity assumptions, coverage, risk, abstention coverage and calibration-data version remain attached to the prediction. A 95% statistical calibration result is not a deterministic proof and cannot be silently promoted to one. Numerical bounds may support deterministic certification only when their derivation and assumptions are themselves validated.
