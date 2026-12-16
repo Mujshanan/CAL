@@ -1,0 +1,74 @@
+{
+  "schema_version": "cbc-conformance-v1",
+  "decision_contract": "Claim-Bounded Certification shared decision semantics",
+  "state_claims": [
+    {
+      "id": "state-all-compatible-satisfy",
+      "compatible_states": [
+        true,
+        true,
+        true
+      ],
+      "expected": "PASS"
+    },
+    {
+      "id": "state-all-compatible-refute",
+      "compatible_states": [
+        false,
+        false
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "id": "state-mixed-evidence",
+      "compatible_states": [
+        true,
+        false,
+        true
+      ],
+      "expected": "ABSTAIN"
+    },
+    {
+      "id": "state-empty-evidence-invalid",
+      "compatible_states": [],
+      "expected": "INVALID_EVIDENCE"
+    }
+  ],
+  "universal_guarantees": [
+    {
+      "id": "guarantee-proof",
+      "in_envelope": true,
+      "proof_verified": true,
+      "counterexample_verified": false,
+      "expected": "PASS"
+    },
+    {
+      "id": "guarantee-counterexample",
+      "in_envelope": true,
+      "proof_verified": false,
+      "counterexample_verified": true,
+      "expected": "FAIL"
+    },
+    {
+      "id": "guarantee-neither-established",
+      "in_envelope": true,
+      "proof_verified": false,
+      "counterexample_verified": false,
+      "expected": "ABSTAIN"
+    },
+    {
+      "id": "guarantee-contradictory-proof-and-witness",
+      "in_envelope": true,
+      "proof_verified": true,
+      "counterexample_verified": true,
+      "expected": "INVALID_EVIDENCE"
+    },
+    {
+      "id": "guarantee-outside-envelope",
+      "in_envelope": false,
+      "proof_verified": true,
+      "counterexample_verified": false,
+      "expected": "OUT_OF_ENVELOPE"
+    }
+  ]
+}\n
