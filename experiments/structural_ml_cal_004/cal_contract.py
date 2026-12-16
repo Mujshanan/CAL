@@ -220,7 +220,7 @@ def verify_evidence(
 
     try:
         recomputed = analytical_reference(case)
-    except Exception:
+    except (ArithmeticError, KeyError, TypeError, ValueError):
         return {"verdict": "ABSTAIN", "reason": "independent_reference_unavailable"}
 
     if not _reference_matches(claimed_reference, recomputed):
