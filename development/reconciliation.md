@@ -71,3 +71,8 @@ The extraction candidate includes local ledger, anchoring and witness/provider a
 - PR #34: CAL-VERIFY-001 sparse CSR verifier integrated; 13 frozen Python/Rust vectors pass. The contract is limited to symmetric strictly diagonally dominant CSR matrices and ordinary binary64 arithmetic. Cargo.lock and exact Rust toolchain pin remain pre-release gates.
 
 Still separate draft work: PR #9 Lean formalization, PR #10 coercivity/CRT formalization and ledger-closure follow-up, PR #13 PEDAT-V04A bridge, and PR #15 synthetic ML screening benchmark. None is promoted to a production certification by the above merges.
+
+- PR #37: CAL-VERIFY-FORMAL-001 Lean package merged with Lean 4.36.0, Mathlib v4.36.0, committed Lake manifest (Mathlib plus eight transitive dependencies), source-only no-sorry/no-admit scan, and passing full build.
+- PR #38: CAL-004 five-seed synthetic structural ML screening benchmark merged under `experiments/`; remains an isolated research experiment, not a runtime verifier or engineering qualification.
+- Superseded PRs #7, #8, #9, and #15 closed after reconciliation into PRs #33, #34, #37, and #38 respectively.
+- Remaining open research gates: PR #10 (CRT/Coercivity follow-on; durable Rust/sidecar ledger closure and broader adversarial vectors outstanding) and PR #13 (PEDAT-V04A bridge; theorem/payload/witness reconciliation outstanding).
