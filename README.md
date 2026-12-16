@@ -139,3 +139,8 @@ identities, independently prove solver correctness, validate the engineering ade
 of enclosure bounds, or replace the EoR. Those responsibilities remain with host
 identity services, independent verifiers, GHRS–SCALE's validated mathematical
 contracts, and the EoR.
+
+
+## GATTS and CAP interoperability
+
+The proposed [GATTS-CAP-CAL Protocol v1](docs/integrations/GATTS_CAP_CAL_PROTOCOL_V1.md) defines the responsibility split, message flow and outcome semantics. Its [JSON Schema envelopes](docs/integrations/gatts-cap-cal-v1.schema.json) are draft contracts, not yet an implemented transport.
