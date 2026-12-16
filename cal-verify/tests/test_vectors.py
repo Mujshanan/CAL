@@ -1,0 +1,55 @@
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "python"))
+from cal_verify import input_digest, verify  # noqa: E402
+
+
+def test_frozen_python_vectors_match_expected():
+    vectors = json.loads((ROOT / "vectors/vectors.json").read_text())
+    expected = json.loads((ROOT / "vectors/expected.json").read_text())["expected"]
+    assert len({case["id"] for case in vectors["cases"]}) == len(vectors["cases"])
+    assert {case["id"] for case in vectors["cases"]} == set(expected)
+    for item in vectors["cases"]:
+        result = verify(item["input"])
+        assert {"verdict": result["verdict"], "reason": result["reason"]} == expected[item["id"]]
+
+
+def test_provenance_digest_changes_when_refinement_evidence_changes():
+    item = json.loads((ROOT / "vectors/vectors.json").read_text())["cases"][0]["input"]
+    before = input_digest(item)
+    changed = json.loads(json.dumps(item))
+    changed["refinement_log"][0]["residual_inf"] += 0.25
+    assert input_digest(changed) != before
+
+
+def test_unknown_schema_abstains():
+    result = verify({"schema_version": "cal-verify/999"})
+    assert result["verdict"] == "ABSTAIN"
+
+
+def test_missing_provenance_abstains():
+    item = json.loads((ROOT / "vectors/vectors.json").read_text())["cases"][0]["input"]
+    item.pop("provenance")
+    assert verify(item)["verdict"] == "ABSTAIN"
+
+
+def test_unknown_contract_fields_abstain():
+    item = json.loads((ROOT / "vectors/vectors.json").read_text())["cases"][0]["input"]
+    item["unexpected"] = True
+    assert verify(item)["verdict"] == "ABSTAIN"
+
+
+def test_unsupported_conditioning_domain_abstains():
+    vectors = json.loads((ROOT / "vectors/vectors.json").read_text())
+    item = next(x["input"] for x in vectors["cases"] if x["id"] == "unsupported-spd-certificate-abstain")
+    assert verify(item)["verdict"] == "ABSTAIN"
+    assert verify(item)["reason"] == "NO_SUPPORTED_GERSHGORIN_SPD_CERTIFICATE"
+
+
+def test_out_of_range_policy_abstains():
+    item = json.loads((ROOT / "vectors/vectors.json").read_text())["cases"][0]["input"]
+    item["policy"]["max_backward_error"] = 2.0
+    assert verify(item)["verdict"] == "ABSTAIN"
