@@ -3,7 +3,7 @@ name: CAL structural ML-004 reference harness
 on:
   push:
     branches:
-      - experiment/structural-ml-cal-004
+      - integration/structural-ml-004-experiment
   pull_request:
     paths:
       - "experiments/structural_ml_cal_004/**"
