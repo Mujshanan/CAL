@@ -39,3 +39,5 @@ No theorem in this initial package should use sorry or admit.
 Do not run `lake update` during a verification build: it would intentionally
 change the locked dependency graph. Update the manifest only in a reviewed
 maintenance change.
+
+The CI placeholder scan is restricted to this package's Lean sources; Mathlib's own test files are dependency code and are not part of CAL's proof corpus.
