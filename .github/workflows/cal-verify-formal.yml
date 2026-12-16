@@ -2,7 +2,7 @@ name: CAL-VERIFY-FORMAL-001
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "integration/cal-verify-formal-001-mainline"]
     paths:
       - "lean-toolchain"
       - "cal-verify/formal/**"
