@@ -26,15 +26,16 @@ theorem.
 
 ## Reproducible build
 
-The Lean toolchain and Mathlib release are pinned in lean-toolchain and
-lakefile.lean.
+The Lean toolchain is pinned in `lean-toolchain`; Mathlib and all transitive
+Lake dependencies are pinned by the committed `lake-manifest.json`.
 
 From this directory, run:
 
-    lake update
+    lake exe cache get
     lake build
 
 The GitHub Actions workflow builds this package on pushes and pull requests.
 No theorem in this initial package should use sorry or admit.
-lake-manifest.json should be committed after the first successful dependency
-resolution so transitive dependency revisions are fixed as well.
+Do not run `lake update` during a verification build: it would intentionally
+change the locked dependency graph. Update the manifest only in a reviewed
+maintenance change.
