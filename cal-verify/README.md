@@ -40,7 +40,7 @@ The CI workflow runs these checks on a clean Ubuntu runner. Do not describe cros
 
 ## CAL-CRT-001 executable conformance
 
-The CRT transfer guard now has a Python reference implementation and a shared adversarial catalogue consumed by Python and Rust tests. The catalogue covers forged authorization signatures, stale source state, certificate/decision tampering, missing reviewer trust pins, authority trust-pin substitution, changed requirements, self-approval attempts, and altered slack debits.
+The CRT transfer guard now has a Python reference implementation and a shared adversarial catalogue consumed by Python and Rust tests. The catalogue covers forged authorization signatures, stale source state, certificate/decision tampering, missing reviewer trust pins, authority trust-pin substitution, changed requirements, self-approval attempts, and altered slack debits. Some mutations are intentionally rejected at an earlier hash/signature boundary; the issuer-field and requirements-field mutations do not yet exercise the downstream self-approval and requirements-specific reason branches. Those require separately re-signed, branch-targeted vectors.
 
 `cal-verify/vectors/crt-state-v1.json` defines the pure single-use state transition. Python and Rust consume the same fixtures for successful commit preparation, certificate replay, decision replay, ineligible transfer, zero debit, slack exhaustion, and eligibility/decision mismatch.
 
