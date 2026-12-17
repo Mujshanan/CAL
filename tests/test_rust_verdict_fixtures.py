@@ -1,7 +1,7 @@
 """Python/Rust shared CAL verdict fixtures."""
 from __future__ import annotations
 
-import json
+import csv
 from pathlib import Path
 
 from cal.contracts import Verdict
@@ -13,18 +13,20 @@ FIXTURE_PATH = (
     / "rust"
     / "cal-verdict-core"
     / "fixtures"
-    / "verdict_cases.json"
+    / "verdict_cases.tsv"
 )
 
 
 def test_shared_verdict_fixtures_match_python_reference() -> None:
-    fixtures = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+    with FIXTURE_PATH.open(encoding="utf-8", newline="") as fixture_file:
+        fixtures = list(csv.DictReader(fixture_file, delimiter="\t"))
     assert fixtures
 
     for fixture in fixtures:
-        required = fixture["required_checks"]
-        rows = fixture["outcomes"]
-        identifiers = [row["check"] for row in rows]
+        required = fixture["required_checks"].split(",") if fixture["required_checks"] else []
+        rows = fixture["outcomes"].split(";") if fixture["outcomes"] else []
+        parsed = [row.split("=", maxsplit=1) for row in rows]
+        identifiers = [row[0] for row in parsed]
 
         # Python's Mapping API cannot represent duplicate records losslessly.
         # Reject duplicates at this shared-fixture adapter boundary.
@@ -32,12 +34,12 @@ def test_shared_verdict_fixtures_match_python_reference() -> None:
             actual = Verdict.ABSTAIN
         else:
             outcomes = {
-                row["check"]: {
+                check: {
                     "OK": CheckStatus.OK,
                     "VIOLATED": CheckStatus.VIOLATED,
                     "INDETERMINATE": CheckStatus.INDETERMINATE,
-                }.get(row["status"], row["status"])
-                for row in rows
+                }.get(token, token)
+                for check, token in parsed
             }
             actual = resolve_verdict(outcomes, required)
 
