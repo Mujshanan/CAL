@@ -151,3 +151,20 @@ def test_sidecar_timeout_kills_process(tmp_path):
             expected_binary_sha256=digest,
             timeout_seconds=0.1,
         )
+
+
+
+def test_sidecar_timeout_kills_descendant_holding_output_pipe(tmp_path):
+    binary, digest = _write_executable(
+        tmp_path / "orphan.py",
+        "#!/usr/bin/python3\n"
+        "import subprocess\n"
+        "subprocess.Popen(['/usr/bin/python3', '-c', 'import time; time.sleep(30)'])\n",
+    )
+    with pytest.raises(CRTTransferRejected, match="VERIFIER_SIDECAR_TIMEOUT"):
+        _run_pinned_sidecar(
+            {"probe": True},
+            verifier_binary=binary,
+            expected_binary_sha256=digest,
+            timeout_seconds=0.2,
+        )
