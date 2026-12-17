@@ -1,0 +1,80 @@
+name: CAL Aeneas translation smoke
+
+on:
+  pull_request:
+    paths:
+      - "rust/cal-verdict-core/**"
+      - ".github/workflows/cal-aeneas-translation.yml"
+  push:
+    branches:
+      - research/rust-verdict-core-pilot
+    paths:
+      - "rust/cal-verdict-core/**"
+      - ".github/workflows/cal-aeneas-translation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  charon-aeneas-lean-translation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      AENEAS_REV: ab0f2177190919e93e9ad19ede397c239ab229eb
+      CHARON_REV: bea3fcc27f625ee05ffe2a1acd1d761e8d2f32b9
+      LEAN_TOOLCHAIN: leanprover/lean4:v4.36.0
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Install pinned Nix action
+        uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b
+        with:
+          github_access_token: ${{ github.token }}
+
+      - name: Build pinned Aeneas
+        shell: bash
+        run: |
+          set -euo pipefail
+          nix build "github:AeneasVerif/aeneas/${AENEAS_REV}#aeneas" --print-out-paths > "$RUNNER_TEMP/aeneas-store-path"
+          AENEAS_STORE_PATH="$(cat "$RUNNER_TEMP/aeneas-store-path")"
+          test -x "$AENEAS_STORE_PATH/bin/aeneas"
+          "$AENEAS_STORE_PATH/bin/aeneas" -version
+          printf 'AENEAS_STORE_PATH=%s\n' "$AENEAS_STORE_PATH" >> "$GITHUB_ENV"
+
+      - name: Extract LLBC and translate to Lean
+        shell: bash
+        run: |
+          set -euo pipefail
+          AENEAS_BIN="$AENEAS_STORE_PATH/bin/aeneas"
+          GENERATED="$RUNNER_TEMP/aeneas-generated"
+          mkdir -p "$GENERATED"
+          AENEAS_BIN="$AENEAS_BIN" GENERATED="$GENERATED" RUNNER_TEMP="$RUNNER_TEMP" \
+            nix develop "github:AeneasVerif/charon/${CHARON_REV}" -c bash -euo pipefail -c '
+              cd rust/cal-verdict-core
+              charon --version
+              charon cargo --preset=aeneas --dest-file "$RUNNER_TEMP/cal_verdict_core.llbc"
+              "$AENEAS_BIN" -backend lean "$RUNNER_TEMP/cal_verdict_core.llbc" \
+                -dest "$GENERATED" -subdir /CalVerdictCore/Code -split-files \
+                -namespace CalVerdictCore
+            '
+          {
+            printf 'CAL source commit: %s\n' "$GITHUB_SHA"
+            printf 'Aeneas commit: %s\n' "$AENEAS_REV"
+            printf 'Charon commit: %s\n' "$CHARON_REV"
+            printf 'Lean toolchain: %s\n' "$LEAN_TOOLCHAIN"
+            printf 'Rust crate: rust/cal-verdict-core\n'
+          } > "$RUNNER_TEMP/translation-manifest.txt"
+
+      - name: Upload LLBC and generated Lean output
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cal-aeneas-translation-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/cal_verdict_core.llbc
+            ${{ runner.temp }}/aeneas-generated/
+            ${{ runner.temp }}/translation-manifest.txt
+          if-no-files-found: ignore
