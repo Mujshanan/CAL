@@ -1,0 +1,48 @@
+name: CAL Rust verdict core pilot
+
+on:
+  pull_request:
+    paths:
+      - "rust/cal-verdict-core/**"
+      - "tests/test_rust_verdict_fixtures.py"
+      - "src/cal/verdict.py"
+      - "src/cal/contracts.py"
+      - "pyproject.toml"
+      - ".github/workflows/cal-rust-verdict-core.yml"
+  push:
+    branches:
+      - main
+      - research/rust-verdict-core-pilot
+    paths:
+      - "rust/cal-verdict-core/**"
+      - "tests/test_rust_verdict_fixtures.py"
+      - "src/cal/verdict.py"
+      - "src/cal/contracts.py"
+      - "pyproject.toml"
+      - ".github/workflows/cal-rust-verdict-core.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  shared-fixtures:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CAL development dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run Python reference fixture test
+        run: python -m pytest tests/test_rust_verdict_fixtures.py
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.85.0
+          components: rustfmt, clippy
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path rust/cal-verdict-core/Cargo.toml -- --check
+      - name: Run Rust unit and shared-fixture tests
+        run: cargo test --manifest-path rust/cal-verdict-core/Cargo.toml --locked
+      - name: Run Clippy
+        run: cargo clippy --manifest-path rust/cal-verdict-core/Cargo.toml --all-targets --locked -- -D warnings
