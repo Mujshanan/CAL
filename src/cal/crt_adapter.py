@@ -13,7 +13,9 @@ import math
 import os
 import selectors
 import signal
+import stat
 import subprocess
+import sys
 import tempfile
 import time
 from dataclasses import dataclass
@@ -77,17 +79,35 @@ def _run_pinned_sidecar(
 ) -> tuple[dict[str, Any], str]:
     if not isinstance(timeout_seconds, (int, float)) or isinstance(timeout_seconds, bool) or not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
         raise CRTTransferRejected("INVALID_VERIFIER_TIMEOUT")
+    # Linux /proc/self/fd execution binds exec to the already-open inode,
+    # avoiding a path re-resolution between digest verification and exec.
+    # Fail closed elsewhere rather than silently falling back to a racy path.
+    if sys.platform != "linux" or not Path("/proc/self/fd").is_dir():
+        raise CRTTransferRejected("FD_PINNED_EXEC_UNSUPPORTED")
     requested = Path(verifier_binary)
-    if requested.is_symlink() or not requested.is_file():
-        raise CRTTransferRejected("VERIFIER_BINARY_NOT_REGULAR_FILE")
-    binary = requested.resolve(strict=True)
-    before_stat = binary.stat()
-    raw_binary = binary.read_bytes()
-    actual_digest = hashlib.sha256(raw_binary).hexdigest()
-    if not _is_sha256(expected_binary_sha256) or actual_digest != expected_binary_sha256:
-        raise CRTTransferRejected("VERIFIER_BINARY_TRUST_PIN_MISMATCH")
-    if not os.access(binary, os.X_OK):
-        raise CRTTransferRejected("VERIFIER_BINARY_NOT_EXECUTABLE")
+    flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        executable_fd = os.open(requested, flags)
+    except OSError as exc:
+        raise CRTTransferRejected("VERIFIER_BINARY_NOT_REGULAR_FILE") from exc
+    try:
+        before_stat = os.fstat(executable_fd)
+        if not stat.S_ISREG(before_stat.st_mode):
+            raise CRTTransferRejected("VERIFIER_BINARY_NOT_REGULAR_FILE")
+        if not (before_stat.st_mode & 0o111):
+            raise CRTTransferRejected("VERIFIER_BINARY_NOT_EXECUTABLE")
+        digest = hashlib.sha256()
+        offset = 0
+        while True:
+            chunk = os.pread(executable_fd, 1024 * 1024, offset)
+            if not chunk:
+                break
+            digest.update(chunk)
+            offset += len(chunk)
+        actual_digest = digest.hexdigest()
+        if not _is_sha256(expected_binary_sha256) or actual_digest != expected_binary_sha256:
+            raise CRTTransferRejected("VERIFIER_BINARY_TRUST_PIN_MISMATCH")
+        pinned_exec_path = f"/proc/self/fd/{executable_fd}"
 
     encoded = json.dumps(
         dict(vector),
@@ -107,13 +127,14 @@ def _run_pinned_sidecar(
                 request_file.write(encoded.encode("utf-8"))
                 request_file.seek(0)
                 process = subprocess.Popen(
-                    [str(binary)],
+                    [pinned_exec_path],
                     stdin=request_file,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.DEVNULL,
                     cwd=workdir,
                     env={"LANG": "C", "LC_ALL": "C"},
                     close_fds=True,
+                    pass_fds=(executable_fd,),
                     shell=False,
                     start_new_session=(os.name == "posix"),
                 )
@@ -157,10 +178,20 @@ def _run_pinned_sidecar(
             _kill_sidecar_process(process)
 
     try:
-        after_stat = binary.stat()
-        after_digest = hashlib.sha256(binary.read_bytes()).hexdigest()
+        after_stat = os.fstat(executable_fd)
+        digest = hashlib.sha256()
+        offset = 0
+        while True:
+            chunk = os.pread(executable_fd, 1024 * 1024, offset)
+            if not chunk:
+                break
+            digest.update(chunk)
+            offset += len(chunk)
+        after_digest = digest.hexdigest()
     except OSError as exc:
         raise CRTTransferRejected("VERIFIER_BINARY_CHANGED_DURING_EXECUTION") from exc
+    finally:
+        os.close(executable_fd)
     if (
         (before_stat.st_dev, before_stat.st_ino, before_stat.st_size, before_stat.st_mtime_ns)
         != (after_stat.st_dev, after_stat.st_ino, after_stat.st_size, after_stat.st_mtime_ns)
