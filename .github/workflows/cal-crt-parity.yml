@@ -9,6 +9,11 @@ on:
       - "cal-verify/python/**"
       - "cal-verify/tests/**"
       - "cal-verify/vectors/**"
+      - "src/cal/crt_adapter.py"
+      - "src/cal/ledger.py"
+      - "src/cal/contracts.py"
+      - "src/cal/__init__.py"
+      - "tests/test_cal_crt_adapter.py"
       - ".github/workflows/cal-crt-parity.yml"
   pull_request:
     paths:
@@ -17,6 +22,11 @@ on:
       - "cal-verify/python/**"
       - "cal-verify/tests/**"
       - "cal-verify/vectors/**"
+      - "src/cal/crt_adapter.py"
+      - "src/cal/ledger.py"
+      - "src/cal/contracts.py"
+      - "src/cal/__init__.py"
+      - "tests/test_cal_crt_adapter.py"
       - ".github/workflows/cal-crt-parity.yml"
   workflow_dispatch:
 
@@ -72,3 +82,20 @@ jobs:
             exit 1
           fi
           lake build
+
+  crt-ledger-adapter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install CAL package
+        run: python -m pip install -e ".[dev]"
+      - name: Build Rust CRT sidecar
+        run: cargo build --release --manifest-path cal-verify/rust/Cargo.toml
+      - name: Exercise pinned sidecar to authoritative CAL ledger adapter
+        env:
+          CAL_CRT_VERIFIER_BINARY: ${{ github.workspace }}/cal-verify/rust/target/release/cal-verify
+        run: python -m pytest tests/test_cal_crt_adapter.py -q
