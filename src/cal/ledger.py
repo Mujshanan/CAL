@@ -56,6 +56,14 @@ class ProcessClosureVerification:
     errors: tuple[str, ...]
 
 
+class CRTReplayRejected(RuntimeError):
+    """A certificate or decision identity has already been consumed."""
+
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
+
+
 class EvidenceLedger:
     """Transactional SQLite event ledger with ordered replay and chain verification."""
 
@@ -107,6 +115,60 @@ class EvidenceLedger:
         )
         self._connection.execute(f"PRAGMA user_version = {_SCHEMA_VERSION}")
 
+    @staticmethod
+    def _is_sha256_identity(value: Any) -> bool:
+        return (
+            isinstance(value, str)
+            and len(value) == 64
+            and all(char in "0123456789abcdef" for char in value)
+        )
+
+    def _append_in_transaction(
+        self,
+        *,
+        event_type: str,
+        aggregate_id: str,
+        payload: Mapping[str, Any],
+    ) -> LedgerEvent:
+        """Append while the caller holds the SQLite write transaction."""
+        if not event_type.strip() or not aggregate_id.strip():
+            raise ValueError("event_type and aggregate_id must not be empty")
+        if not isinstance(payload, Mapping):
+            raise TypeError("payload must be a mapping")
+        payload_json = canonical_json(dict(payload))
+        payload_copy = json.loads(payload_json)
+        state = self._connection.execute(
+            "SELECT last_sequence, last_hash FROM ledger_state WHERE singleton = 1"
+        ).fetchone()
+        if state is None:
+            raise RuntimeError("ledger state row is missing")
+        sequence = state["last_sequence"] + 1
+        previous_hash = state["last_hash"]
+        hash_payload = {
+            "schema_version": _SCHEMA_VERSION,
+            "sequence": sequence,
+            "event_type": event_type,
+            "aggregate_id": aggregate_id,
+            "payload": payload_copy,
+            "previous_hash": previous_hash,
+        }
+        event_hash = content_hash(hash_payload)
+        self._connection.execute(
+            """
+            INSERT INTO ledger_events
+            (sequence, event_type, aggregate_id, payload_json, previous_hash, event_hash)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (sequence, event_type, aggregate_id, payload_json, previous_hash, event_hash),
+        )
+        self._connection.execute(
+            "UPDATE ledger_state SET last_sequence = ?, last_hash = ? WHERE singleton = 1",
+            (sequence, event_hash),
+        )
+        return LedgerEvent(
+            sequence, event_type, aggregate_id, payload_copy, previous_hash, event_hash
+        )
+
     def append(
         self,
         *,
@@ -114,50 +176,83 @@ class EvidenceLedger:
         aggregate_id: str,
         payload: Mapping[str, Any],
     ) -> LedgerEvent:
-        if not event_type.strip() or not aggregate_id.strip():
-            raise ValueError("event_type and aggregate_id must not be empty")
-        if not isinstance(payload, Mapping):
-            raise TypeError("payload must be a mapping")
-        payload_json = canonical_json(dict(payload))
-        payload_copy = json.loads(payload_json)
-
         self._connection.execute("BEGIN IMMEDIATE")
         try:
-            state = self._connection.execute(
-                "SELECT last_sequence, last_hash FROM ledger_state WHERE singleton = 1"
-            ).fetchone()
-            if state is None:
-                raise RuntimeError("ledger state row is missing")
-            sequence = state["last_sequence"] + 1
-            previous_hash = state["last_hash"]
-            hash_payload = {
-                "schema_version": _SCHEMA_VERSION,
-                "sequence": sequence,
-                "event_type": event_type,
-                "aggregate_id": aggregate_id,
-                "payload": payload_copy,
-                "previous_hash": previous_hash,
-            }
-            event_hash = content_hash(hash_payload)
-            self._connection.execute(
-                """
-                INSERT INTO ledger_events
-                (sequence, event_type, aggregate_id, payload_json, previous_hash, event_hash)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                (sequence, event_type, aggregate_id, payload_json, previous_hash, event_hash),
-            )
-            self._connection.execute(
-                "UPDATE ledger_state SET last_sequence = ?, last_hash = ? WHERE singleton = 1",
-                (sequence, event_hash),
+            event = self._append_in_transaction(
+                event_type=event_type,
+                aggregate_id=aggregate_id,
+                payload=payload,
             )
             self._connection.execute("COMMIT")
         except Exception:
             self._connection.execute("ROLLBACK")
             raise
-        return LedgerEvent(
-            sequence, event_type, aggregate_id, payload_copy, previous_hash, event_hash
-        )
+        return event
+
+    def append_crt_transfer_once(
+        self,
+        *,
+        certificate_hash: str,
+        decision_hash: str,
+        payload: Mapping[str, Any],
+    ) -> LedgerEvent:
+        """Atomically consume a CRT certificate and decision in this evidence ledger.
+
+        The append-only ledger remains the source of truth; no parallel CRT ledger
+        or mutable consumption table is introduced. BEGIN IMMEDIATE serializes
+        competing writers before the replay scan and event append.
+        """
+        if not self._is_sha256_identity(certificate_hash):
+            raise ValueError("certificate_hash must be lowercase SHA-256")
+        if not self._is_sha256_identity(decision_hash):
+            raise ValueError("decision_hash must be lowercase SHA-256")
+        if not isinstance(payload, Mapping):
+            raise TypeError("payload must be a mapping")
+        payload_copy = dict(payload)
+        if payload_copy.get("source_certificate_hash") != certificate_hash:
+            raise ValueError("payload source_certificate_hash does not match certificate_hash")
+        if payload_copy.get("decision_hash") != decision_hash:
+            raise ValueError("payload decision_hash does not match decision_hash")
+
+        self._connection.execute("BEGIN IMMEDIATE")
+        try:
+            rows = self._connection.execute(
+                """
+                SELECT sequence, aggregate_id, payload_json
+                FROM ledger_events
+                WHERE event_type = 'cal.crt.transfer.committed'
+                ORDER BY sequence
+                """
+            ).fetchall()
+            for row in rows:
+                try:
+                    prior = json.loads(row["payload_json"])
+                except (TypeError, ValueError, json.JSONDecodeError) as exc:
+                    raise RuntimeError(
+                        "existing CRT transfer event is malformed; refusing further commits"
+                    ) from exc
+                if not isinstance(prior, dict):
+                    raise RuntimeError(
+                        "existing CRT transfer event is not an object; refusing further commits"
+                    )
+                if (
+                    row["aggregate_id"] == certificate_hash
+                    or prior.get("source_certificate_hash") == certificate_hash
+                ):
+                    raise CRTReplayRejected("CERTIFICATE_ALREADY_CONSUMED")
+                if prior.get("decision_hash") == decision_hash:
+                    raise CRTReplayRejected("DECISION_ALREADY_CONSUMED")
+
+            event = self._append_in_transaction(
+                event_type="cal.crt.transfer.committed",
+                aggregate_id=certificate_hash,
+                payload=payload_copy,
+            )
+            self._connection.execute("COMMIT")
+        except Exception:
+            self._connection.execute("ROLLBACK")
+            raise
+        return event
 
     def append_run_record(
         self, record: Any, *, run_id: str | None = None,
@@ -318,6 +413,8 @@ class EvidenceLedger:
             ).fetchall()
             previous_hash = _GENESIS_HASH
             expected_sequence = 1
+            consumed_certificates: set[str] = set()
+            consumed_decisions: set[str] = set()
             for row in rows:
                 if row["sequence"] != expected_sequence:
                     errors.append(
@@ -344,6 +441,27 @@ class EvidenceLedger:
                 except (TypeError, ValueError, json.JSONDecodeError):
                     errors.append(f"invalid payload at sequence {expected_sequence}")
                     break
+                if row["event_type"] == "cal.crt.transfer.committed":
+                    if not isinstance(payload, dict):
+                        errors.append(f"CRT transfer payload is not an object at sequence {expected_sequence}")
+                        break
+                    certificate_hash = payload.get("source_certificate_hash")
+                    decision_hash = payload.get("decision_hash")
+                    if (
+                        not self._is_sha256_identity(certificate_hash)
+                        or not self._is_sha256_identity(decision_hash)
+                        or row["aggregate_id"] != certificate_hash
+                    ):
+                        errors.append(f"invalid CRT transfer identity at sequence {expected_sequence}")
+                        break
+                    if certificate_hash in consumed_certificates:
+                        errors.append(f"CRT certificate replay at sequence {expected_sequence}")
+                        break
+                    if decision_hash in consumed_decisions:
+                        errors.append(f"CRT decision replay at sequence {expected_sequence}")
+                        break
+                    consumed_certificates.add(certificate_hash)
+                    consumed_decisions.add(decision_hash)
                 if calculated != row["event_hash"]:
                     errors.append(f"event-hash mismatch at sequence {expected_sequence}")
                     break
