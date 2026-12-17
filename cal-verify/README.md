@@ -46,7 +46,7 @@ The CRT transfer guard now has a Python reference implementation and a shared ad
 
 The Python/Rust transition functions are pure and deterministic; they return a commit receipt and never emit final CAL PASS. The authoritative CAL EvidenceLedger has an internal append-once primitive, called only by the verified adapter. It serializes competing writers with BEGIN IMMEDIATE, rejects consumed certificate or decision identities, appends the commit event to the existing hash chain, and re-checks ledger integrity before committing. The public generic append path rejects CRT transfer event types. It creates no parallel ledger or consumption table. The Rust sidecar still relies on its host adapter to call this CAL ledger boundary. A committed event is not release authorization: the caller must verify ledger closure and the required CAL decision before any release-stage transition.
 
-Run the Python catalogue with `python -m pytest cal-verify/tests -q` and the Rust tests with `cargo test --manifest-path cal-verify/rust/Cargo.toml`.
+Run the Python catalogue with `python -m pytest cal-verify/tests -q` and the Rust tests with `cargo test --manifest-path cal-verify/rust/Cargo.toml`. The Lean parity job builds `CalVerifyFormal.CRT` specifically and rejects `sorry`/`admit` in that contract module. A whole-library `lake build CalVerifyFormal` currently fails in the separate `DependencyClosure.lean` and `GershgorinSPD.lean` modules; those pre-existing proof issues are not silently treated as CRT successes and remain a separate Lean remediation task.
 
 
 ## Rust CRT sidecar → CAL evidence ledger adapter
