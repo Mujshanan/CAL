@@ -66,6 +66,7 @@ environment and private temporary working directory, enforces a timeout and outp
 checks the result schema and certificate /
 decision / revision / slack bindings, then calls the existing internal EvidenceLedger CRT append primitive.
 The ledger remains the sole durable record and enforces one-time consumption transactionally.
+The adapter opens the executable with `O_NOFOLLOW`, hashes the open regular-file descriptor, and executes that pinned inode through `/proc/self/fd/<fd>` with the descriptor explicitly inherited. It re-hashes the same descriptor after execution and closes it on every exit path. This is Linux-only and fails closed when descriptor-based execution is unavailable; it does not prevent in-place writes by a privileged process. Production still requires an immutable, read-only verifier image and independently managed trust pin.
 These process controls are not an OS sandbox. Production deployment must additionally run
 the pinned sidecar in a network-isolated, resource-limited container or equivalent OS
 sandbox, with read-only inputs and no credentials or unrelated host files exposed.
