@@ -12,6 +12,7 @@ import json
 import math
 import os
 import selectors
+import signal
 import subprocess
 import tempfile
 import time
@@ -52,6 +53,18 @@ def _is_sha256(value: Any) -> bool:
         and len(value) == 64
         and all(char in "0123456789abcdef" for char in value)
     )
+
+
+def _kill_sidecar_process(process: subprocess.Popen[bytes]) -> None:
+    if process.poll() is None:
+        if os.name == "posix":
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        else:
+            process.kill()
+    process.wait()
 
 
 def _run_pinned_sidecar(
@@ -101,6 +114,7 @@ def _run_pinned_sidecar(
                     env={"LANG": "C", "LC_ALL": "C"},
                     close_fds=True,
                     shell=False,
+                    start_new_session=(os.name == "posix"),
                 )
                 assert process.stdout is not None
                 deadline = time.monotonic() + timeout_seconds
@@ -109,8 +123,7 @@ def _run_pinned_sidecar(
                     while selector.get_map():
                         remaining = deadline - time.monotonic()
                         if remaining <= 0 or not selector.select(remaining):
-                            process.kill()
-                            process.wait()
+                            _kill_sidecar_process(process)
                             raise CRTTransferRejected("VERIFIER_SIDECAR_TIMEOUT")
                         chunk = os.read(
                             process.stdout.fileno(),
@@ -126,8 +139,7 @@ def _run_pinned_sidecar(
                             raise CRTTransferRejected("VERIFIER_SIDECAR_OUTPUT_TOO_LARGE")
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
-                    process.kill()
-                    process.wait()
+                    _kill_sidecar_process(process)
                     raise CRTTransferRejected("VERIFIER_SIDECAR_TIMEOUT")
                 try:
                     return_code = process.wait(timeout=remaining)
@@ -139,8 +151,7 @@ def _run_pinned_sidecar(
         raise
     except (OSError, UnicodeError, ValueError) as exc:
         if process is not None and process.poll() is None:
-            process.kill()
-            process.wait()
+            _kill_sidecar_process(process)
         raise CRTTransferRejected("VERIFIER_SIDECAR_EXECUTION_FAILED") from exc
     finally:
         if process is not None and process.poll() is None:
