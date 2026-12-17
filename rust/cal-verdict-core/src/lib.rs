@@ -34,10 +34,7 @@ pub struct CheckOutcome<'a> {
 ///
 /// Duplicate required identifiers have set semantics, matching Python's
 /// frozenset(required_checks) behavior.
-pub fn resolve_verdict(
-    required_checks: &[&str],
-    outcomes: &[CheckOutcome<'_>],
-) -> Verdict {
+pub fn resolve_verdict(required_checks: &[&str], outcomes: &[CheckOutcome<'_>]) -> Verdict {
     if required_checks.is_empty() {
         return Verdict::Abstain;
     }
