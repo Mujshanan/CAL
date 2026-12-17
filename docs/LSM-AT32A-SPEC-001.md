@@ -6,6 +6,10 @@
 **Applies to:** CAL verification boundary and consuming CRT release orchestration  
 **Implementation targets:** Python reference, Rust verifier, Lean 4 contracts
 
+
+
+**Normative amendment:** [AT-32-B-AMENDMENT-001](AT-32-B-AMENDMENT-001.md) supplements this specification with mandatory stage/within-stage ordering, the LSM-001 timestep ordering correction, and exact certificate reuse-key semantics. Where it explicitly amends these subjects, AT-32-B controls.
+
 ## 1. Governing rule
 
 A projection without a validity certificate is a claim, not evidence. Trust references are resolved against verifier-pinned policy; caller- or store-supplied trust assertions MUST NOT elevate trust. Missing evidence yields ABSTAIN. Demonstrably false or contradictory evidence yields FAIL. Composition MUST preserve terminal FAIL and MUST NOT convert ABSTAIN into PASS.
