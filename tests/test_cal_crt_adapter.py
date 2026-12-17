@@ -188,19 +188,27 @@ def test_sidecar_rejects_symlink_executable_path(tmp_path):
 
 
 def test_sidecar_executes_pinned_inode_when_path_is_replaced(tmp_path):
-    binary = tmp_path / "replace.py"
-    replacement = tmp_path / "replacement.py"
-    replacement.write_text(
-        "#!/usr/bin/python3\\nprint('replacement')\\n",
+    import shutil
+    import subprocess
+
+    compiler = shutil.which("cc")
+    if compiler is None:
+        pytest.skip("C compiler unavailable for native fd-exec fixture")
+
+    binary = tmp_path / "replace"
+    replacement = tmp_path / "replacement"
+    source = tmp_path / "replace.c"
+    source.write_text(
+        "#include <stdio.h>\\n"
+        "#include <stdio.h>\\n"
+        "#include <stdio.h>\\n"
+        f"int main(void) {{ if (rename({json.dumps(str(replacement))}, {json.dumps(str(binary))}) != 0) return 2; puts(\\"{{}}\\"); return 0; }}\\n",
         encoding="utf-8",
     )
-    body = (
-        "#!/usr/bin/python3\\n"
-        "import os\\n"
-        f"os.replace({str(replacement)!r}, {str(binary)!r})\\n"
-        "print('{}')\\n"
-    )
-    original, digest = _write_executable(binary, body)
+    replacement.write_bytes(b"replacement executable")
+    subprocess.run([compiler, str(source), "-o", str(binary)], check=True)
+    original = binary
+    digest = hashlib.sha256(original.read_bytes()).hexdigest()
     result, observed_digest = _run_pinned_sidecar(
         {"probe": True},
         verifier_binary=original,
