@@ -168,3 +168,47 @@ def test_sidecar_timeout_kills_descendant_holding_output_pipe(tmp_path):
             expected_binary_sha256=digest,
             timeout_seconds=0.2,
         )
+
+
+
+def test_sidecar_rejects_symlink_executable_path(tmp_path):
+    target, digest = _write_executable(
+        tmp_path / "real.py",
+        "#!/usr/bin/python3\\nprint('{}')\\n",
+    )
+    link = tmp_path / "linked.py"
+    link.symlink_to(target)
+    with pytest.raises(CRTTransferRejected, match="VERIFIER_BINARY_NOT_REGULAR_FILE"):
+        _run_pinned_sidecar(
+            {"probe": True},
+            verifier_binary=link,
+            expected_binary_sha256=digest,
+            timeout_seconds=2,
+        )
+
+
+def test_sidecar_executes_pinned_inode_when_path_is_replaced(tmp_path):
+    import sys
+
+    binary = tmp_path / "replace.py"
+    replacement = tmp_path / "replacement.py"
+    replacement.write_text(
+        "#!/usr/bin/python3\\nprint('replacement')\\n",
+        encoding="utf-8",
+    )
+    body = (
+        "#!/usr/bin/python3\\n"
+        "import os\\n"
+        f"os.replace({str(replacement)!r}, {str(binary)!r})\\n"
+        "print('{}')\\n"
+    )
+    original, digest = _write_executable(binary, body)
+    result, observed_digest = _run_pinned_sidecar(
+        {"probe": True},
+        verifier_binary=original,
+        expected_binary_sha256=digest,
+        timeout_seconds=3,
+    )
+    assert result == {}
+    assert observed_digest == digest
+    assert hashlib.sha256(binary.read_bytes()).hexdigest() != digest
