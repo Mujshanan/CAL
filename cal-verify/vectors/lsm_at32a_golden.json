@@ -3,29 +3,498 @@
   "specification": "LSM-AT32A-SPEC-001@0.1.0",
   "status": "illustrative-golden-cases; implementation parity not yet established",
   "fixtures": [
-    {"id":"LSM001-MISSING-RESIDUAL","contract":"LSM-001-A","input":{"residual":null,"threshold":0.01,"dt":0.1,"dt_attested":0.1},"expected":{"verdict":"ABSTAIN","reason":"no_transport_residual"}},
-    {"id":"LSM001-TIMESTEP-MISMATCH","contract":"LSM-001-A","input":{"residual":0.001,"threshold":0.01,"dt":0.2,"dt_attested":0.1},"expected":{"verdict":"FAIL","reason":"timestep_mismatch"}},
-    {"id":"LSM001-RESIDUAL-BOUNDARY","contract":"LSM-001-A","input":{"residual":0.01,"threshold":0.01,"dt":0.1,"dt_attested":0.1},"expected":{"verdict":"PASS","reason":"ok"}},
-    {"id":"LSM001-RESIDUAL-EXCEEDED","contract":"LSM-001-A","input":{"residual":0.010001,"threshold":0.01,"dt":0.1,"dt_attested":0.1},"expected":{"verdict":"FAIL","reason":"transport_residual_above_threshold"}},
-    {"id":"LSM002-UNDERSAMPLED","contract":"LSM-002-A","input":{"f_max":100.0,"fs":200.0,"margin":0.0,"filter_evidence":true,"window":"hann","leakage_ratio":101.6,"leakage_threshold":50.0},"expected":{"verdict":"FAIL","reason":"sampling_condition_violated"}},
-    {"id":"LSM002-NO-ANTI-ALIAS-EVIDENCE","contract":"LSM-002-A","input":{"f_max":100.0,"fs":500.0,"margin":0.1,"filter_evidence":false,"window":"hann","leakage_ratio":101.6,"leakage_threshold":50.0},"expected":{"verdict":"ABSTAIN","reason":"no_anti_alias_evidence"}},
-    {"id":"LSM002-RECTANGULAR-LEAKAGE","contract":"LSM-002-A","input":{"f_max":100.0,"fs":500.0,"margin":0.1,"filter_evidence":true,"window":"rectangular","leakage_ratio":7.7,"leakage_threshold":50.0},"expected":{"verdict":"FAIL","reason":"leakage_below_threshold"}},
-    {"id":"LSM002-HANN-REFERENCE","contract":"LSM-002-A","input":{"f_max":100.0,"fs":500.0,"margin":0.1,"filter_evidence":true,"window":"hann","leakage_ratio":101.6,"leakage_threshold":50.0},"expected":{"verdict":"PASS","reason":"ok"}},
-    {"id":"LSM002-THRESHOLD-EQUALITY","contract":"LSM-002-A","input":{"f_max":100.0,"fs":500.0,"margin":0.1,"filter_evidence":true,"window":"hann","leakage_ratio":50.0,"leakage_threshold":50.0},"expected":{"verdict":"PASS","reason":"ok"}},
-    {"id":"LSM003-OUTSIDE-DOMAIN","contract":"LSM-003-A","input":{"mu":1.01,"mu_min":0.0,"mu_max":1.0,"est_residual":0.001,"threshold":0.01,"grid_declared":true},"expected":{"verdict":"ABSTAIN","reason":"mu_out_of_declared_range"}},
-    {"id":"LSM003-MISSING-ESTIMATOR","contract":"LSM-003-A","input":{"mu":0.5,"mu_min":0.0,"mu_max":1.0,"est_residual":null,"threshold":0.01,"grid_declared":true},"expected":{"verdict":"ABSTAIN","reason":"no_certified_residual_estimator"}},
-    {"id":"LSM003-BOUND-EXCEEDED","contract":"LSM-003-A","input":{"mu":0.5,"mu_min":0.0,"mu_max":1.0,"est_residual":0.0101,"threshold":0.01,"grid_declared":true},"expected":{"verdict":"FAIL","reason":"residual_bound_violated"}},
-    {"id":"LSM003-GRID-PASS","contract":"LSM-003-A","input":{"mu":0.5,"mu_min":0.0,"mu_max":1.0,"est_residual":0.009,"threshold":0.01,"grid_declared":true,"coverage_mode":"grid"},"expected":{"verdict":"PASS","reason":"ok"}},
-    {"id":"LSM003-CONTINUOUS-COVERAGE-UNPROVED","contract":"LSM-003-A","input":{"mu":0.5,"mu_min":0.0,"mu_max":1.0,"est_residual":0.009,"threshold":0.01,"grid_declared":true,"coverage_mode":"continuous","coverage_certificate":null},"expected":{"verdict":"ABSTAIN","reason":"continuous_coverage_unproved"}},
-    {"id":"AT32-UNKNOWN-SIGNER-CALLER-TRUST","contract":"AT-32-A","input":{"signer_known":false,"caller_asserts_trust":true,"signature_valid":null},"expected":{"verdict":"ABSTAIN","reason":"signer.unknown_signer"}},
-    {"id":"AT32-BAD-SIGNATURE-NONCE-UNBURNED","contract":"AT-32-A","input":{"signer_known":true,"contract_authorized":true,"signature_valid":false,"nonce_initial":"unused"},"expected":{"verdict":"FAIL","reason":"signer.bad_signature","nonce_final":"unused"}},
-    {"id":"AT32-UNAUTHORIZED-CONTRACT","contract":"AT-32-A","input":{"signer_known":true,"contract_authorized":false,"signature_valid":true},"expected":{"verdict":"FAIL","reason":"signer.unauthorized_contract"}},
-    {"id":"AT32-STALE","contract":"AT-32-A","input":{"signature_valid":true,"issued_at_status":"stale"},"expected":{"verdict":"FAIL","reason":"replay.stale_attestation"}},
-    {"id":"AT32-FUTURE","contract":"AT-32-A","input":{"signature_valid":true,"issued_at_status":"future"},"expected":{"verdict":"FAIL","reason":"replay.future_attestation"}},
-    {"id":"AT32-REPLAYED-NONCE","contract":"AT-32-A","input":{"signature_valid":true,"nonce_initial":"consumed"},"expected":{"verdict":"FAIL","reason":"replay.nonce_already_consumed"}},
-    {"id":"AT32-NONCE-STORE-OUTAGE","contract":"AT-32-A","input":{"signature_valid":true,"nonce_store_available":false},"expected":{"verdict":"ABSTAIN","reason":"replay.nonce_store_unavailable"}},
-    {"id":"COMPOSE-GATE-ABSTAIN-PERFECT-CAL","contract":"CAL-CRT","input":{"gate":"ABSTAIN","cal_score":1.0,"network_unchanged":true},"expected":{"verdict":"HOLD","reason":"gate_not_pass"}},
-    {"id":"COMPOSE-GATE-FAIL-PERFECT-CAL","contract":"CAL-CRT","input":{"gate":"FAIL","cal_score":1.0,"network_unchanged":true},"expected":{"verdict":"REJECT","reason":"gate_fail"}},
-    {"id":"COMPOSE-NETWORK-CHANGES-AT-COMMIT","contract":"CAL-CRT","input":{"gate":"PASS","cal_score":1.0,"network_unchanged_at_precheck":true,"network_unchanged_at_commit":false},"expected":{"verdict":"HOLD","reason":"network_changed_at_commit"}}
-  ]
+    {
+      "id": "LSM001-MISSING-RESIDUAL",
+      "contract": "LSM-001-A",
+      "input": {
+        "residual": null,
+        "threshold": 0.01,
+        "dt": 0.1,
+        "dt_attested": 0.1
+      },
+      "expected": {
+        "verdict": "ABSTAIN",
+        "reason": "no_transport_residual"
+      }
+    },
+    {
+      "id": "LSM001-TIMESTEP-MISMATCH",
+      "contract": "LSM-001-A",
+      "input": {
+        "residual": 0.001,
+        "threshold": 0.01,
+        "dt": 0.2,
+        "dt_attested": 0.1
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "reason": "timestep_mismatch"
+      }
+    },
+    {
+      "id": "LSM001-RESIDUAL-BOUNDARY",
+      "contract": "LSM-001-A",
+      "input": {
+        "residual": 0.01,
+        "threshold": 0.01,
+        "dt": 0.1,
+        "dt_attested": 0.1
+      },
+      "expected": {
+        "verdict": "PASS",
+        "reason": "ok"
+      }
+    },
+    {
+      "id": "LSM001-RESIDUAL-EXCEEDED",
+      "contract": "LSM-001-A",
+      "input": {
+        "residual": 0.010001,
+        "threshold": 0.01,
+        "dt": 0.1,
+        "dt_attested": 0.1
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "reason": "transport_residual_above_threshold"
+      }
+    },
+    {
+      "id": "LSM002-UNDERSAMPLED",
+      "contract": "LSM-002-A",
+      "input": {
+        "f_max": 100,
+        "fs": 200,
+        "margin": 0,
+        "filter_evidence": true,
+        "window": "hann",
+        "leakage_ratio": 101.6,
+        "leakage_threshold": 50
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "reason": "sampling_condition_violated"
+      }
+    },
+    {
+      "id": "LSM002-NO-ANTI-ALIAS-EVIDENCE",
+      "contract": "LSM-002-A",
+      "input": {
+        "f_max": 100,
+        "fs": 500,
+        "margin": 0.1,
+        "filter_evidence": false,
+        "window": "hann",
+        "leakage_ratio": 101.6,
+        "leakage_threshold": 50
+      },
+      "expected": {
+        "verdict": "ABSTAIN",
+        "reason": "no_anti_alias_evidence"
+      }
+    },
+    {
+      "id": "LSM002-RECTANGULAR-LEAKAGE",
+      "contract": "LSM-002-A",
+      "input": {
+        "f_max": 100,
+        "fs": 500,
+        "margin": 0.1,
+        "filter_evidence": true,
+        "window": "rectangular",
+        "leakage_ratio": 7.7,
+        "leakage_threshold": 50
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "reason": "leakage_below_threshold"
+      }
+    },
+    {
+      "id": "LSM002-HANN-REFERENCE",
+      "contract": "LSM-002-A",
+      "input": {
+        "f_max": 100,
+        "fs": 500,
+        "margin": 0.1,
+        "filter_evidence": true,
+        "window": "hann",
+        "leakage_ratio": 101.6,
+        "leakage_threshold": 50
+      },
+      "expected": {
+        "verdict": "PASS",
+        "reason": "ok"
+      }
+    },
+    {
+      "id": "LSM002-THRESHOLD-EQUALITY",
+      "contract": "LSM-002-A",
+      "input": {
+        "f_max": 100,
+        "fs": 500,
+        "margin": 0.1,
+        "filter_evidence": true,
+        "window": "hann",
+        "leakage_ratio": 50,
+        "leakage_threshold": 50
+      },
+      "expected": {
+        "verdict": "PASS",
+        "reason": "ok"
+      }
+    },
+    {
+      "id": "LSM003-OUTSIDE-DOMAIN",
+      "contract": "LSM-003-A",
+      "input": {
+        "mu": 1.01,
+        "mu_min": 0,
+        "mu_max": 1,
+        "est_residual": 0.001,
+        "threshold": 0.01,
+        "grid_declared": true
+      },
+      "expected": {
+        "verdict": "ABSTAIN",
+        "reason": "mu_out_of_declared_range"
+      }
+    },
+    {
+      "id": "LSM003-MISSING-ESTIMATOR",
+      "contract": "LSM-003-A",
+      "input": {
+        "mu": 0.5,
+        "mu_min": 0,
+        "mu_max": 1,
+        "est_residual": null,
+        "threshold": 0.01,
+        "grid_declared": true
+      },
+      "expected": {
+        "verdict": "ABSTAIN",
+        "reason": "no_certified_residual_estimator"
+      }
+    },
+    {
+      "id": "LSM003-BOUND-EXCEEDED",
+      "contract": "LSM-003-A",
+      "input": {
+        "mu": 0.5,
+        "mu_min": 0,
+        "mu_max": 1,
+        "est_residual": 0.0101,
+        "threshold": 0.01,
+        "grid_declared": true
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "reason": "residual_bound_violated"
+      }
+    },
+    {
+      "id": "LSM003-GRID-PASS",
+      "contract": "LSM-003-A",
+      "input": {
+        "mu": 0.5,
+        "mu_min": 0,
+        "mu_max": 1,
+        "est_residual": 0.009,
+        "threshold": 0.01,
+        "grid_declared": true,
+        "coverage_mode": "grid"
+      },
+      "expected": {
+        "verdict": "PASS",
+        "reason": "ok"
+      }
+    },
+    {
+      "id": "LSM003-CONTINUOUS-COVERAGE-UNPROVED",
+      "contract": "LSM-003-A",
+      "input": {
+        "mu": 0.5,
+        "mu_min": 0,
+        "mu_max": 1,
+        "est_residual": 0.009,
+        "threshold": 0.01,
+        "grid_declared": true,
+        "coverage_mode": "continuous",
+        "coverage_certificate": null
+      },
+      "expected": {
+        "verdict": "ABSTAIN",
+        "reason": "continuous_coverage_unproved"
+      }
+    },
+    {
+      "id": "AT32-UNKNOWN-SIGNER-CALLER-TRUST",
+      "contract": "AT-32-A",
+      "input": {
+        "signer_known": false,
+        "caller_asserts_trust": true,
+        "signature_valid": null
+      },
+      "expected": {
+        "verdict": "ABSTAIN",
+        "reason": "signer.unknown_signer"
+      }
+    },
+    {
+      "id": "AT32-BAD-SIGNATURE-NONCE-UNBURNED",
+      "contract": "AT-32-A",
+      "input": {
+        "signer_known": true,
+        "contract_authorized": true,
+        "signature_valid": false,
+        "nonce_initial": "unused"
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "reason": "signer.bad_signature",
+        "nonce_final": "unused"
+      }
+    },
+    {
+      "id": "AT32-UNAUTHORIZED-CONTRACT",
+      "contract": "AT-32-A",
+      "input": {
+        "signer_known": true,
+        "contract_authorized": false,
+        "signature_valid": true
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "reason": "signer.unauthorized_contract"
+      }
+    },
+    {
+      "id": "AT32-STALE",
+      "contract": "AT-32-A",
+      "input": {
+        "signature_valid": true,
+        "issued_at_status": "stale"
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "reason": "replay.stale_attestation"
+      }
+    },
+    {
+      "id": "AT32-FUTURE",
+      "contract": "AT-32-A",
+      "input": {
+        "signature_valid": true,
+        "issued_at_status": "future"
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "reason": "replay.future_attestation"
+      }
+    },
+    {
+      "id": "AT32-REPLAYED-NONCE",
+      "contract": "AT-32-A",
+      "input": {
+        "signature_valid": true,
+        "nonce_initial": "consumed"
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "reason": "replay.nonce_already_consumed"
+      }
+    },
+    {
+      "id": "AT32-NONCE-STORE-OUTAGE",
+      "contract": "AT-32-A",
+      "input": {
+        "signature_valid": true,
+        "nonce_store_available": false
+      },
+      "expected": {
+        "verdict": "ABSTAIN",
+        "reason": "replay.nonce_store_unavailable"
+      }
+    },
+    {
+      "id": "COMPOSE-GATE-ABSTAIN-PERFECT-CAL",
+      "contract": "CAL-CRT",
+      "input": {
+        "gate": "ABSTAIN",
+        "cal_score": 1,
+        "network_unchanged": true
+      },
+      "expected": {
+        "verdict": "HOLD",
+        "reason": "gate_not_pass"
+      }
+    },
+    {
+      "id": "COMPOSE-GATE-FAIL-PERFECT-CAL",
+      "contract": "CAL-CRT",
+      "input": {
+        "gate": "FAIL",
+        "cal_score": 1,
+        "network_unchanged": true
+      },
+      "expected": {
+        "verdict": "REJECT",
+        "reason": "gate_fail"
+      }
+    },
+    {
+      "id": "COMPOSE-NETWORK-CHANGES-AT-COMMIT",
+      "contract": "CAL-CRT",
+      "input": {
+        "gate": "PASS",
+        "cal_score": 1,
+        "network_unchanged_at_precheck": true,
+        "network_unchanged_at_commit": false
+      },
+      "expected": {
+        "verdict": "HOLD",
+        "reason": "network_changed_at_commit"
+      }
+    },
+    {
+      "id": "AT32B-LSM001-MISMATCH-MISSING-RESIDUAL",
+      "contract": "LSM-001-A",
+      "input": {
+        "residual": null,
+        "threshold": 0.01,
+        "dt": 0.2,
+        "dt_attested": 0.1
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "reason": "timestep_mismatch"
+      }
+    },
+    {
+      "id": "AT32B-LSM001-MATCH-MISSING-RESIDUAL",
+      "contract": "LSM-001-A",
+      "input": {
+        "residual": null,
+        "threshold": 0.01,
+        "dt": 0.1,
+        "dt_attested": 0.1
+      },
+      "expected": {
+        "verdict": "ABSTAIN",
+        "reason": "no_transport_residual"
+      }
+    },
+    {
+      "id": "AT32B-LSM001-MATCH-RESIDUAL-EXCEEDED",
+      "contract": "LSM-001-A",
+      "input": {
+        "residual": 0.0101,
+        "threshold": 0.01,
+        "dt": 0.1,
+        "dt_attested": 0.1
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "reason": "transport_residual_above_threshold"
+      }
+    },
+    {
+      "id": "AT32B-LSM003-MISSING-ESTIMATOR-INDEPENDENT-FAIL",
+      "contract": "LSM-003-A",
+      "input": {
+        "mu": 0.5,
+        "mu_min": 0,
+        "mu_max": 1,
+        "est_residual": null,
+        "threshold": 0.01,
+        "grid_declared": true,
+        "independent_bound_violation": true
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "reason": "residual_bound_violated"
+      }
+    },
+    {
+      "id": "AT32B-OUT-OF-DOMAIN-PRECEDES-CERT-CHECKS",
+      "contract": "LSM-003-A",
+      "input": {
+        "mu": 1.1,
+        "mu_min": 0,
+        "mu_max": 1,
+        "grid_declared": false,
+        "est_residual": null
+      },
+      "expected": {
+        "verdict": "ABSTAIN",
+        "reason": "mu_out_of_declared_range"
+      }
+    },
+    {
+      "id": "AT32B-STORE-MISMATCH-MRSC-UNAVAILABLE",
+      "contract": "AT-32-A",
+      "input": {
+        "store_identity_matches": false,
+        "schema_matches": true,
+        "topology_matches": true,
+        "mrsc_available": false
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "reason": "store.store_identity_mismatch"
+      }
+    },
+    {
+      "id": "AT32B-REUSE-KEY-EXACT",
+      "contract": "REUSE",
+      "input": {
+        "key_cached": "canonical-key-A",
+        "key_current": "canonical-key-A",
+        "at32_admission": "PASS"
+      },
+      "expected": {
+        "action": "REUSE_CERTIFICATE_VERDICT"
+      }
+    },
+    {
+      "id": "AT32B-REUSE-KEY-CHANGED-THRESHOLD",
+      "contract": "REUSE",
+      "input": {
+        "key_cached": "canonical-key-A",
+        "key_current": "canonical-key-B",
+        "changed_component": "threshold",
+        "at32_admission": "PASS"
+      },
+      "expected": {
+        "action": "CACHE_MISS_FULL_REVERIFY"
+      }
+    },
+    {
+      "id": "AT32B-REUSE-KEY-CHANGED-SOURCE-DIGEST",
+      "contract": "REUSE",
+      "input": {
+        "key_cached": "canonical-key-A",
+        "key_current": "canonical-key-B",
+        "changed_component": "source_state_digest",
+        "at32_admission": "PASS"
+      },
+      "expected": {
+        "action": "CACHE_MISS_FULL_REVERIFY"
+      }
+    },
+    {
+      "id": "AT32B-AT32-GATE-NEVER-REUSED",
+      "contract": "REUSE",
+      "input": {
+        "cached_gate_verdict": "PASS",
+        "nonce_current": "nonce-2",
+        "nonce_cached": "nonce-1",
+        "at32_admission": "NOT_RUN"
+      },
+      "expected": {
+        "action": "RUN_AT32_ADMISSION"
+      }
+    }
+  ],
+  "amendment": "AT-32-B-AMENDMENT-001@0.1.0"
 }
