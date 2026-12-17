@@ -11,8 +11,10 @@ import hashlib
 import json
 import math
 import os
+import selectors
 import subprocess
 import tempfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
@@ -83,27 +85,67 @@ def _run_pinned_sidecar(
     if len(encoded.encode("utf-8")) > 1_000_000:
         raise CRTTransferRejected("CRT_REQUEST_TOO_LARGE")
 
+    process: subprocess.Popen[bytes] | None = None
+    stdout = bytearray()
     try:
         with tempfile.TemporaryDirectory(prefix="cal-crt-sidecar-") as workdir:
-            completed = subprocess.run(
-                [str(binary)],
-                input=encoded,
-                text=True,
-                encoding="utf-8",
-                errors="strict",
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                cwd=workdir,
-                env={"LANG": "C", "LC_ALL": "C"},
-                timeout=timeout_seconds,
-                check=False,
-                close_fds=True,
-                shell=False,
-            )
-    except subprocess.TimeoutExpired as exc:
-        raise CRTTransferRejected("VERIFIER_SIDECAR_TIMEOUT") from exc
-    except (OSError, UnicodeError) as exc:
+            with tempfile.TemporaryFile(mode="w+b") as request_file:
+                request_file.write(encoded.encode("utf-8"))
+                request_file.seek(0)
+                process = subprocess.Popen(
+                    [str(binary)],
+                    stdin=request_file,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    cwd=workdir,
+                    env={"LANG": "C", "LC_ALL": "C"},
+                    close_fds=True,
+                    shell=False,
+                )
+                assert process.stdout is not None
+                deadline = time.monotonic() + timeout_seconds
+                with selectors.DefaultSelector() as selector:
+                    selector.register(process.stdout, selectors.EVENT_READ)
+                    while selector.get_map():
+                        remaining = deadline - time.monotonic()
+                        if remaining <= 0 or not selector.select(remaining):
+                            process.kill()
+                            process.wait()
+                            raise CRTTransferRejected("VERIFIER_SIDECAR_TIMEOUT")
+                        chunk = os.read(
+                            process.stdout.fileno(),
+                            min(8192, 65_537 - len(stdout)),
+                        )
+                        if not chunk:
+                            selector.unregister(process.stdout)
+                            break
+                        stdout.extend(chunk)
+                        if len(stdout) > 65_536:
+                            process.kill()
+                            process.wait()
+                            raise CRTTransferRejected("VERIFIER_SIDECAR_OUTPUT_TOO_LARGE")
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    process.kill()
+                    process.wait()
+                    raise CRTTransferRejected("VERIFIER_SIDECAR_TIMEOUT")
+                try:
+                    return_code = process.wait(timeout=remaining)
+                except subprocess.TimeoutExpired as exc:
+                    process.kill()
+                    process.wait()
+                    raise CRTTransferRejected("VERIFIER_SIDECAR_TIMEOUT") from exc
+    except CRTTransferRejected:
+        raise
+    except (OSError, UnicodeError, ValueError) as exc:
+        if process is not None and process.poll() is None:
+            process.kill()
+            process.wait()
         raise CRTTransferRejected("VERIFIER_SIDECAR_EXECUTION_FAILED") from exc
+    finally:
+        if process is not None and process.poll() is None:
+            process.kill()
+            process.wait()
 
     try:
         after_stat = binary.stat()
@@ -116,12 +158,10 @@ def _run_pinned_sidecar(
         or after_digest != actual_digest
     ):
         raise CRTTransferRejected("VERIFIER_BINARY_CHANGED_DURING_EXECUTION")
-    if completed.returncode != 0:
+    if return_code != 0:
         raise CRTTransferRejected("VERIFIER_SIDECAR_NONZERO_EXIT")
-    if len(completed.stdout.encode("utf-8")) > 65_536:
-        raise CRTTransferRejected("VERIFIER_SIDECAR_OUTPUT_TOO_LARGE")
     try:
-        result = json.loads(completed.stdout)
+        result = json.loads(stdout.decode("utf-8", errors="strict"))
     except (TypeError, ValueError) as exc:
         raise CRTTransferRejected("VERIFIER_SIDECAR_OUTPUT_INVALID_JSON") from exc
     if not isinstance(result, dict):
