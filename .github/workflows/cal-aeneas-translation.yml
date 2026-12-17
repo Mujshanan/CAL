@@ -1,4 +1,5 @@
 name: CAL Aeneas translation smoke
+# Translation execution gate: pinned toolchain, no floating Aeneas/Charon dependencies.
 
 on:
   pull_request:
