@@ -199,10 +199,8 @@ def test_sidecar_executes_pinned_inode_when_path_is_replaced(tmp_path):
     replacement = tmp_path / "replacement"
     source = tmp_path / "replace.c"
     source.write_text(
-        "#include <stdio.h>\\n"
-        "#include <stdio.h>\\n"
-        "#include <stdio.h>\\n"
-        f"int main(void) {{ if (rename({json.dumps(str(replacement))}, {json.dumps(str(binary))}) != 0) return 2; puts(\\"{{}}\\"); return 0; }}\\n",
+        "#include <stdio.h>\n"
+        f"int main(void) {{ if (rename({json.dumps(str(replacement))}, {json.dumps(str(binary))}) != 0) return 2; puts(\"{{}}\"); return 0; }}\n",
         encoding="utf-8",
     )
     replacement.write_bytes(b"replacement executable")
