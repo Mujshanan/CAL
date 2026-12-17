@@ -192,7 +192,7 @@ def verify_and_commit_crt_transfer(
         "verifier_binary_sha256": verifier_digest,
         "verifier_result": result,
     }
-    event = ledger.append_crt_transfer_once(
+    event = ledger._append_crt_transfer_once(
         certificate_hash=certificate_hash,
         decision_hash=decision_hash,
         payload=payload,
