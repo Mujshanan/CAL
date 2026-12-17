@@ -36,3 +36,14 @@ python cal-verify/python/run_vectors.py --rust-binary cal-verify/rust/target/rel
 ```
 
 The CI workflow runs these checks on a clean Ubuntu runner. Do not describe cross-language parity as verified until that workflow passes.
+
+
+## CAL-CRT-001 executable conformance
+
+The CRT transfer guard now has a Python reference implementation and a shared adversarial catalogue consumed by Python and Rust tests. The catalogue covers forged authorization signatures, stale source state, certificate/decision tampering, missing reviewer trust pins, authority trust-pin substitution, changed requirements, self-approval attempts, and altered slack debits.
+
+`cal-verify/vectors/crt-state-v1.json` defines the pure single-use state transition. Python and Rust consume the same fixtures for successful commit preparation, certificate replay, decision replay, ineligible transfer, zero debit, slack exhaustion, and eligibility/decision mismatch.
+
+The transition implementation is deliberately pure and in-memory. It returns a deterministic commit receipt; it does not claim durable atomic ledger append, final CAL PASS, or release. The host must persist the receipt and both consumed identities atomically in the authoritative evidence ledger, then verify ledger closure before release.
+
+Run the Python catalogue with `python -m pytest cal-verify/tests -q` and the Rust tests with `cargo test --manifest-path cal-verify/rust/Cargo.toml`.
