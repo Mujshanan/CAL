@@ -53,7 +53,7 @@ jobs:
           CHARON_STORE_PATH="$(cat "$RUNNER_TEMP/charon-store-path")"
           test -x "$CHARON_STORE_PATH/bin/charon"
           "$CHARON_STORE_PATH/bin/charon" --version
-          printf 'CHARON_STORE_PATH=%s\\n' "$CHARON_STORE_PATH" >> "$GITHUB_ENV"
+          printf 'CHARON_STORE_PATH=%s\n' "$CHARON_STORE_PATH" >> "$GITHUB_ENV"
 
       - name: Extract LLBC and translate to Lean
         shell: bash
