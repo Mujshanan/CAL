@@ -1,6 +1,8 @@
 """Python reference for the CAL-CRT-001 one-hop transfer guard."""
 from __future__ import annotations
-import base64, hashlib, json
+import base64
+import hashlib
+import json
 from typing import Any
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
