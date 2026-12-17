@@ -141,3 +141,21 @@ def test_non_json_binding_value_is_rejected():
     values["code_identity"] = {"unserializable": object()}
     with pytest.raises(TypeError):
         BindingSnapshot(values)
+
+
+def test_incomplete_dependency_closure_cannot_be_frozen():
+    signer = Ed25519Signer.generate()
+    incomplete = snapshot(dependency_closure={"complete": False, "items": []})
+    with pytest.raises(ValueError, match="incomplete dependency closure"):
+        FreezeEnvelope.create(
+            project_id="project-1", revision_id="revision-7",
+            freeze_sequence=12, snapshot=incomplete, signer=signer,
+        )
+
+
+def test_release_with_incomplete_dependency_closure_abstains():
+    signer, _, envelope = setup()
+    incomplete = snapshot(dependency_closure={"complete": False, "items": []})
+    result = recheck(envelope, incomplete, signer)
+    assert result.verdict is Verdict.ABSTAIN
+    assert result.reason_code == "dependency_closure_incomplete"
