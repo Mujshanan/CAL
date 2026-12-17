@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import copy
 import hashlib
 import json
 import os
@@ -94,6 +93,19 @@ def test_adapter_rejects_forged_decision_binding_even_if_sidecar_result_is_eligi
     binary, digest = _sidecar()
     vector = _vector()
     vector["decision"]["target_revision_hash"] = "f" * 64
+    monkeypatch.setattr(
+        crt_adapter,
+        "_run_pinned_sidecar",
+        lambda *args, **kwargs: (
+            {
+                "eligibility": "ELIGIBLE_FOR_LEDGER_COMMIT",
+                "reason": "ELIGIBLE",
+                "remaining_slack_units": 75,
+                "decision_hash": vector["decision"]["decision_hash"],
+            },
+            digest,
+        ),
+    )
     with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
         with pytest.raises(CRTTransferRejected, match="DECISION_HASH_MISMATCH_AT_ADAPTER"):
             verify_and_commit_crt_transfer(
