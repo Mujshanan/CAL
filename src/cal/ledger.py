@@ -176,6 +176,8 @@ class EvidenceLedger:
         aggregate_id: str,
         payload: Mapping[str, Any],
     ) -> LedgerEvent:
+        if event_type == "cal.crt.transfer.committed":
+            raise CRTReplayRejected("CRT_TRANSFER_REQUIRES_VERIFIED_ADAPTER")
         self._connection.execute("BEGIN IMMEDIATE")
         try:
             event = self._append_in_transaction(
@@ -189,14 +191,14 @@ class EvidenceLedger:
             raise
         return event
 
-    def append_crt_transfer_once(
+    def _append_crt_transfer_once(
         self,
         *,
         certificate_hash: str,
         decision_hash: str,
         payload: Mapping[str, Any],
     ) -> LedgerEvent:
-        """Atomically consume a CRT certificate and decision in this evidence ledger.
+        """Internal storage primitive; use the pinned sidecar adapter at the host boundary.
 
         The append-only ledger remains the source of truth; no parallel CRT ledger
         or mutable consumption table is introduced. BEGIN IMMEDIATE serializes
