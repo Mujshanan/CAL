@@ -1,0 +1,205 @@
+"""Pinned Rust CRT sidecar adapter into CAL's authoritative evidence ledger.
+
+The sidecar is treated as an executable dependency, not as a final authority.
+Its exact binary digest must come from a trusted deployment pin. The adapter
+checks the response bindings again and records only an eligibility/commit event;
+it never emits a CAL PASS or release authorization.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import subprocess
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Mapping
+
+from .contracts import content_hash
+from .ledger import EvidenceLedger, LedgerEvent, LedgerVerification
+
+
+class CRTTransferRejected(RuntimeError):
+    """The CRT sidecar or durable ledger boundary rejected a transfer."""
+
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
+
+
+@dataclass(frozen=True, slots=True)
+class CRTTransferCommit:
+    event: LedgerEvent
+    verifier_sha256: str
+    ledger_verification: LedgerVerification
+
+    @property
+    def ledger_closed(self) -> bool:
+        return self.ledger_verification.valid
+
+
+def _without(value: Mapping[str, Any], *keys: str) -> dict[str, Any]:
+    return {key: item for key, item in value.items() if key not in keys}
+
+
+def _is_sha256(value: Any) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(char in "0123456789abcdef" for char in value)
+    )
+
+
+def _run_pinned_sidecar(
+    vector: Mapping[str, Any],
+    *,
+    verifier_binary: str | Path,
+    expected_binary_sha256: str,
+    timeout_seconds: float,
+) -> tuple[dict[str, Any], str]:
+    requested = Path(verifier_binary)
+    if requested.is_symlink() or not requested.is_file():
+        raise CRTTransferRejected("VERIFIER_BINARY_NOT_REGULAR_FILE")
+    binary = requested.resolve(strict=True)
+    raw_binary = binary.read_bytes()
+    actual_digest = hashlib.sha256(raw_binary).hexdigest()
+    if not _is_sha256(expected_binary_sha256) or actual_digest != expected_binary_sha256:
+        raise CRTTransferRejected("VERIFIER_BINARY_TRUST_PIN_MISMATCH")
+    if not os.access(binary, os.X_OK):
+        raise CRTTransferRejected("VERIFIER_BINARY_NOT_EXECUTABLE")
+
+    encoded = json.dumps(
+        dict(vector),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    )
+    if len(encoded.encode("utf-8")) > 1_000_000:
+        raise CRTTransferRejected("CRT_REQUEST_TOO_LARGE")
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="cal-crt-sidecar-") as workdir:
+            completed = subprocess.run(
+                [str(binary)],
+                input=encoded,
+                text=True,
+                encoding="utf-8",
+                errors="strict",
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                cwd=workdir,
+                env={"LANG": "C", "LC_ALL": "C"},
+                timeout=timeout_seconds,
+                check=False,
+                close_fds=True,
+                shell=False,
+            )
+    except subprocess.TimeoutExpired as exc:
+        raise CRTTransferRejected("VERIFIER_SIDECAR_TIMEOUT") from exc
+    except (OSError, UnicodeError) as exc:
+        raise CRTTransferRejected("VERIFIER_SIDECAR_EXECUTION_FAILED") from exc
+
+    if completed.returncode != 0:
+        raise CRTTransferRejected("VERIFIER_SIDECAR_NONZERO_EXIT")
+    if len(completed.stdout.encode("utf-8")) > 65_536:
+        raise CRTTransferRejected("VERIFIER_SIDECAR_OUTPUT_TOO_LARGE")
+    try:
+        result = json.loads(completed.stdout)
+    except (TypeError, ValueError) as exc:
+        raise CRTTransferRejected("VERIFIER_SIDECAR_OUTPUT_INVALID_JSON") from exc
+    if not isinstance(result, dict):
+        raise CRTTransferRejected("VERIFIER_SIDECAR_OUTPUT_NOT_OBJECT")
+    return result, actual_digest
+
+
+def verify_and_commit_crt_transfer(
+    vector: Mapping[str, Any],
+    *,
+    verifier_binary: str | Path,
+    expected_binary_sha256: str,
+    ledger: EvidenceLedger,
+    timeout_seconds: float = 10.0,
+) -> CRTTransferCommit:
+    """Run the pinned Rust verifier and atomically append an eligible transfer.
+
+    The expected executable digest is a deployment trust pin and must not be
+    sourced from the request, sidecar output, or an untrusted agent.
+    """
+    if not isinstance(vector, Mapping) or vector.get("schema_version") != "cal-crt/2":
+        raise CRTTransferRejected("INVALID_CRT_REQUEST_SCHEMA")
+    for field in ("source", "target", "certificate", "decision"):
+        if not isinstance(vector.get(field), Mapping):
+            raise CRTTransferRejected("INVALID_CRT_REQUEST_SCHEMA")
+
+    result, verifier_digest = _run_pinned_sidecar(
+        vector,
+        verifier_binary=verifier_binary,
+        expected_binary_sha256=expected_binary_sha256,
+        timeout_seconds=timeout_seconds,
+    )
+    if result.get("eligibility") != "ELIGIBLE_FOR_LEDGER_COMMIT":
+        raise CRTTransferRejected(str(result.get("reason", "TRANSFER_NOT_ELIGIBLE")))
+    if set(result) != {
+        "eligibility", "reason", "remaining_slack_units", "decision_hash"
+    } or result.get("reason") != "ELIGIBLE":
+        raise CRTTransferRejected("VERIFIER_RESULT_SCHEMA_INVALID")
+
+    source = vector["source"]
+    target = vector["target"]
+    certificate = vector["certificate"]
+    decision = vector["decision"]
+    certificate_hash = certificate.get("certificate_hash")
+    decision_hash = decision.get("decision_hash")
+    source_revision_hash = content_hash(dict(source))
+    target_revision_hash = content_hash(dict(target))
+
+    if not _is_sha256(certificate_hash) or content_hash(
+        _without(certificate, "certificate_hash")
+    ) != certificate_hash:
+        raise CRTTransferRejected("CERTIFICATE_HASH_MISMATCH_AT_ADAPTER")
+    if not _is_sha256(decision_hash) or content_hash(
+        _without(decision, "decision_hash", "signature_b64")
+    ) != decision_hash:
+        raise CRTTransferRejected("DECISION_HASH_MISMATCH_AT_ADAPTER")
+    if result.get("decision_hash") != decision_hash:
+        raise CRTTransferRejected("VERIFIER_DECISION_BINDING_MISMATCH")
+    if decision.get("source_certificate_hash") != certificate_hash:
+        raise CRTTransferRejected("DECISION_CERTIFICATE_BINDING_MISMATCH")
+    if decision.get("source_revision_hash") != source_revision_hash:
+        raise CRTTransferRejected("DECISION_SOURCE_REVISION_BINDING_MISMATCH")
+    if decision.get("target_revision_hash") != target_revision_hash:
+        raise CRTTransferRejected("DECISION_TARGET_REVISION_BINDING_MISMATCH")
+
+    debit = decision.get("debit_units")
+    available = certificate.get("remaining_slack_units")
+    remaining = result.get("remaining_slack_units")
+    if (
+        isinstance(debit, bool) or not isinstance(debit, int) or debit <= 0
+        or isinstance(available, bool) or not isinstance(available, int)
+        or available < debit or remaining != available - debit
+    ):
+        raise CRTTransferRejected("VERIFIER_SLACK_BINDING_MISMATCH")
+
+    payload = {
+        "source_certificate_hash": certificate_hash,
+        "decision_hash": decision_hash,
+        "source_revision_hash": source_revision_hash,
+        "target_revision_hash": target_revision_hash,
+        "debit_units": debit,
+        "remaining_slack_units": remaining,
+        "verifier_binary_sha256": verifier_digest,
+        "verifier_result": result,
+    }
+    event = ledger.append_crt_transfer_once(
+        certificate_hash=certificate_hash,
+        decision_hash=decision_hash,
+        payload=payload,
+    )
+    closure = ledger.verify()
+    return CRTTransferCommit(
+        event=event,
+        verifier_sha256=verifier_digest,
+        ledger_verification=closure,
+    )
