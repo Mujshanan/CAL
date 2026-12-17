@@ -63,7 +63,7 @@ cargo build --release --manifest-path cal-verify/rust/Cargo.toml
 The CAL Python adapter is cal.verify_and_commit_crt_transfer. It verifies the executable
 against an out-of-band SHA-256 deployment pin, invokes it without a shell using a minimal
 environment and temporary working directory, checks the result schema and certificate /
-decision / revision / slack bindings, then calls the existing EvidenceLedger.append_crt_transfer_once.
+decision / revision / slack bindings, then calls the existing internal EvidenceLedger CRT append primitive.
 The ledger remains the sole durable record and enforces one-time consumption transactionally.
 
 \`\`\`python
