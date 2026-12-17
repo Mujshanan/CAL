@@ -1,6 +1,67 @@
 //! Shared adversarial vectors for CAL-CRT-001 Python/Rust parity.
 use crate::crt::{check_transfer,AuthorizationEvent,Certificate,Decision,Revision,TransferCheck};
 use serde_json::Value;
+
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use ed25519_dalek::{Signer, SigningKey};
+use serde_json::{Map, json};
+const REVIEWER_SEED: [u8; 32] = [
+ 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,
+ 16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,
+];
+const AUTHORITY_SEED: [u8; 32] = [
+ 32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,
+ 48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,
+];
+fn hash_without(value: &Value, excluded: &[&str]) -> String {
+ let mut object = value.as_object().expect("object").clone();
+ for key in excluded { object.remove(*key); }
+ digest(&Value::Object(object))
+}
+fn public_hex(seed: &[u8; 32]) -> String {
+ SigningKey::from_bytes(seed).verifying_key().to_bytes()
+  .iter().map(|b| format!("{b:02x}")).collect()
+}
+fn resign_candidate(candidate: &mut Value) {
+ let certificate_hash = hash_without(&candidate["certificate"], &["certificate_hash"]);
+ candidate["certificate"]["certificate_hash"] = Value::String(certificate_hash.clone());
+ let target_hash = digest(&candidate["target"]);
+ let policy_hash = s(&candidate["decision"], "policy_hash").to_string();
+ let debit = candidate["decision"]["debit_units"].as_u64().expect("debit");
+ candidate["decision"]["source_certificate_hash"] = Value::String(certificate_hash);
+ candidate["decision"]["target_revision_hash"] = Value::String(target_hash.clone());
+ candidate["authorization_event"]["input_hash"] = Value::String(digest(&json!({
+  "source_certificate_hash": candidate["certificate"]["certificate_hash"],
+  "target_revision_hash": target_hash,
+  "policy_hash": policy_hash,
+  "debit_units": debit,
+ })));
+ let auth_hash = hash_without(&candidate["authorization_event"], &["event_hash", "signature_b64"]);
+ candidate["authorization_event"]["event_hash"] = Value::String(auth_hash.clone());
+ candidate["decision"]["authorization_event_hash"] = Value::String(auth_hash.clone());
+ let decision_hash = hash_without(&candidate["decision"], &["decision_hash", "signature_b64"]);
+ candidate["decision"]["decision_hash"] = Value::String(decision_hash.clone());
+ let reviewer = SigningKey::from_bytes(&REVIEWER_SEED);
+ let authority = SigningKey::from_bytes(&AUTHORITY_SEED);
+ candidate["decision"]["signature_b64"] = Value::String(
+  BASE64.encode(reviewer.sign(decision_hash.as_bytes()).to_bytes())
+ );
+ candidate["authorization_event"]["signature_b64"] = Value::String(
+  BASE64.encode(authority.sign(auth_hash.as_bytes()).to_bytes())
+ );
+ let mut reviewer_keys = Map::new();
+ reviewer_keys.insert(
+  s(&candidate["decision"], "principal_id").to_string(),
+  Value::String(public_hex(&REVIEWER_SEED)),
+ );
+ candidate["trusted_public_keys"] = Value::Object(reviewer_keys);
+ let mut authority_keys = Map::new();
+ authority_keys.insert(
+  s(&candidate["authorization_event"], "authority_id").to_string(),
+  Value::String(public_hex(&AUTHORITY_SEED)),
+ );
+ candidate["trusted_authority_public_keys"] = Value::Object(authority_keys);
+}
 use std::collections::BTreeMap;
 fn s<'a>(v:&'a Value,k:&str)->&'a str{v.get(k).and_then(Value::as_str).expect(k)}
 fn hex32(v:&str)->[u8;32]{let b=(0..v.len()).step_by(2).map(|i|u8::from_str_radix(&v[i..i+2],16).expect("hex")).collect::<Vec<_>>();b.try_into().expect("32-byte key")}
@@ -22,5 +83,6 @@ fn check(v:&Value)->TransferCheck{
  assert_eq!(cat["schema_version"],"cal-crt-conformance/1");
  assert!(matches!(check(&base),TransferCheck::EligibleForLedgerCommit{remaining_slack:75,..}));
  for case in cat["cases"].as_array().unwrap(){let mut candidate=base.clone();for m in case["mutations"].as_array().unwrap(){let path=m["path"].as_array().unwrap();match m["op"].as_str().unwrap(){"set"=>set_path(&mut candidate,path,m["value"].clone()),"remove"=>remove_path(&mut candidate,path),other=>panic!("unknown mutation {other}")}}
+ if case["resign"].as_bool().unwrap_or(false){resign_candidate(&mut candidate);}
  match check(&candidate){TransferCheck::Abstain(reason)=>assert_eq!(reason,case["expected_reason"].as_str().unwrap(),"{}",case["id"]),other=>panic!("{} unexpectedly returned {other:?}",case["id"])}}
 }
