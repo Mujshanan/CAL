@@ -188,8 +188,6 @@ def test_sidecar_rejects_symlink_executable_path(tmp_path):
 
 
 def test_sidecar_executes_pinned_inode_when_path_is_replaced(tmp_path):
-    import sys
-
     binary = tmp_path / "replace.py"
     replacement = tmp_path / "replacement.py"
     replacement.write_text(
