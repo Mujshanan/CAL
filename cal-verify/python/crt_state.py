@@ -1,6 +1,7 @@
 """Pure deterministic CRT single-use transition; persistence remains a caller duty."""
 from __future__ import annotations
-import hashlib, json
+import hashlib
+import json
 from dataclasses import dataclass
 from typing import Any
 
