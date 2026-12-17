@@ -11,7 +11,7 @@ The Rust kernel mirrors that rule over a sequence of check outcomes. Since seque
 ## Current files
 
 - `rust/cal-verdict-core/`: no_std, dependency-free Rust decision kernel.
-- `rust/cal-verdict-core/fixtures/verdict_cases.tsv`: ten shared cases.
+- `rust/cal-verdict-core/fixtures/verdict_cases.tsv`: eleven shared cases.
 - `rust/cal-verdict-core/tests/shared_fixtures.rs`: Rust fixture consumer.
 - `tests/test_rust_verdict_fixtures.py`: Python reference consumer.
 - `.github/workflows/cal-rust-verdict-core.yml`: pinned Rust toolchain 1.85.0, Python 3.12, formatting, tests, and Clippy.
@@ -28,7 +28,7 @@ The Rust kernel mirrors that rule over a sequence of check outcomes. Since seque
 | V-06 | ABSTAIN dominates FAIL | status scan before final FAIL | mixed violated/indeterminate fixture | Not proved |
 | V-07 | Determinate violation yields FAIL | violation accumulator | violated fixture | Not proved |
 | V-08 | Exact complete all-OK set yields PASS | final branch | all-OK fixture | Not proved |
-| V-09 | Duplicate required IDs have set semantics | repeated required IDs are harmless | Rust unit test | Python parity test still to add |
+| V-09 | Duplicate required IDs have set semantics | repeated required IDs are harmless | shared fixture and Rust unit test | Python reference fixture consumer |
 | V-10 | Function is deterministic and total over typed inputs | pure function | compile/tests pending | Not proved |
 
 ## Aeneas pilot plan
