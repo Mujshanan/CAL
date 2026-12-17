@@ -160,6 +160,12 @@ fn verify(case: &Value) -> Value {
 fn main() {
     let mut input = String::new();
     if io::stdin().read_to_string(&mut input).is_err() { println!("{}", json!({"verdict":"ABSTAIN","reason":"INVALID_OR_INCOMPLETE_EVIDENCE","evidence":{}})); return; }
-    let output = match serde_json::from_str::<Value>(&input) { Ok(v) => verify(&v), Err(_) => abstain() };
+    let output = match serde_json::from_str::<Value>(&input) {
+        Ok(v) if v.get("schema_version").and_then(Value::as_str) == Some("cal-crt/2") => {
+            crt::check_transfer_json(&v)
+        }
+        Ok(v) => verify(&v),
+        Err(_) => abstain(),
+    };
     println!("{}", output);
 }
