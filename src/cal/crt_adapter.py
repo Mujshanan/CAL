@@ -134,8 +134,7 @@ def _run_pinned_sidecar(
                             break
                         stdout.extend(chunk)
                         if len(stdout) > 65_536:
-                            process.kill()
-                            process.wait()
+                            _kill_sidecar_process(process)
                             raise CRTTransferRejected("VERIFIER_SIDECAR_OUTPUT_TOO_LARGE")
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
@@ -144,8 +143,7 @@ def _run_pinned_sidecar(
                 try:
                     return_code = process.wait(timeout=remaining)
                 except subprocess.TimeoutExpired as exc:
-                    process.kill()
-                    process.wait()
+                    _kill_sidecar_process(process)
                     raise CRTTransferRejected("VERIFIER_SIDECAR_TIMEOUT") from exc
     except CRTTransferRejected:
         raise
@@ -155,8 +153,7 @@ def _run_pinned_sidecar(
         raise CRTTransferRejected("VERIFIER_SIDECAR_EXECUTION_FAILED") from exc
     finally:
         if process is not None and process.poll() is None:
-            process.kill()
-            process.wait()
+            _kill_sidecar_process(process)
 
     try:
         after_stat = binary.stat()
