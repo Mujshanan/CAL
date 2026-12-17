@@ -16,11 +16,11 @@ The Aeneas commit's `flake.lock` pins its Nix inputs, including the Charon revis
 ## Pipeline
 
 1. Build the Aeneas package from the pinned Aeneas flake revision.
-2. Enter the pinned Charon development shell, which provides Charon and its required Rust toolchain.
-3. From `rust/cal-verdict-core`, run:
+2. Build the explicit `#charon` package from the pinned Charon flake revision. The package wrapper supplies its pinned Rust toolchain and runtime paths; the default development shell alone does not put the Charon executable on `PATH`.
+3. From `rust/cal-verdict-core`, invoke the built binary by its Nix store path:
 
    ```sh
-   charon cargo --preset=aeneas --dest-file "$RUNNER_TEMP/cal_verdict_core.llbc"
+   "$CHARON_STORE_PATH/bin/charon" cargo --preset=aeneas --dest-file "$RUNNER_TEMP/cal_verdict_core.llbc"
    ```
 
 4. Translate the LLBC file to Lean using the pinned Aeneas binary:
