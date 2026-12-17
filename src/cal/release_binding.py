@@ -8,6 +8,7 @@ does not claim RFC 8785/JCS interoperability or external-anchor availability.
 from __future__ import annotations
 
 import base64
+import json
 from dataclasses import dataclass
 from typing import Any, Mapping
 
@@ -57,7 +58,7 @@ def _signature_payload(
 
 @dataclass(frozen=True, slots=True)
 class BindingSnapshot:
-    """Complete, canonicalizable inputs to the freeze/release identity key."""
+    """Canonicalizable inputs to the freeze/release identity key."""
 
     components: Mapping[str, Any]
 
@@ -69,12 +70,15 @@ class BindingSnapshot:
             missing = sorted(REQUIRED_COMPONENTS - keys)
             extra = sorted(keys - REQUIRED_COMPONENTS)
             raise ValueError(f"binding components incomplete; missing={missing}, extra={extra}")
-        # Canonicalize and copy to reject unsupported values and detach caller mutation.
-        import json
         copied = json.loads(canonical_json(dict(self.components)))
         if any(value is None for value in copied.values()):
             raise ValueError("binding components must not be null")
         object.__setattr__(self, "components", copied)
+
+    @property
+    def dependency_closure_complete(self) -> bool:
+        closure = self.components["dependency_closure"]
+        return isinstance(closure, dict) and closure.get("complete") is True
 
     @property
     def binding_key(self) -> str:
@@ -129,6 +133,8 @@ class FreezeEnvelope:
     ) -> "FreezeEnvelope":
         if not project_id.strip() or not revision_id.strip():
             raise ValueError("project_id and revision_id must not be empty")
+        if not snapshot.dependency_closure_complete:
+            raise ValueError("cannot freeze with an incomplete dependency closure")
         key_id = signer.key_id
         payload = _signature_payload(
             project_id=project_id,
@@ -189,13 +195,17 @@ def recheck_before_release(
 ) -> ReleaseRecheck:
     """Recompute and compare the binding at release; never trust a copied key.
 
-    Missing authoritative sequence/anchor or missing release snapshot yields
-    ABSTAIN. A known invalid signature, stale/forked sequence, scope mismatch,
-    or recomputed key mismatch yields FAIL.
+    Missing authoritative sequence/anchor, missing snapshot, or incomplete
+    dependency closure yields ABSTAIN. A known invalid signature, stale/forked
+    sequence, scope mismatch, or recomputed key mismatch yields FAIL.
     """
-    if release_snapshot is None or authoritative_freeze_sequence is None or anchor_valid is None:
+    if (release_snapshot is None or authoritative_freeze_sequence is None
+            or anchor_valid is None):
         return ReleaseRecheck(Verdict.ABSTAIN, "release_evidence_incomplete",
                               envelope.binding_key, None)
+    if not release_snapshot.dependency_closure_complete:
+        return ReleaseRecheck(Verdict.ABSTAIN, "dependency_closure_incomplete",
+                              envelope.binding_key, release_snapshot.binding_key)
     if anchor_valid is False:
         return ReleaseRecheck(Verdict.FAIL, "freeze_anchor_invalid",
                               envelope.binding_key, None)
