@@ -1,0 +1,61 @@
+# CRT sidecar production isolation boundary
+
+**Status: deployment specification only — not enforced by the Python adapter.**
+
+The current adapter provides executable digest pinning, fd-pinned execution on Linux, request/response limits, timeout handling, process-group cleanup, and response/ledger binding checks. These controls do **not** provide a security sandbox. The sidecar currently runs as a child process of the host adapter and inherits the host process's filesystem and kernel security boundary.
+
+Production use is prohibited until the deployment wrapper below is implemented, tested on the target host, and independently reviewed.
+
+## Required execution boundary
+
+Run the verifier in a dedicated, rootless OCI container (or a separately reviewed equivalent OS sandbox) with an immutable image pinned by digest. The verifier must not execute directly as an unrestricted host child.
+
+Minimum runtime policy:
+
+- Network namespace: no network interfaces or external connectivity; no DNS, host networking, or network namespace sharing.
+- Root filesystem: read-only; verifier and runtime dependencies baked into the digest-pinned image. No package installation or runtime downloads.
+- Identity: dedicated unprivileged numeric UID/GID; no supplementary host groups.
+- Privileges: no-new-privileges; drop all Linux capabilities; never use privileged mode; no host PID, IPC, or user namespace sharing.
+- Resources: explicit memory, CPU, PID, file-size, open-file, and wall-clock limits. Initial ceiling proposal: 256 MiB memory, 1 CPU, 32 PIDs, 16 MiB writable tmpfs, and 10 seconds wall-clock. Validate or tighten these values against measured verifier requirements before production.
+- Writable storage: only a size-limited, noexec/nosuid/nodev temporary filesystem for scratch data. Inputs and verifier image are read-only. No host directory, home directory, workspace, database, or Docker/container-runtime socket mounts.
+- Secrets: no credentials, tokens, signing keys, cloud metadata access, or inherited environment variables. Pass only the canonical request on stdin.
+- Syscalls and mandatory access control: default-deny/restrictive seccomp profile and the host's supported AppArmor or SELinux confinement. Record the effective policy.
+- Output: stdout is the only result channel and remains subject to the adapter's strict byte limit. Stderr is discarded or captured only in a separately bounded, non-sensitive diagnostic channel.
+- Lifecycle: timeout, malformed output, runtime failure, policy mismatch, or inability to verify effective isolation must terminate the whole container and yield ABSTAIN/no ledger append. Never fall back to direct host execution.
+
+The container runtime must be controlled by a trusted deployment component. The untrusted verifier must never receive access to the runtime socket or authority to change its own container policy.
+
+## Required preflight and evidence
+
+Before accepting a transfer, the trusted launcher must verify and bind all of:
+
+1. OCI image digest and verifier executable digest against independently managed pins.
+2. Runtime identity/version and the effective (not merely requested) isolation settings.
+3. Network isolation, read-only root, unprivileged identity, dropped capabilities, no-new-privileges, resource limits, seccomp, and MAC profile.
+4. Exact request/response schema and the existing certificate, decision, revision, and slack bindings already checked by the adapter.
+5. Container exit status and complete termination of its process namespace.
+
+The resulting audit evidence should record the image digest, verifier digest, runtime version, policy/profile digest, resource limits, and transfer decision hash. Do not record secrets or raw environment values.
+
+## Mandatory adversarial acceptance tests
+
+The deployment test suite must demonstrate that the verifier cannot:
+
+- establish outbound or inbound network connectivity;
+- read host files, user home directories, credentials, unrelated project files, the CAL database, or container-runtime sockets;
+- write to the image/root filesystem or any host-mounted path;
+- gain additional capabilities, change identity, or escape its PID/user/mount namespaces;
+- fork beyond the PID limit, exceed memory/CPU/file-size limits, or survive timeout;
+- influence a later invocation through writable shared state.
+
+Each negative test must prove the attempted operation was denied by the runtime boundary, not merely that the verifier chose not to perform it. Include a positive known-good invocation and verify deterministic response bindings.
+
+## Release gate
+
+- [ ] A production launcher invokes the verifier only through the approved sandbox.
+- [ ] The launcher fails closed if the runtime, image pin, or effective policy is absent.
+- [ ] The complete adversarial acceptance suite passes on each supported deployment host.
+- [ ] An independent security reviewer validates the threat model, launcher, policy, and test evidence.
+- [ ] CAL ledger append remains eligibility-only; it is not a CAL PASS, engineer approval, or release authorization.
+
+Until every item is satisfied, the sidecar integration is a development/test feature, not a production security boundary.
