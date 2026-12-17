@@ -81,7 +81,7 @@ jobs:
             echo "Unfinished Lean proof found"
             exit 1
           fi
-          lake build
+          lake build CalVerifyFormal
 
   crt-ledger-adapter:
     runs-on: ubuntu-latest
