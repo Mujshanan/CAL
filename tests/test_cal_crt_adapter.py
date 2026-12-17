@@ -1,0 +1,105 @@
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import os
+from pathlib import Path
+
+import pytest
+
+from cal import (
+    CRTTransferRejected,
+    EvidenceLedger,
+    verify_and_commit_crt_transfer,
+)
+from cal.ledger import CRTReplayRejected
+
+ROOT = Path(__file__).parents[1]
+VECTOR = ROOT / "cal-verify" / "vectors" / "crt-valid.json"
+
+
+def _sidecar():
+    configured = os.environ.get("CAL_CRT_VERIFIER_BINARY")
+    if not configured:
+        pytest.skip("CAL_CRT_VERIFIER_BINARY is not configured")
+    path = Path(configured)
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    return path, digest
+
+
+def _vector():
+    return json.loads(VECTOR.read_text(encoding="utf-8"))
+
+
+def test_pinned_rust_sidecar_commits_once_to_authoritative_cal_ledger(tmp_path):
+    binary, digest = _sidecar()
+    vector = _vector()
+    with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
+        result = verify_and_commit_crt_transfer(
+            vector,
+            verifier_binary=binary,
+            expected_binary_sha256=digest,
+            ledger=ledger,
+        )
+        assert result.event.event_type == "cal.crt.transfer.committed"
+        assert result.event.payload["source_certificate_hash"] == vector["certificate"]["certificate_hash"]
+        assert result.event.payload["decision_hash"] == vector["decision"]["decision_hash"]
+        assert result.ledger_closed
+        assert len(ledger.replay()) == 1
+
+        with pytest.raises(CRTReplayRejected):
+            verify_and_commit_crt_transfer(
+                vector,
+                verifier_binary=binary,
+                expected_binary_sha256=digest,
+                ledger=ledger,
+            )
+        assert len(ledger.replay()) == 1
+        assert ledger.verify().valid
+
+
+def test_rust_sidecar_abstention_never_appends_to_cal_ledger(tmp_path):
+    binary, digest = _sidecar()
+    vector = _vector()
+    vector["authorization_event"]["signature_b64"] = "A" * 88
+    with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
+        with pytest.raises(CRTTransferRejected, match="AUTHORIZATION_EVENT_INVALID_OR_OUT_OF_SCOPE"):
+            verify_and_commit_crt_transfer(
+                vector,
+                verifier_binary=binary,
+                expected_binary_sha256=digest,
+                ledger=ledger,
+            )
+        assert ledger.replay() == ()
+        assert ledger.verify().valid
+
+
+def test_sidecar_binary_trust_pin_mismatch_fails_before_execution(tmp_path):
+    binary, _ = _sidecar()
+    with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
+        with pytest.raises(CRTTransferRejected, match="VERIFIER_BINARY_TRUST_PIN_MISMATCH"):
+            verify_and_commit_crt_transfer(
+                _vector(),
+                verifier_binary=binary,
+                expected_binary_sha256="0" * 64,
+                ledger=ledger,
+            )
+        assert ledger.replay() == ()
+
+
+def test_adapter_rejects_forged_decision_binding_even_if_sidecar_result_is_eligible(tmp_path, monkeypatch):
+    from cal import crt_adapter
+
+    binary, digest = _sidecar()
+    vector = _vector()
+    vector["decision"]["target_revision_hash"] = "f" * 64
+    with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
+        with pytest.raises(CRTTransferRejected, match="DECISION_HASH_MISMATCH_AT_ADAPTER"):
+            verify_and_commit_crt_transfer(
+                vector,
+                verifier_binary=binary,
+                expected_binary_sha256=digest,
+                ledger=ledger,
+            )
+        assert ledger.replay() == ()
