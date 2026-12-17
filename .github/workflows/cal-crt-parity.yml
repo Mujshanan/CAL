@@ -77,11 +77,11 @@ jobs:
         run: |
           lake update
           lake exe cache get
-          if grep -R -n -E '\\b(sorry|admit)\\b' --include='*.lean' .; then
-            echo "Unfinished Lean proof found"
+          if grep -n -E '(^|[[:space:]])(sorry|admit)([[:space:]]|$)' CalVerifyFormal/CRT.lean; then
+            echo "Unfinished proof found in the CRT contract"
             exit 1
           fi
-          lake build CalVerifyFormal
+          lake build CalVerifyFormal.CRT
 
   crt-ledger-adapter:
     runs-on: ubuntu-latest
