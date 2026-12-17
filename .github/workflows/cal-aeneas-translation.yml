@@ -45,22 +45,29 @@ jobs:
           "$AENEAS_STORE_PATH/bin/aeneas" -version
           printf 'AENEAS_STORE_PATH=%s\n' "$AENEAS_STORE_PATH" >> "$GITHUB_ENV"
 
+      - name: Build pinned Charon executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          nix build "github:AeneasVerif/charon/${CHARON_REV}#charon" --print-out-paths > "$RUNNER_TEMP/charon-store-path"
+          CHARON_STORE_PATH="$(cat "$RUNNER_TEMP/charon-store-path")"
+          test -x "$CHARON_STORE_PATH/bin/charon"
+          "$CHARON_STORE_PATH/bin/charon" --version
+          printf 'CHARON_STORE_PATH=%s\\n' "$CHARON_STORE_PATH" >> "$GITHUB_ENV"
+
       - name: Extract LLBC and translate to Lean
         shell: bash
         run: |
           set -euo pipefail
+          CHARON_BIN="$CHARON_STORE_PATH/bin/charon"
           AENEAS_BIN="$AENEAS_STORE_PATH/bin/aeneas"
           GENERATED="$RUNNER_TEMP/aeneas-generated"
           mkdir -p "$GENERATED"
-          AENEAS_BIN="$AENEAS_BIN" GENERATED="$GENERATED" RUNNER_TEMP="$RUNNER_TEMP" \
-            nix develop "github:AeneasVerif/charon/${CHARON_REV}" -c bash -euo pipefail -c '
-              cd rust/cal-verdict-core
-              charon --version
-              charon cargo --preset=aeneas --dest-file "$RUNNER_TEMP/cal_verdict_core.llbc"
-              "$AENEAS_BIN" -backend lean "$RUNNER_TEMP/cal_verdict_core.llbc" \
-                -dest "$GENERATED" -subdir /CalVerdictCore/Code -split-files \
-                -namespace CalVerdictCore
-            '
+          cd rust/cal-verdict-core
+          "$CHARON_BIN" cargo --preset=aeneas --dest-file "$RUNNER_TEMP/cal_verdict_core.llbc"
+          "$AENEAS_BIN" -backend lean "$RUNNER_TEMP/cal_verdict_core.llbc" \
+            -dest "$GENERATED" -subdir /CalVerdictCore/Code -split-files \
+            -namespace CalVerdictCore
           {
             printf 'CAL source commit: %s\n' "$GITHUB_SHA"
             printf 'Aeneas commit: %s\n' "$AENEAS_REV"
