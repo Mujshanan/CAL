@@ -56,14 +56,15 @@ def _is_sha256(value: Any) -> bool:
 
 
 def _kill_sidecar_process(process: subprocess.Popen[bytes]) -> None:
-    if process.poll() is None:
-        if os.name == "posix":
-            try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-        else:
-            process.kill()
+    if os.name == "posix":
+        try:
+            # Kill the process group even if the direct child already exited;
+            # descendants may still hold the output pipe open.
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    elif process.poll() is None:
+        process.kill()
     process.wait()
 
 
