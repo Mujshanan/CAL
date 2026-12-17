@@ -122,7 +122,7 @@ def test_crt_transfer_append_is_single_use_for_both_identities(tmp_path):
     certificate_hash = "a" * 64
     decision_hash = "b" * 64
     with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
-        event = ledger.append_crt_transfer_once(
+        event = ledger._append_crt_transfer_once(
             certificate_hash=certificate_hash,
             decision_hash=decision_hash,
             payload=_crt_payload(certificate_hash, decision_hash),
@@ -132,7 +132,7 @@ def test_crt_transfer_append_is_single_use_for_both_identities(tmp_path):
         assert ledger.verify().valid
 
         with pytest.raises(CRTReplayRejected) as duplicate_certificate:
-            ledger.append_crt_transfer_once(
+            ledger._append_crt_transfer_once(
                 certificate_hash=certificate_hash,
                 decision_hash="e" * 64,
                 payload=_crt_payload(certificate_hash, "e" * 64),
@@ -140,7 +140,7 @@ def test_crt_transfer_append_is_single_use_for_both_identities(tmp_path):
         assert duplicate_certificate.value.reason == "CERTIFICATE_ALREADY_CONSUMED"
 
         with pytest.raises(CRTReplayRejected) as duplicate_decision:
-            ledger.append_crt_transfer_once(
+            ledger._append_crt_transfer_once(
                 certificate_hash="f" * 64,
                 decision_hash=decision_hash,
                 payload=_crt_payload("f" * 64, decision_hash),
@@ -157,7 +157,7 @@ def test_concurrent_crt_commit_attempts_consume_identity_exactly_once(tmp_path):
     def attempt(decision_hash):
         with EvidenceLedger(path) as ledger:
             try:
-                ledger.append_crt_transfer_once(
+                ledger._append_crt_transfer_once(
                     certificate_hash=certificate_hash,
                     decision_hash=decision_hash,
                     payload=_crt_payload(certificate_hash, decision_hash),
@@ -176,29 +176,30 @@ def test_concurrent_crt_commit_attempts_consume_identity_exactly_once(tmp_path):
         assert ledger.verify().valid
 
 
-def test_ledger_verification_detects_crt_replay_inserted_through_generic_append(tmp_path):
+def test_generic_append_cannot_bypass_crt_transfer_adapter(tmp_path):
     certificate_hash = "a" * 64
     decision_hash = "b" * 64
     with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
-        ledger.append_crt_transfer_once(
+        ledger._append_crt_transfer_once(
             certificate_hash=certificate_hash,
             decision_hash=decision_hash,
             payload=_crt_payload(certificate_hash, decision_hash),
         )
-        ledger.append(
-            event_type="cal.crt.transfer.committed",
-            aggregate_id=certificate_hash,
-            payload=_crt_payload(certificate_hash, decision_hash),
-        )
-        result = ledger.verify()
-        assert not result.valid
-        assert any("CRT certificate replay" in error for error in result.errors)
+        with pytest.raises(CRTReplayRejected) as bypass:
+            ledger.append(
+                event_type="cal.crt.transfer.committed",
+                aggregate_id=certificate_hash,
+                payload=_crt_payload(certificate_hash, decision_hash),
+            )
+        assert bypass.value.reason == "CRT_TRANSFER_REQUIRES_VERIFIED_ADAPTER"
+        assert len(ledger.replay()) == 1
+        assert ledger.verify().valid
 
 
 def test_crt_transfer_append_rejects_identity_mismatch_without_advancing_head(tmp_path):
     with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
         with pytest.raises(ValueError, match="source_certificate_hash"):
-            ledger.append_crt_transfer_once(
+            ledger._append_crt_transfer_once(
                 certificate_hash="a" * 64,
                 decision_hash="b" * 64,
                 payload=_crt_payload("c" * 64, "b" * 64),
