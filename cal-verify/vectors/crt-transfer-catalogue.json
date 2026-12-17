@@ -97,7 +97,8 @@
           "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
         }
       ],
-      "expected_reason": "AUTHORIZATION_EVENT_INVALID_OR_OUT_OF_SCOPE"
+      "expected_reason": "REQUIREMENTS_CHANGED_RECERTIFICATION_REQUIRED",
+      "resign": true
     },
     {
       "id": "CRT-X08-self-approval-attempt",
@@ -111,7 +112,8 @@
           "value": "reviewer-B"
         }
       ],
-      "expected_reason": "CERTIFICATE_HASH_MISMATCH"
+      "expected_reason": "CERTIFICATE_ISSUER_SELF_APPROVAL",
+      "resign": true
     },
     {
       "id": "CRT-X09-slack-debit-tamper",
@@ -125,7 +127,8 @@
           "value": 101
         }
       ],
-      "expected_reason": "DECISION_HASH_MISMATCH"
+      "expected_reason": "SLACK_DEBIT_EXCEEDS_AVAILABLE",
+      "resign": true
     }
   ]
 }
