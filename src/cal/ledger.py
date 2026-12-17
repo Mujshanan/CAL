@@ -216,6 +216,12 @@ class EvidenceLedger:
 
         self._connection.execute("BEGIN IMMEDIATE")
         try:
+            integrity = self.verify()
+            if not integrity.valid:
+                raise RuntimeError(
+                    "evidence ledger is not valid; refusing CRT transfer commit: "
+                    + "; ".join(integrity.errors)
+                )
             rows = self._connection.execute(
                 """
                 SELECT sequence, aggregate_id, payload_json
