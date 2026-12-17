@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import subprocess
 import tempfile
@@ -58,10 +59,13 @@ def _run_pinned_sidecar(
     expected_binary_sha256: str,
     timeout_seconds: float,
 ) -> tuple[dict[str, Any], str]:
+    if not isinstance(timeout_seconds, (int, float)) or isinstance(timeout_seconds, bool) or not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
+        raise CRTTransferRejected("INVALID_VERIFIER_TIMEOUT")
     requested = Path(verifier_binary)
     if requested.is_symlink() or not requested.is_file():
         raise CRTTransferRejected("VERIFIER_BINARY_NOT_REGULAR_FILE")
     binary = requested.resolve(strict=True)
+    before_stat = binary.stat()
     raw_binary = binary.read_bytes()
     actual_digest = hashlib.sha256(raw_binary).hexdigest()
     if not _is_sha256(expected_binary_sha256) or actual_digest != expected_binary_sha256:
@@ -101,6 +105,17 @@ def _run_pinned_sidecar(
     except (OSError, UnicodeError) as exc:
         raise CRTTransferRejected("VERIFIER_SIDECAR_EXECUTION_FAILED") from exc
 
+    try:
+        after_stat = binary.stat()
+        after_digest = hashlib.sha256(binary.read_bytes()).hexdigest()
+    except OSError as exc:
+        raise CRTTransferRejected("VERIFIER_BINARY_CHANGED_DURING_EXECUTION") from exc
+    if (
+        (before_stat.st_dev, before_stat.st_ino, before_stat.st_size, before_stat.st_mtime_ns)
+        != (after_stat.st_dev, after_stat.st_ino, after_stat.st_size, after_stat.st_mtime_ns)
+        or after_digest != actual_digest
+    ):
+        raise CRTTransferRejected("VERIFIER_BINARY_CHANGED_DURING_EXECUTION")
     if completed.returncode != 0:
         raise CRTTransferRejected("VERIFIER_SIDECAR_NONZERO_EXIT")
     if len(completed.stdout.encode("utf-8")) > 65_536:
@@ -178,6 +193,7 @@ def verify_and_commit_crt_transfer(
     if (
         isinstance(debit, bool) or not isinstance(debit, int) or debit <= 0
         or isinstance(available, bool) or not isinstance(available, int)
+        or isinstance(remaining, bool) or not isinstance(remaining, int)
         or available < debit or remaining != available - debit
     ):
         raise CRTTransferRejected("VERIFIER_SLACK_BINDING_MISMATCH")
