@@ -44,6 +44,6 @@ The CRT transfer guard now has a Python reference implementation and a shared ad
 
 `cal-verify/vectors/crt-state-v1.json` defines the pure single-use state transition. Python and Rust consume the same fixtures for successful commit preparation, certificate replay, decision replay, ineligible transfer, zero debit, slack exhaustion, and eligibility/decision mismatch.
 
-The transition implementation is deliberately pure and in-memory. It returns a deterministic commit receipt; it does not claim durable atomic ledger append, final CAL PASS, or release. The host must persist the receipt and both consumed identities atomically in the authoritative evidence ledger, then verify ledger closure before release.
+The Python/Rust transition functions are pure and deterministic; they return a commit receipt and never emit final CAL PASS. The authoritative CAL EvidenceLedger now exposes append_crt_transfer_once(), which serializes competing writers with BEGIN IMMEDIATE, rejects consumed certificate or decision identities, appends the commit event to the existing hash chain, and re-checks ledger integrity before committing. It creates no parallel ledger or consumption table. The Rust sidecar still relies on its host adapter to call this CAL ledger boundary. A committed event is not release authorization: the caller must verify ledger closure and the required CAL decision before any release-stage transition.
 
 Run the Python catalogue with `python -m pytest cal-verify/tests -q` and the Rust tests with `cargo test --manifest-path cal-verify/rust/Cargo.toml`.
