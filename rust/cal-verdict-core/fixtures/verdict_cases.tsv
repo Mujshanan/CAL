@@ -9,3 +9,4 @@ empty_outcomes_abstain	a		ABSTAIN
 unknown_status_abstains	a	a=UNRECOGNIZED	ABSTAIN
 abstain_precedes_fail	a,b	a=VIOLATED;b=INDETERMINATE	ABSTAIN
 duplicate_outcome_abstains	a	a=OK;a=OK	ABSTAIN
+duplicate_required_ids_set_semantics	a,a	a=OK	PASS
