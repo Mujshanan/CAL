@@ -97,8 +97,14 @@ mod tests {
     fn abstention_precedes_failure() {
         let required = ["geometry", "stability"];
         let outcomes = [
-            CheckOutcome { check_id: "geometry", status: CheckStatus::Violated },
-            CheckOutcome { check_id: "stability", status: CheckStatus::Indeterminate },
+            CheckOutcome {
+                check_id: "geometry",
+                status: CheckStatus::Violated,
+            },
+            CheckOutcome {
+                check_id: "stability",
+                status: CheckStatus::Indeterminate,
+            },
         ];
         assert_eq!(resolve_verdict(&required, &outcomes), Verdict::Abstain);
     }
@@ -106,7 +112,10 @@ mod tests {
     #[test]
     fn duplicate_required_ids_have_set_semantics() {
         let required = ["geometry", "geometry"];
-        let outcomes = [CheckOutcome { check_id: "geometry", status: CheckStatus::Ok }];
+        let outcomes = [CheckOutcome {
+            check_id: "geometry",
+            status: CheckStatus::Ok,
+        }];
         assert_eq!(resolve_verdict(&required, &outcomes), Verdict::Pass);
     }
 }
