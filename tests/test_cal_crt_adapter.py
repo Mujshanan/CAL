@@ -13,6 +13,7 @@ from cal import (
     verify_and_commit_crt_transfer,
 )
 from cal.ledger import CRTReplayRejected
+from cal.crt_adapter import _run_pinned_sidecar
 
 ROOT = Path(__file__).parents[1]
 VECTOR = ROOT / "cal-verify" / "vectors" / "crt-valid.json"
@@ -115,3 +116,38 @@ def test_adapter_rejects_forged_decision_binding_even_if_sidecar_result_is_eligi
                 ledger=ledger,
             )
         assert ledger.replay() == ()
+
+
+
+def _write_executable(path: Path, body: str) -> tuple[Path, str]:
+    path.write_text(body, encoding="utf-8")
+    path.chmod(0o700)
+    return path, hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_sidecar_stdout_is_bounded_during_execution(tmp_path):
+    binary, digest = _write_executable(
+        tmp_path / "flood.py",
+        "#!/usr/bin/python3\nimport sys\nsys.stdout.write('x' * 70000)\n",
+    )
+    with pytest.raises(CRTTransferRejected, match="VERIFIER_SIDECAR_OUTPUT_TOO_LARGE"):
+        _run_pinned_sidecar(
+            {"probe": True},
+            verifier_binary=binary,
+            expected_binary_sha256=digest,
+            timeout_seconds=5,
+        )
+
+
+def test_sidecar_timeout_kills_process(tmp_path):
+    binary, digest = _write_executable(
+        tmp_path / "hang.py",
+        "#!/usr/bin/python3\nimport time\ntime.sleep(5)\n",
+    )
+    with pytest.raises(CRTTransferRejected, match="VERIFIER_SIDECAR_TIMEOUT"):
+        _run_pinned_sidecar(
+            {"probe": True},
+            verifier_binary=binary,
+            expected_binary_sha256=digest,
+            timeout_seconds=0.1,
+        )
