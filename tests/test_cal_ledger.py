@@ -1,4 +1,6 @@
+import os
 import sqlite3
+from multiprocessing import Process
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -205,4 +207,47 @@ def test_crt_transfer_append_rejects_identity_mismatch_without_advancing_head(tm
                 payload=_crt_payload("c" * 64, "b" * 64),
             )
         assert ledger.replay() == ()
+        assert ledger.verify().valid
+
+
+def _crash_after_crt_event_insert(database_path):
+    ledger = EvidenceLedger(database_path)
+    append = ledger._append_in_transaction
+
+    def append_then_crash(**kwargs):
+        append(**kwargs)
+        os._exit(73)
+
+    ledger._append_in_transaction = append_then_crash
+    certificate_hash = "a" * 64
+    decision_hash = "b" * 64
+    ledger._append_crt_transfer_once(
+        certificate_hash=certificate_hash,
+        decision_hash=decision_hash,
+        payload=_crt_payload(certificate_hash, decision_hash),
+    )
+
+
+def test_crt_append_transaction_recovers_after_process_crash_before_commit(tmp_path):
+    path = tmp_path / "crash-recovery.sqlite"
+    process = Process(target=_crash_after_crt_event_insert, args=(str(path),))
+    process.start()
+    process.join(timeout=10)
+    if process.is_alive():
+        process.kill()
+        process.join(timeout=5)
+        pytest.fail("CRT ledger crash-recovery worker did not exit")
+    assert process.exitcode == 73
+
+    with EvidenceLedger(path) as ledger:
+        assert ledger.replay() == ()
+        assert ledger.verify().valid
+        certificate_hash = "c" * 64
+        decision_hash = "d" * 64
+        committed = ledger._append_crt_transfer_once(
+            certificate_hash=certificate_hash,
+            decision_hash=decision_hash,
+            payload=_crt_payload(certificate_hash, decision_hash),
+        )
+        assert committed.sequence == 1
         assert ledger.verify().valid
