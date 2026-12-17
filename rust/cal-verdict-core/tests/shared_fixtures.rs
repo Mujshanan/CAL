@@ -1,19 +1,4 @@
 use cal_verdict_core::{resolve_verdict, CheckOutcome, CheckStatus, Verdict};
-use serde::Deserialize;
-
-#[derive(Deserialize)]
-struct Fixture {
-    name: String,
-    required_checks: Vec<String>,
-    outcomes: Vec<FixtureOutcome>,
-    expected: String,
-}
-
-#[derive(Deserialize)]
-struct FixtureOutcome {
-    check: String,
-    status: String,
-}
 
 fn status(token: &str) -> CheckStatus {
     match token {
@@ -34,26 +19,46 @@ fn verdict(token: &str) -> Verdict {
 
 #[test]
 fn shared_language_neutral_fixture_corpus() {
-    let raw = include_str!("../fixtures/verdict_cases.json");
-    let fixtures: Vec<Fixture> = serde_json::from_str(raw).expect("valid fixture corpus");
+    let raw = include_str!("../fixtures/verdict_cases.tsv");
+    let mut lines = raw.lines();
+    assert_eq!(
+        lines.next(),
+        Some("name\trequired_checks\toutcomes\texpected")
+    );
 
-    for fixture in fixtures {
-        let required: Vec<&str> = fixture.required_checks.iter().map(String::as_str).collect();
-        let outcomes: Vec<CheckOutcome<'_>> = fixture
-            .outcomes
-            .iter()
-            .map(|item| CheckOutcome {
-                check_id: item.check.as_str(),
-                status: status(&item.status),
-            })
-            .collect();
+    for line in lines.filter(|line| !line.is_empty()) {
+        let mut fields = line.split('\t');
+        let name = fields.next().expect("fixture name");
+        let required_field = fields.next().expect("required checks");
+        let outcomes_field = fields.next().expect("outcomes");
+        let expected_field = fields.next().expect("expected verdict");
+        assert!(fields.next().is_none(), "unexpected field in {name}");
 
-        let actual = resolve_verdict(&required, &outcomes);
+        let required: Vec<&str> = if required_field.is_empty() {
+            Vec::new()
+        } else {
+            required_field.split(',').collect()
+        };
+
+        let outcomes: Vec<CheckOutcome<'_>> = if outcomes_field.is_empty() {
+            Vec::new()
+        } else {
+            outcomes_field
+                .split(';')
+                .map(|entry| {
+                    let (check_id, token) = entry.split_once('=').expect("check=status");
+                    CheckOutcome {
+                        check_id,
+                        status: status(token),
+                    }
+                })
+                .collect()
+        };
+
         assert_eq!(
-            actual,
-            verdict(&fixture.expected),
-            "fixture failed: {}",
-            fixture.name
+            resolve_verdict(&required, &outcomes),
+            verdict(expected_field),
+            "fixture failed: {name}"
         );
     }
 }
