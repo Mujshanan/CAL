@@ -50,7 +50,7 @@ No CAL Lean project or theorem directly corresponding to `resolve_verdict` was i
 
 ## CI and reproducibility
 
-The crate has no dependencies and commits a minimal Cargo.lock. The workflow pins Rust 1.85.0 and Python 3.12. GitHub Action references currently use version tags rather than immutable commit SHAs; hardening those references is a separate supply-chain gate before treating this workflow as a high-assurance build pipeline.
+The crate has no dependencies and commits a minimal Cargo.lock. The workflow pins Rust 1.85.0 and Python 3.12. GitHub Action references are pinned to immutable commit SHAs resolved from the first workflow run. Revalidate these pins deliberately when updating actions; do not replace them with moving tags.
 
 ## Explicit non-claims
 
