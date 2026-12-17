@@ -1,0 +1,184 @@
+{
+  "schema_version": "cal-crt-state/1",
+  "initial_state": {
+    "consumed_certificates": [],
+    "consumed_decisions": [],
+    "sequence": 0,
+    "last_event_hash": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "cases": [
+    {
+      "id": "CRT-S01-valid-single-use-commit",
+      "initial_state": {
+        "consumed_certificates": [],
+        "consumed_decisions": [],
+        "sequence": 0,
+        "last_event_hash": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "input": {
+        "eligibility": {
+          "eligibility": "ELIGIBLE_FOR_LEDGER_COMMIT",
+          "decision_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "remaining_slack_units": 75
+        },
+        "certificate_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "decision_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "debit_units": 25,
+        "available_slack_units": 100
+      },
+      "expected": {
+        "status": "COMMITTED",
+        "sequence": 1,
+        "remaining_slack_units": 75,
+        "event_hash": "0e3367ec362444d14d44d34d6b8d8364fba6df4a8ba6d4b6d0347ccb7fdb43be"
+      }
+    },
+    {
+      "id": "CRT-S02-certificate-replay",
+      "initial_state": {
+        "consumed_certificates": [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "consumed_decisions": [],
+        "sequence": 1,
+        "last_event_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      },
+      "input": {
+        "eligibility": {
+          "eligibility": "ELIGIBLE_FOR_LEDGER_COMMIT",
+          "decision_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "remaining_slack_units": 75
+        },
+        "certificate_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "decision_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "debit_units": 25,
+        "available_slack_units": 100
+      },
+      "expected": {
+        "status": "REJECTED",
+        "reason": "CERTIFICATE_ALREADY_CONSUMED"
+      }
+    },
+    {
+      "id": "CRT-S03-decision-replay",
+      "initial_state": {
+        "consumed_certificates": [],
+        "consumed_decisions": [
+          "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        ],
+        "sequence": 1,
+        "last_event_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      },
+      "input": {
+        "eligibility": {
+          "eligibility": "ELIGIBLE_FOR_LEDGER_COMMIT",
+          "decision_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "remaining_slack_units": 75
+        },
+        "certificate_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "decision_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "debit_units": 25,
+        "available_slack_units": 100
+      },
+      "expected": {
+        "status": "REJECTED",
+        "reason": "DECISION_ALREADY_CONSUMED"
+      }
+    },
+    {
+      "id": "CRT-S04-ineligible-transfer",
+      "initial_state": {
+        "consumed_certificates": [],
+        "consumed_decisions": [],
+        "sequence": 0,
+        "last_event_hash": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "input": {
+        "eligibility": {
+          "eligibility": "ABSTAIN",
+          "reason": "AUTHORIZATION_INVALID"
+        },
+        "certificate_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "decision_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "debit_units": 25,
+        "available_slack_units": 100
+      },
+      "expected": {
+        "status": "REJECTED",
+        "reason": "TRANSFER_NOT_ELIGIBLE"
+      }
+    },
+    {
+      "id": "CRT-S05-zero-debit",
+      "initial_state": {
+        "consumed_certificates": [],
+        "consumed_decisions": [],
+        "sequence": 0,
+        "last_event_hash": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "input": {
+        "eligibility": {
+          "eligibility": "ELIGIBLE_FOR_LEDGER_COMMIT",
+          "decision_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "remaining_slack_units": 100
+        },
+        "certificate_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "decision_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "debit_units": 0,
+        "available_slack_units": 100
+      },
+      "expected": {
+        "status": "REJECTED",
+        "reason": "POSITIVE_SLACK_DEBIT_REQUIRED"
+      }
+    },
+    {
+      "id": "CRT-S06-slack-exhaustion",
+      "initial_state": {
+        "consumed_certificates": [],
+        "consumed_decisions": [],
+        "sequence": 0,
+        "last_event_hash": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "input": {
+        "eligibility": {
+          "eligibility": "ELIGIBLE_FOR_LEDGER_COMMIT",
+          "decision_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "remaining_slack_units": 0
+        },
+        "certificate_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "decision_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "debit_units": 101,
+        "available_slack_units": 100
+      },
+      "expected": {
+        "status": "REJECTED",
+        "reason": "SLACK_DEBIT_EXCEEDS_AVAILABLE"
+      }
+    },
+    {
+      "id": "CRT-S07-decision-binding-mismatch",
+      "initial_state": {
+        "consumed_certificates": [],
+        "consumed_decisions": [],
+        "sequence": 0,
+        "last_event_hash": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "input": {
+        "eligibility": {
+          "eligibility": "ELIGIBLE_FOR_LEDGER_COMMIT",
+          "decision_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "remaining_slack_units": 75
+        },
+        "certificate_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "decision_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "debit_units": 25,
+        "available_slack_units": 100
+      },
+      "expected": {
+        "status": "REJECTED",
+        "reason": "ELIGIBILITY_DECISION_BINDING_MISMATCH"
+      }
+    }
+  ]
+}
