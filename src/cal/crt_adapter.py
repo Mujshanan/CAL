@@ -79,122 +79,102 @@ def _run_pinned_sidecar(
 ) -> tuple[dict[str, Any], str]:
     if not isinstance(timeout_seconds, (int, float)) or isinstance(timeout_seconds, bool) or not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
         raise CRTTransferRejected("INVALID_VERIFIER_TIMEOUT")
-    # Linux /proc/self/fd execution binds exec to the already-open inode,
-    # avoiding a path re-resolution between digest verification and exec.
-    # Fail closed elsewhere rather than silently falling back to a racy path.
+    encoded = json.dumps(
+        dict(vector),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    )
+    request_bytes = encoded.encode("utf-8")
+    if len(request_bytes) > 1_000_000:
+        raise CRTTransferRejected("CRT_REQUEST_TOO_LARGE")
+
+    # Linux /proc/self/fd execution binds exec to the already-open inode.
+    # Fail closed elsewhere rather than falling back to a path-based TOCTOU.
     if sys.platform != "linux" or not Path("/proc/self/fd").is_dir():
         raise CRTTransferRejected("FD_PINNED_EXEC_UNSUPPORTED")
-    requested = Path(verifier_binary)
     flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
     try:
-        executable_fd = os.open(requested, flags)
+        executable_fd = os.open(Path(verifier_binary), flags)
     except OSError as exc:
         raise CRTTransferRejected("VERIFIER_BINARY_NOT_REGULAR_FILE") from exc
+
+    process: subprocess.Popen[bytes] | None = None
     try:
-        try:
         before_stat = os.fstat(executable_fd)
-            if not stat.S_ISREG(before_stat.st_mode):
-                raise CRTTransferRejected("VERIFIER_BINARY_NOT_REGULAR_FILE")
-            if not (before_stat.st_mode & 0o111):
-                raise CRTTransferRejected("VERIFIER_BINARY_NOT_EXECUTABLE")
+        if not stat.S_ISREG(before_stat.st_mode):
+            raise CRTTransferRejected("VERIFIER_BINARY_NOT_REGULAR_FILE")
+        if not (before_stat.st_mode & 0o111):
+            raise CRTTransferRejected("VERIFIER_BINARY_NOT_EXECUTABLE")
+
+        def digest_fd(fd: int) -> str:
             digest = hashlib.sha256()
             offset = 0
             while True:
-                chunk = os.pread(executable_fd, 1024 * 1024, offset)
+                chunk = os.pread(fd, 1024 * 1024, offset)
                 if not chunk:
                     break
                 digest.update(chunk)
                 offset += len(chunk)
-            actual_digest = digest.hexdigest()
-            if not _is_sha256(expected_binary_sha256) or actual_digest != expected_binary_sha256:
-                raise CRTTransferRejected("VERIFIER_BINARY_TRUST_PIN_MISMATCH")
-            pinned_exec_path = f"/proc/self/fd/{executable_fd}"
+            return digest.hexdigest()
 
-        encoded = json.dumps(
-            dict(vector),
-            sort_keys=True,
-            separators=(",", ":"),
-            ensure_ascii=False,
-            allow_nan=False,
-        )
-        if len(encoded.encode("utf-8")) > 1_000_000:
-            raise CRTTransferRejected("CRT_REQUEST_TOO_LARGE")
-
-        process: subprocess.Popen[bytes] | None = None
+        actual_digest = digest_fd(executable_fd)
+        if not _is_sha256(expected_binary_sha256) or actual_digest != expected_binary_sha256:
+            raise CRTTransferRejected("VERIFIER_BINARY_TRUST_PIN_MISMATCH")
+        pinned_exec_path = f"/proc/self/fd/{executable_fd}"
         stdout = bytearray()
-        try:
-            with tempfile.TemporaryDirectory(prefix="cal-crt-sidecar-") as workdir:
-                with tempfile.TemporaryFile(mode="w+b") as request_file:
-                    request_file.write(encoded.encode("utf-8"))
-                    request_file.seek(0)
-                    process = subprocess.Popen(
-                        [pinned_exec_path],
-                        stdin=request_file,
-                        stdout=subprocess.PIPE,
-                        stderr=subprocess.DEVNULL,
-                        cwd=workdir,
-                        env={"LANG": "C", "LC_ALL": "C"},
-                        close_fds=True,
-                        pass_fds=(executable_fd,),
-                        shell=False,
-                        start_new_session=(os.name == "posix"),
-                    )
-                    assert process.stdout is not None
-                    deadline = time.monotonic() + timeout_seconds
-                    with selectors.DefaultSelector() as selector:
-                        selector.register(process.stdout, selectors.EVENT_READ)
-                        while selector.get_map():
-                            remaining = deadline - time.monotonic()
-                            if remaining <= 0 or not selector.select(remaining):
-                                _kill_sidecar_process(process)
-                                raise CRTTransferRejected("VERIFIER_SIDECAR_TIMEOUT")
-                            chunk = os.read(
-                                process.stdout.fileno(),
-                                min(8192, 65_537 - len(stdout)),
-                            )
-                            if not chunk:
-                                selector.unregister(process.stdout)
-                                break
-                            stdout.extend(chunk)
-                            if len(stdout) > 65_536:
-                                _kill_sidecar_process(process)
-                                raise CRTTransferRejected("VERIFIER_SIDECAR_OUTPUT_TOO_LARGE")
-                    remaining = deadline - time.monotonic()
-                    if remaining <= 0:
-                        _kill_sidecar_process(process)
-                        raise CRTTransferRejected("VERIFIER_SIDECAR_TIMEOUT")
-                    try:
-                        return_code = process.wait(timeout=remaining)
-                    except subprocess.TimeoutExpired as exc:
-                        _kill_sidecar_process(process)
-                        raise CRTTransferRejected("VERIFIER_SIDECAR_TIMEOUT") from exc
-        except CRTTransferRejected:
-            raise
-        except (OSError, UnicodeError, ValueError) as exc:
-            if process is not None and process.poll() is None:
-                _kill_sidecar_process(process)
-            raise CRTTransferRejected("VERIFIER_SIDECAR_EXECUTION_FAILED") from exc
-        finally:
-            if process is not None and process.poll() is None:
-                _kill_sidecar_process(process)
+        with tempfile.TemporaryDirectory(prefix="cal-crt-sidecar-") as workdir:
+            with tempfile.TemporaryFile(mode="w+b") as request_file:
+                request_file.write(request_bytes)
+                request_file.seek(0)
+                process = subprocess.Popen(
+                    [pinned_exec_path],
+                    stdin=request_file,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    cwd=workdir,
+                    env={"LANG": "C", "LC_ALL": "C"},
+                    close_fds=True,
+                    pass_fds=(executable_fd,),
+                    shell=False,
+                    start_new_session=True,
+                )
+                assert process.stdout is not None
+                deadline = time.monotonic() + timeout_seconds
+                with selectors.DefaultSelector() as selector:
+                    selector.register(process.stdout, selectors.EVENT_READ)
+                    while selector.get_map():
+                        remaining = deadline - time.monotonic()
+                        if remaining <= 0 or not selector.select(remaining):
+                            _kill_sidecar_process(process)
+                            raise CRTTransferRejected("VERIFIER_SIDECAR_TIMEOUT")
+                        chunk = os.read(
+                            process.stdout.fileno(),
+                            min(8192, 65_537 - len(stdout)),
+                        )
+                        if not chunk:
+                            selector.unregister(process.stdout)
+                            break
+                        stdout.extend(chunk)
+                        if len(stdout) > 65_536:
+                            _kill_sidecar_process(process)
+                            raise CRTTransferRejected("VERIFIER_SIDECAR_OUTPUT_TOO_LARGE")
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    _kill_sidecar_process(process)
+                    raise CRTTransferRejected("VERIFIER_SIDECAR_TIMEOUT")
+                try:
+                    return_code = process.wait(timeout=remaining)
+                except subprocess.TimeoutExpired as exc:
+                    _kill_sidecar_process(process)
+                    raise CRTTransferRejected("VERIFIER_SIDECAR_TIMEOUT") from exc
 
-        try:
-            after_stat = os.fstat(executable_fd)
-            digest = hashlib.sha256()
-            offset = 0
-            while True:
-                chunk = os.pread(executable_fd, 1024 * 1024, offset)
-                if not chunk:
-                    break
-                digest.update(chunk)
-                offset += len(chunk)
-            after_digest = digest.hexdigest()
-        except OSError as exc:
-            raise CRTTransferRejected("VERIFIER_BINARY_CHANGED_DURING_EXECUTION") from exc
+        after_stat = os.fstat(executable_fd)
         if (
             (before_stat.st_dev, before_stat.st_ino, before_stat.st_size, before_stat.st_mtime_ns)
             != (after_stat.st_dev, after_stat.st_ino, after_stat.st_size, after_stat.st_mtime_ns)
-            or after_digest != actual_digest
+            or digest_fd(executable_fd) != actual_digest
         ):
             raise CRTTransferRejected("VERIFIER_BINARY_CHANGED_DURING_EXECUTION")
         if return_code != 0:
@@ -206,10 +186,14 @@ def _run_pinned_sidecar(
         if not isinstance(result, dict):
             raise CRTTransferRejected("VERIFIER_SIDECAR_OUTPUT_NOT_OBJECT")
         return result, actual_digest
-
+    except CRTTransferRejected:
+        raise
+    except (OSError, UnicodeError, ValueError) as exc:
+        raise CRTTransferRejected("VERIFIER_SIDECAR_EXECUTION_FAILED") from exc
     finally:
+        if process is not None and process.poll() is None:
+            _kill_sidecar_process(process)
         os.close(executable_fd)
-
 
 def verify_and_commit_crt_transfer(
     vector: Mapping[str, Any],
