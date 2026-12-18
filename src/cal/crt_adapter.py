@@ -202,6 +202,8 @@ def verify_and_commit_crt_transfer(
     expected_binary_sha256: str,
     ledger: EvidenceLedger,
     timeout_seconds: float = 10.0,
+    sandbox_image_ref: str | None = None,
+    expected_image_sha256: str | None = None,
 ) -> CRTTransferCommit:
     """Run the pinned Rust verifier and atomically append an eligible transfer.
 
@@ -214,12 +216,32 @@ def verify_and_commit_crt_transfer(
         if not isinstance(vector.get(field), Mapping):
             raise CRTTransferRejected("INVALID_CRT_REQUEST_SCHEMA")
 
-    result, verifier_digest = _run_pinned_sidecar(
-        vector,
-        verifier_binary=verifier_binary,
-        expected_binary_sha256=expected_binary_sha256,
-        timeout_seconds=timeout_seconds,
-    )
+    if sandbox_image_ref is not None:
+        if not _is_sha256(expected_image_sha256):
+            raise CRTTransferRejected("SANDBOX_IMAGE_TRUST_PIN_INVALID")
+        from .crt_sandbox import CRTSandboxRejected, run_rootless_podman_verifier
+
+        try:
+            result, verifier_digest = run_rootless_podman_verifier(
+                vector,
+                image_ref=sandbox_image_ref,
+                expected_image_sha256=expected_image_sha256,
+                expected_binary_sha256=expected_binary_sha256,
+                timeout_seconds=timeout_seconds,
+            )
+        except CRTSandboxRejected as exc:
+            raise CRTTransferRejected(str(exc)) from exc
+    else:
+        # Direct host execution is retained for development/CI compatibility.
+        # Production callers must set sandbox_image_ref and its independent pin.
+        if verifier_binary is None:
+            raise CRTTransferRejected("VERIFIER_BINARY_REQUIRED")
+        result, verifier_digest = _run_pinned_sidecar(
+            vector,
+            verifier_binary=verifier_binary,
+            expected_binary_sha256=expected_binary_sha256,
+            timeout_seconds=timeout_seconds,
+        )
     if result.get("eligibility") != "ELIGIBLE_FOR_LEDGER_COMMIT":
         raise CRTTransferRejected(str(result.get("reason", "TRANSFER_NOT_ELIGIBLE")))
     if set(result) != {
