@@ -198,7 +198,7 @@ def _run_pinned_sidecar(
 def verify_and_commit_crt_transfer(
     vector: Mapping[str, Any],
     *,
-    verifier_binary: str | Path,
+    verifier_binary: str | Path | None,
     expected_binary_sha256: str,
     ledger: EvidenceLedger,
     timeout_seconds: float = 10.0,
