@@ -133,6 +133,18 @@ def _inspect_container(podman: str, container_id: str) -> None:
             and host["NanoCpus"] == 1_000_000_000
             and isinstance(tmpfs, dict)
             and "/tmp" in tmpfs
+            and all(
+                option in str(tmpfs["/tmp"])
+                for option in ("rw", "noexec", "nosuid", "nodev", "size=16m")
+            )
+            and {
+                (u.get("Name"), u.get("Soft"), u.get("Hard"))
+                for u in host.get("Ulimits", [])
+                if isinstance(u, dict)
+            } >= {
+                ("nofile", 64, 64),
+                ("fsize", 16777216, 16777216),
+            }
             and not host.get("Binds")
             and not mounts
         )
