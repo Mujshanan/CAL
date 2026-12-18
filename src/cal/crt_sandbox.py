@@ -6,7 +6,6 @@ it on each supported Linux host and independently reviewing effective policy.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import math
 import os
@@ -261,6 +260,7 @@ def run_rootless_podman_verifier(
     *,
     image_ref: str,
     expected_image_sha256: str,
+    expected_binary_sha256: str,
     verifier_path: str = "/usr/local/bin/cal-verify",
     timeout_seconds: float = 10.0,
     max_output_bytes: int = 65_536,
@@ -319,9 +319,7 @@ def run_rootless_podman_verifier(
         observed_binary_digest = fields[0]
     except (UnicodeError, IndexError) as exc:
         raise CRTSandboxRejected("VERIFIER_IMAGE_DIGEST_UNAVAILABLE") from exc
-    if not _digest(observed_binary_digest) or observed_binary_digest != expected_image_sha256:
-        # Image and executable pins are separate trust anchors. This branch
-        # is replaced below by the distinct executable pin argument.
+    if not _digest(expected_binary_sha256) or observed_binary_digest != expected_binary_sha256:
         raise CRTSandboxRejected("VERIFIER_BINARY_TRUST_PIN_MISMATCH")
 
     output = _create_and_run(
