@@ -59,3 +59,41 @@ Each negative test must prove the attempted operation was denied by the runtime 
 - [ ] CAL ledger append remains eligibility-only; it is not a CAL PASS, engineer approval, or release authorization.
 
 Until every item is satisfied, the sidecar integration is a development/test feature, not a production security boundary.
+
+## Selected implementation target: rootless Podman on Linux
+
+The first production implementation target is rootless Podman on Linux. This narrows the OCI requirement into a concrete, testable deployment contract. Other runtimes are not implicitly supported.
+
+The trusted host launcher is expected to:
+
+1. Require an image reference of the form `registry/name@sha256:<64 lowercase hex characters>`; tags are not accepted.
+2. Require `podman info --format json` to report `host.security.rootless == true`.
+3. Require the exact digest-pinned image to be present locally and use `--pull=never` during verification. Image acquisition and signature/provenance verification happen before the isolated execution phase.
+4. Verify the verifier binary inside that exact image against the separately managed executable SHA-256 pin before accepting any result.
+5. Invoke the image with an explicit entrypoint and no shell, using at least these runtime controls:
+
+```text
+podman run --rm --interactive --pull=never
+  --network=none
+  --read-only
+  --user=65532:65532
+  --userns=private
+  --pid=private
+  --ipc=private
+  --cap-drop=all
+  --security-opt=no-new-privileges
+  --pids-limit=32
+  --memory=256m
+  --cpus=1
+  --ulimit=nofile=64:64
+  --ulimit=fsize=16777216:16777216
+  --tmpfs=/tmp:rw,noexec,nosuid,nodev,size=16m
+  <digest-pinned-image>
+  /usr/local/bin/cal-verify
+```
+
+The command above is a minimum invocation shape, not proof that the host enforced every control. The launcher must inspect the effective container configuration and runtime security state; it must not infer enforcement merely because flags were supplied. Podman's default seccomp profile must remain enabled, and the host's active AppArmor or SELinux confinement must not be disabled. No host paths or runtime sockets are mounted into the container.
+
+For timeout handling, the launcher must retain the container ID (via a host-side cidfile), terminate the container through Podman, and confirm removal. Killing only the Podman client process is insufficient evidence that the container and descendants stopped.
+
+The integration test must run on a Linux CI worker with rootless Podman enabled. Fake-runtime unit tests may validate argument construction and failure handling, but they do not count as sandbox acceptance tests. If rootless Podman or any required control cannot be verified on a worker, the integration gate must fail or be explicitly marked unavailable; it must not silently pass or fall back to host execution.
