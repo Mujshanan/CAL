@@ -80,7 +80,7 @@ def test_effective_policy_mismatch_fails_closed(monkeypatch, mutate):
 def test_rootless_preflight_rejects_rootful_runtime(monkeypatch):
     monkeypatch.setattr(
         crt_sandbox, "_podman_json",
-        lambda *args, **kwargs: {"host": {"security": {"rootless": False}}},
+        lambda *args, **kwargs: {"host": {"security": {"rootless": False}, "cgroupVersion": "v2", "cgroupControllers": ["cpu", "memory", "pids"]}},
     )
     with pytest.raises(CRTSandboxRejected, match="PODMAN_ROOTLESS_REQUIRED"):
         crt_sandbox._assert_rootless("podman")
