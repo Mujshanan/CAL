@@ -39,46 +39,29 @@ pub fn resolve_verdict(required_checks: &[&str], outcomes: &[CheckOutcome<'_>]) 
         return Verdict::Abstain;
     }
 
-    // Accumulate conditions rather than returning from nested loops. This
-    // keeps the function within the current Aeneas translation subset.
-    let mut duplicate_outcome = false;
-    let mut i = 0;
-    while i < outcomes.len() {
-        let mut j = i + 1;
-        while j < outcomes.len() {
-            let left_id = outcomes[i].check_id;
-            let right_id = outcomes[j].check_id;
-            if left_id == right_id {
-                duplicate_outcome = true;
-            }
-            j += 1;
-        }
-        i += 1;
-    }
-    if duplicate_outcome {
-        return Verdict::Abstain;
-    }
-
+    // Any outcome outside the required set makes coverage inexact.
+    // Aeneas currently rejects the pairwise indexed-borrow pattern used to
+    // detect duplicates. Count matches while scanning each required ID
+    // instead; this preserves set semantics for duplicate required IDs.
     let mut unexpected_outcome = false;
-    i = 0;
-    while i < outcomes.len() {
-        if !required_checks.contains(&outcomes[i].check_id) {
+    for outcome in outcomes {
+        if !required_checks.contains(&outcome.check_id) {
             unexpected_outcome = true;
         }
-        i += 1;
     }
     if unexpected_outcome {
         return Verdict::Abstain;
     }
 
     let mut missing_required = false;
+    let mut duplicate_required_outcome = false;
     let mut has_indeterminate = false;
     let mut has_violation = false;
     for required in required_checks {
-        let mut found = false;
+        let mut match_count = 0;
         for outcome in outcomes {
             if outcome.check_id == *required {
-                found = true;
+                match_count += 1;
                 match outcome.status {
                     CheckStatus::Ok => {}
                     CheckStatus::Violated => has_violation = true,
@@ -88,9 +71,16 @@ pub fn resolve_verdict(required_checks: &[&str], outcomes: &[CheckOutcome<'_>]) 
                 }
             }
         }
-        if !found {
+        if match_count == 0 {
             missing_required = true;
         }
+        if match_count > 1 {
+            duplicate_required_outcome = true;
+        }
+    }
+
+    if duplicate_required_outcome {
+        return Verdict::Abstain;
     }
 
     if missing_required || has_indeterminate {
