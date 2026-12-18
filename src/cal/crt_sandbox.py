@@ -128,6 +128,11 @@ def _inspect_container(podman: str, container_id: str) -> None:
             and host["IpcMode"] == "private"
             and "ALL" in cap_drop
             and any("no-new-privileges" in x for x in security)
+            and not any(
+                blocked in x
+                for x in security
+                for blocked in ("seccomp=unconfined", "apparmor=unconfined", "label=disable")
+            )
             and host["PidsLimit"] == 32
             and host["Memory"] == 256 * 1024 * 1024
             and host["NanoCpus"] == 1_000_000_000
