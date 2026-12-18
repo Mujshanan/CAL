@@ -204,6 +204,7 @@ def verify_and_commit_crt_transfer(
     timeout_seconds: float = 10.0,
     sandbox_image_ref: str | None = None,
     expected_image_sha256: str | None = None,
+    allow_host_execution: bool = False,
 ) -> CRTTransferCommit:
     """Run the pinned verifier and atomically append an eligible transfer.
 
@@ -234,8 +235,9 @@ def verify_and_commit_crt_transfer(
         except CRTSandboxRejected as exc:
             raise CRTTransferRejected(str(exc)) from exc
     else:
-        # Direct host execution is retained for development/CI compatibility.
-        # Production callers must set sandbox_image_ref and its independent pin.
+        # Direct host execution requires an explicit development-only opt-in.
+        if not allow_host_execution:
+            raise CRTTransferRejected("SANDBOX_REQUIRED_FOR_CRT_SIDECAR")
         if verifier_binary is None:
             raise CRTTransferRejected("VERIFIER_BINARY_REQUIRED")
         result, verifier_digest = _run_pinned_sidecar(
