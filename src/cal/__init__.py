@@ -46,6 +46,7 @@ from .governance import (
     OverrideAction, OverrideController, OverrideEvent, OverrideOutcome, VersionManifest,
 )
 from .crt_adapter import CRTTransferCommit, CRTTransferRejected, verify_and_commit_crt_transfer
+from .crt_sandbox import CRTSandboxRejected, run_rootless_podman_verifier
 from .ledger import (
     EvidenceLedger, LedgerEvent, LedgerVerification, ProcessClosureVerification,
     RunClosureVerification,
@@ -81,6 +82,7 @@ __all__ = [
     "BundleFile", "CALEngine", "ExecutionBundle", "ExecutionReceipt", "ExecutionResult",
     "ExecutionStatus", "EvidenceLedger", "IncompleteRun", "InvalidTransition", "LedgerEvent",
     "CRTTransferCommit", "CRTTransferRejected", "verify_and_commit_crt_transfer",
+    "CRTSandboxRejected", "run_rootless_podman_verifier",
     "LedgerVerification", "ProcessClosureVerification", "LifecycleEvent", "OverrideAction", "OverrideController",
     "OverrideEvent", "OverrideOutcome", "RegistryExecutor", "RetryPolicy", "RunClosureVerification",
     "RunRecord", "RuntimeAttestation", "RuntimeFileMeasurement", "RuntimeVerification",
