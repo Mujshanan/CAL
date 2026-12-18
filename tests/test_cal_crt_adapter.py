@@ -236,8 +236,6 @@ def test_adapter_refuses_unsandboxed_execution_by_default(tmp_path):
         assert ledger.replay() == ()
 
 def test_adapter_routes_to_podman_when_image_pin_is_configured(tmp_path, monkeypatch):
-    from cal import crt_adapter
-
     vector = _vector()
     executable_pin = "a" * 64
     image_pin = "b" * 64
