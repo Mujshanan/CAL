@@ -4,7 +4,7 @@
 
 The adapter now has two explicit execution paths. The development path retains executable digest pinning, fd-pinned execution on Linux, request/response limits, timeout handling, process-group cleanup, and response/ledger binding checks; it requires the explicit `allow_host_execution=True` opt-in and is not a production boundary. The new `run_rootless_podman_verifier` path checks rootless Podman, verifies a digest-pinned local image and a separate executable digest, creates the container with the required restrictions, and inspects effective container settings before starting the verifier. The adapter selects this path when `sandbox_image_ref` and `expected_image_sha256` are supplied.
 
-Production use remains prohibited until real rootless-Podman integration tests pass on supported Linux hosts and an independent security review is complete. The launcher and policy-unit tests are present, but the current CI suite does not yet prove that a real Podman runtime enforces the inspected policy.
+Production use remains prohibited until real rootless-Podman integration tests pass on supported Linux hosts and an independent security review is complete. A dedicated Linux CI job now builds a disposable verifier image and exercises the launcher against real rootless Podman. Its assertions cover the effective UID/GID, zero effective capabilities, read-only root mount, constrained `/tmp` mount flags, absence of external network connectivity, loopback-only interfaces, and inability to read a host marker file. This gate is newly added and remains unaccepted until it completes successfully on the current PR head; passing it would still not replace the broader adversarial acceptance suite or independent review.
 
 ## Required execution boundary
 
@@ -53,7 +53,7 @@ Each negative test must prove the attempted operation was denied by the runtime 
 ## Release gate
 
 - [x] A rootless-Podman launcher and explicit adapter route are implemented; direct host execution requires an explicit development-only opt-in.
-- [ ] A real rootless-Podman integration test proves the launcher works and enforces the approved sandbox on supported hosts.
+- [ ] The real rootless-Podman CI integration gate passes on the current PR head and is repeated on each supported deployment host.
 - [ ] The launcher fails closed if the runtime, image pin, or effective policy is absent.
 - [ ] The complete adversarial acceptance suite passes on each supported deployment host.
 - [ ] An independent security reviewer validates the threat model, launcher, policy, and test evidence.
