@@ -55,11 +55,16 @@ def _podman_json(podman: str, *args: str, timeout: float = 5.0) -> Any:
 def _assert_rootless(podman: str) -> None:
     info = _podman_json(podman, "info", "--format", "json")
     try:
-        rootless = info["host"]["security"]["rootless"]
+        host = info["host"]
+        rootless = host["security"]["rootless"]
+        cgroup_version = host["cgroupVersion"]
+        controllers = set(host["cgroupControllers"])
     except (TypeError, KeyError) as exc:
         raise CRTSandboxRejected("PODMAN_ROOTLESS_STATUS_UNAVAILABLE") from exc
     if rootless is not True:
         raise CRTSandboxRejected("PODMAN_ROOTLESS_REQUIRED")
+    if cgroup_version != "v2" or not {"cpu", "memory", "pids"} <= controllers:
+        raise CRTSandboxRejected("PODMAN_RESOURCE_CONTROLLERS_UNAVAILABLE")
 
 
 def _assert_image_digest(podman: str, image_ref: str, expected_digest: str) -> None:
