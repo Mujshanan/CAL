@@ -2,9 +2,9 @@
 
 **Status: deployment specification only — not enforced by the Python adapter.**
 
-The current adapter provides executable digest pinning, fd-pinned execution on Linux, request/response limits, timeout handling, process-group cleanup, and response/ledger binding checks. These controls do **not** provide a security sandbox. The sidecar currently runs as a child process of the host adapter and inherits the host process's filesystem and kernel security boundary.
+The adapter now has two explicit execution paths. The development path retains executable digest pinning, fd-pinned execution on Linux, request/response limits, timeout handling, process-group cleanup, and response/ledger binding checks; it requires the explicit `allow_host_execution=True` opt-in and is not a production boundary. The new `run_rootless_podman_verifier` path checks rootless Podman, verifies a digest-pinned local image and a separate executable digest, creates the container with the required restrictions, and inspects effective container settings before starting the verifier. The adapter selects this path when `sandbox_image_ref` and `expected_image_sha256` are supplied.
 
-Production use is prohibited until the deployment wrapper below is implemented, tested on the target host, and independently reviewed.
+Production use remains prohibited until real rootless-Podman integration tests pass on supported Linux hosts and an independent security review is complete. The launcher and policy-unit tests are present, but the current CI suite does not yet prove that a real Podman runtime enforces the inspected policy.
 
 ## Required execution boundary
 
@@ -52,7 +52,8 @@ Each negative test must prove the attempted operation was denied by the runtime 
 
 ## Release gate
 
-- [ ] A production launcher invokes the verifier only through the approved sandbox.
+- [x] A rootless-Podman launcher and explicit adapter route are implemented; direct host execution requires an explicit development-only opt-in.
+- [ ] A real rootless-Podman integration test proves the launcher works and enforces the approved sandbox on supported hosts.
 - [ ] The launcher fails closed if the runtime, image pin, or effective policy is absent.
 - [ ] The complete adversarial acceptance suite passes on each supported deployment host.
 - [ ] An independent security reviewer validates the threat model, launcher, policy, and test evidence.
@@ -64,7 +65,7 @@ Until every item is satisfied, the sidecar integration is a development/test fea
 
 The first production implementation target is rootless Podman on Linux. This narrows the OCI requirement into a concrete, testable deployment contract. Other runtimes are not implicitly supported.
 
-The trusted host launcher is expected to:
+The trusted host launcher in `src/cal/crt_sandbox.py` implements the initial runtime flow. It is expected to:
 
 1. Require an image reference of the form `registry/name@sha256:<64 lowercase hex characters>`; tags are not accepted.
 2. Require `podman info --format json` to report `host.security.rootless == true`.
