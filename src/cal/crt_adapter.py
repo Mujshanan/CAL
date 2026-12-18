@@ -73,7 +73,7 @@ def _kill_sidecar_process(process: subprocess.Popen[bytes]) -> None:
 def _run_pinned_sidecar(
     vector: Mapping[str, Any],
     *,
-    verifier_binary: str | Path,
+    verifier_binary: str | Path | None,
     expected_binary_sha256: str,
     timeout_seconds: float,
 ) -> tuple[dict[str, Any], str]:
@@ -205,10 +205,12 @@ def verify_and_commit_crt_transfer(
     sandbox_image_ref: str | None = None,
     expected_image_sha256: str | None = None,
 ) -> CRTTransferCommit:
-    """Run the pinned Rust verifier and atomically append an eligible transfer.
+    """Run the pinned verifier and atomically append an eligible transfer.
 
-    The expected executable digest is a deployment trust pin and must not be
-    sourced from the request, sidecar output, or an untrusted agent.
+    Set sandbox_image_ref and expected_image_sha256 for rootless Podman execution.
+    Direct host execution is retained for development/CI compatibility only.
+    Both executable and image pins must come from trusted deployment config,
+    never from the request, sidecar output, or an untrusted agent.
     """
     if not isinstance(vector, Mapping) or vector.get("schema_version") != "cal-crt/2":
         raise CRTTransferRejected("INVALID_CRT_REQUEST_SCHEMA")
