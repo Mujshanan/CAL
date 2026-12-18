@@ -16,6 +16,8 @@ on:
       - "src/cal/__init__.py"
       - "tests/test_cal_crt_adapter.py"
       - "tests/test_cal_crt_sandbox.py"
+      - "tests/test_cal_crt_podman_integration.py"
+      - "tests/fixtures/crt-podman/**"
       - ".github/workflows/cal-crt-parity.yml"
   pull_request:
     paths:
@@ -103,3 +105,43 @@ jobs:
         env:
           CAL_CRT_VERIFIER_BINARY: ${{ github.workspace }}/cal-verify/rust/target/release/cal-verify
         run: python -m pytest tests/test_cal_crt_adapter.py -q
+
+  rootless-podman-integration:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install rootless Podman and CAL test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y podman
+          python -m pip install -e ".[dev]"
+      - name: Require rootless Podman and cgroup v2 resource controllers
+        run: |
+          podman info --format json > podman-info.json
+          python - <<'PY'
+          import json
+          info = json.load(open("podman-info.json", encoding="utf-8"))
+          host = info["host"]
+          assert host["security"]["rootless"] is True
+          assert host["cgroupVersion"] == "v2"
+          assert {"cpu", "memory", "pids"} <= set(host["cgroupControllers"])
+          PY
+      - name: Build isolated verifier fixture
+        run: |
+          podman build --pull=always -f tests/fixtures/crt-podman/Dockerfile -t localhost/cal-crt-podman-integration:ci .
+          digest="$(podman image inspect --format '{{.Digest}}' localhost/cal-crt-podman-integration:ci)"
+          test -n "$digest"
+          case "$digest" in sha256:*) ;; *) echo "Image digest unavailable: $digest"; exit 1;; esac
+          image_ref="localhost/cal-crt-podman-integration@${digest}"
+          binary_digest="$(podman run --rm --pull=never --entrypoint /usr/bin/sha256sum "$image_ref" /usr/local/bin/cal-verify | awk '{print $1}')"
+          test "${#binary_digest}" -eq 64
+          echo "CAL_CRT_TEST_IMAGE_REF=$image_ref" >> "$GITHUB_ENV"
+          echo "CAL_CRT_TEST_IMAGE_SHA256=${digest#sha256:}" >> "$GITHUB_ENV"
+          echo "CAL_CRT_TEST_BINARY_SHA256=$binary_digest" >> "$GITHUB_ENV"
+      - name: Exercise real rootless Podman enforcement
+        env:
+          CAL_CRT_PODMAN_INTEGRATION: "1"
+        run: python -m pytest tests/test_cal_crt_podman_integration.py -q -rs
