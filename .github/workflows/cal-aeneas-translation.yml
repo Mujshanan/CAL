@@ -52,7 +52,7 @@ jobs:
           nix build "github:AeneasVerif/charon/${CHARON_REV}#charon" --print-out-paths > "$RUNNER_TEMP/charon-store-path"
           CHARON_STORE_PATH="$(cat "$RUNNER_TEMP/charon-store-path")"
           test -x "$CHARON_STORE_PATH/bin/charon"
-          "$CHARON_STORE_PATH/bin/charon" --version
+          "$CHARON_STORE_PATH/bin/charon" --help >/dev/null
           printf 'CHARON_STORE_PATH=%s\n' "$CHARON_STORE_PATH" >> "$GITHUB_ENV"
 
       - name: Extract LLBC and translate to Lean
