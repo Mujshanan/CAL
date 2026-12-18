@@ -41,6 +41,7 @@ def test_pinned_rust_sidecar_commits_once_to_authoritative_cal_ledger(tmp_path):
             verifier_binary=binary,
             expected_binary_sha256=digest,
             ledger=ledger,
+            allow_host_execution=True,
         )
         assert result.event.event_type == "cal.crt.transfer.committed"
         assert result.event.payload["source_certificate_hash"] == vector["certificate"]["certificate_hash"]
@@ -54,6 +55,7 @@ def test_pinned_rust_sidecar_commits_once_to_authoritative_cal_ledger(tmp_path):
                 verifier_binary=binary,
                 expected_binary_sha256=digest,
                 ledger=ledger,
+            allow_host_execution=True,
             )
         assert len(ledger.replay()) == 1
         assert ledger.verify().valid
@@ -70,6 +72,7 @@ def test_rust_sidecar_abstention_never_appends_to_cal_ledger(tmp_path):
                 verifier_binary=binary,
                 expected_binary_sha256=digest,
                 ledger=ledger,
+            allow_host_execution=True,
             )
         assert ledger.replay() == ()
         assert ledger.verify().valid
@@ -84,6 +87,7 @@ def test_sidecar_binary_trust_pin_mismatch_fails_before_execution(tmp_path):
                 verifier_binary=binary,
                 expected_binary_sha256="0" * 64,
                 ledger=ledger,
+            allow_host_execution=True,
             )
         assert ledger.replay() == ()
 
@@ -114,6 +118,7 @@ def test_adapter_rejects_forged_decision_binding_even_if_sidecar_result_is_eligi
                 verifier_binary=binary,
                 expected_binary_sha256=digest,
                 ledger=ledger,
+            allow_host_execution=True,
             )
         assert ledger.replay() == ()
 
@@ -216,6 +221,19 @@ def test_sidecar_executes_pinned_inode_when_path_is_replaced(tmp_path):
     assert result == {}
     assert observed_digest == digest
     assert hashlib.sha256(binary.read_bytes()).hexdigest() != digest
+
+
+def test_adapter_refuses_unsandboxed_execution_by_default(tmp_path):
+    binary, digest = _sidecar()
+    with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
+        with pytest.raises(CRTTransferRejected, match="SANDBOX_REQUIRED_FOR_CRT_SIDECAR"):
+            verify_and_commit_crt_transfer(
+                _vector(),
+                verifier_binary=binary,
+                expected_binary_sha256=digest,
+                ledger=ledger,
+            )
+        assert ledger.replay() == ()
 
 def test_adapter_routes_to_podman_when_image_pin_is_configured(tmp_path, monkeypatch):
     from cal import crt_adapter
