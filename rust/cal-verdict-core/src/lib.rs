@@ -46,7 +46,9 @@ pub fn resolve_verdict(required_checks: &[&str], outcomes: &[CheckOutcome<'_>]) 
     while i < outcomes.len() {
         let mut j = i + 1;
         while j < outcomes.len() {
-            if outcomes[i].check_id == outcomes[j].check_id {
+            let left_id = outcomes[i].check_id;
+            let right_id = outcomes[j].check_id;
+            if left_id == right_id {
                 duplicate_outcome = true;
             }
             j += 1;
