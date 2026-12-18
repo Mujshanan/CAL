@@ -100,3 +100,15 @@ def test_image_digest_pin_is_exact(monkeypatch):
         crt_sandbox._assert_image_digest(
             "podman", "registry.example/cal:latest", "a" * 64,
         )
+
+def test_effective_policy_rejects_unapproved_mount(monkeypatch):
+    payload = _inspect_payload()
+    payload[0]["Mounts"] = [
+        {"Type": "bind", "Source": "/home/runner", "Destination": "/workspace"}
+    ]
+    monkeypatch.setattr(
+        crt_sandbox, "_podman_json",
+        lambda *args, **kwargs: payload,
+    )
+    with pytest.raises(CRTSandboxRejected, match="SANDBOX_EFFECTIVE_POLICY_MISMATCH"):
+        crt_sandbox._inspect_container("podman", "a" * 64)
