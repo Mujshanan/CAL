@@ -112,3 +112,31 @@ def test_effective_policy_rejects_unapproved_mount(monkeypatch):
     )
     with pytest.raises(CRTSandboxRejected, match="SANDBOX_EFFECTIVE_POLICY_MISMATCH"):
         crt_sandbox._inspect_container("podman", "a" * 64)
+
+def test_rootless_preflight_requires_effective_resource_controllers(monkeypatch):
+    monkeypatch.setattr(
+        crt_sandbox, "_podman_json",
+        lambda *args, **kwargs: {
+            "host": {
+                "security": {"rootless": True},
+                "cgroupVersion": "v2",
+                "cgroupControllers": ["cpu", "memory", "pids"],
+            }
+        },
+    )
+    crt_sandbox._assert_rootless("podman")
+
+    monkeypatch.setattr(
+        crt_sandbox, "_podman_json",
+        lambda *args, **kwargs: {
+            "host": {
+                "security": {"rootless": True},
+                "cgroupVersion": "v1",
+                "cgroupControllers": ["cpu", "memory", "pids"],
+            }
+        },
+    )
+    with pytest.raises(
+        CRTSandboxRejected, match="PODMAN_RESOURCE_CONTROLLERS_UNAVAILABLE"
+    ):
+        crt_sandbox._assert_rootless("podman")
