@@ -64,10 +64,10 @@ def _assert_rootless(podman: str) -> None:
 
 def _assert_image_digest(podman: str, image_ref: str, expected_digest: str) -> None:
     if (
-        not isinstance(image_ref, str)
+        not _digest(expected_digest)
+        or not isinstance(image_ref, str)
         or "@sha256:" not in image_ref
         or not image_ref.endswith("@sha256:" + expected_digest)
-        or not _digest(expected_digest)
     ):
         raise CRTSandboxRejected("SANDBOX_IMAGE_PIN_INVALID")
     try:
@@ -294,6 +294,10 @@ def run_rootless_podman_verifier(
         raise CRTSandboxRejected("SANDBOX_LIMIT_INVALID")
     if not isinstance(vector, Mapping):
         raise CRTSandboxRejected("INVALID_CRT_REQUEST_SCHEMA")
+    if not _digest(expected_binary_sha256):
+        raise CRTSandboxRejected("VERIFIER_BINARY_TRUST_PIN_INVALID")
+    if not _digest(expected_image_sha256):
+        raise CRTSandboxRejected("SANDBOX_IMAGE_PIN_INVALID")
     try:
         request = json.dumps(
             dict(vector), sort_keys=True, separators=(",", ":"),
