@@ -1,6 +1,6 @@
 # CRT sidecar production isolation boundary
 
-**Status: deployment specification only — not enforced by the Python adapter.**
+**Status: rootless-Podman launcher implemented; real runtime enforcement and production acceptance remain unverified.**
 
 The adapter now has two explicit execution paths. The development path retains executable digest pinning, fd-pinned execution on Linux, request/response limits, timeout handling, process-group cleanup, and response/ledger binding checks; it requires the explicit `allow_host_execution=True` opt-in and is not a production boundary. The new `run_rootless_podman_verifier` path checks rootless Podman, verifies a digest-pinned local image and a separate executable digest, creates the container with the required restrictions, and inspects effective container settings before starting the verifier. The adapter selects this path when `sandbox_image_ref` and `expected_image_sha256` are supplied.
 
