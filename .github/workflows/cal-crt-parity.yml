@@ -10,10 +10,12 @@ on:
       - "cal-verify/tests/**"
       - "cal-verify/vectors/**"
       - "src/cal/crt_adapter.py"
+      - "src/cal/crt_sandbox.py"
       - "src/cal/ledger.py"
       - "src/cal/contracts.py"
       - "src/cal/__init__.py"
       - "tests/test_cal_crt_adapter.py"
+      - "tests/test_cal_crt_sandbox.py"
       - ".github/workflows/cal-crt-parity.yml"
   pull_request:
     paths:
