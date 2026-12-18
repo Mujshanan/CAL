@@ -274,3 +274,25 @@ def test_adapter_routes_to_podman_when_image_pin_is_configured(tmp_path, monkeyp
         assert called["expected_image_sha256"] == image_pin
         assert called["expected_binary_sha256"] == executable_pin
         assert ledger.verify().valid
+
+def test_sandbox_failure_never_falls_back_to_host_execution(tmp_path, monkeypatch):
+    from cal.crt_sandbox import CRTSandboxRejected
+
+    def unavailable(*args, **kwargs):
+        raise CRTSandboxRejected("PODMAN_UNAVAILABLE")
+
+    monkeypatch.setattr("cal.crt_sandbox.run_rootless_podman_verifier", unavailable)
+    image_pin = "b" * 64
+    with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
+        with pytest.raises(CRTTransferRejected, match="PODMAN_UNAVAILABLE"):
+            verify_and_commit_crt_transfer(
+                _vector(),
+                verifier_binary="/should/not/be/executed",
+                expected_binary_sha256="a" * 64,
+                expected_image_sha256=image_pin,
+                sandbox_image_ref="registry.example/cal-verifier@sha256:" + image_pin,
+                ledger=ledger,
+                allow_host_execution=True,
+            )
+        assert ledger.replay() == ()
+        assert ledger.verify().valid
