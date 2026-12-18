@@ -63,6 +63,7 @@ def test_effective_container_policy_is_checked(monkeypatch):
     lambda h: h.update(Memory=0),
     lambda h: h.update(NanoCpus=0),
     lambda h: h.update(Binds=["/:/host"]),
+    lambda h: h.update(SecurityOpt=["no-new-privileges", "seccomp=unconfined"]),
     lambda h: h.update(Tmpfs={}),
 ])
 def test_effective_policy_mismatch_fails_closed(monkeypatch, mutate):
