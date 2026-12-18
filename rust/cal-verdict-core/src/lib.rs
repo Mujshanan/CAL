@@ -39,26 +39,38 @@ pub fn resolve_verdict(required_checks: &[&str], outcomes: &[CheckOutcome<'_>]) 
         return Verdict::Abstain;
     }
 
+    // Accumulate conditions rather than returning from nested loops. This
+    // keeps the function within the current Aeneas translation subset.
+    let mut duplicate_outcome = false;
     let mut i = 0;
     while i < outcomes.len() {
         let mut j = i + 1;
         while j < outcomes.len() {
             if outcomes[i].check_id == outcomes[j].check_id {
-                return Verdict::Abstain;
+                duplicate_outcome = true;
             }
             j += 1;
         }
         i += 1;
     }
+    if duplicate_outcome {
+        return Verdict::Abstain;
+    }
 
+    let mut unexpected_outcome = false;
     i = 0;
     while i < outcomes.len() {
         if !required_checks.contains(&outcomes[i].check_id) {
-            return Verdict::Abstain;
+            unexpected_outcome = true;
         }
         i += 1;
     }
+    if unexpected_outcome {
+        return Verdict::Abstain;
+    }
 
+    let mut missing_required = false;
+    let mut has_indeterminate = false;
     let mut has_violation = false;
     for required in required_checks {
         let mut found = false;
@@ -69,17 +81,19 @@ pub fn resolve_verdict(required_checks: &[&str], outcomes: &[CheckOutcome<'_>]) 
                     CheckStatus::Ok => {}
                     CheckStatus::Violated => has_violation = true,
                     CheckStatus::Indeterminate | CheckStatus::Unknown => {
-                        return Verdict::Abstain;
+                        has_indeterminate = true;
                     }
                 }
             }
         }
         if !found {
-            return Verdict::Abstain;
+            missing_required = true;
         }
     }
 
-    if has_violation {
+    if missing_required || has_indeterminate {
+        Verdict::Abstain
+    } else if has_violation {
         Verdict::Fail
     } else {
         Verdict::Pass
