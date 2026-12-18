@@ -216,3 +216,43 @@ def test_sidecar_executes_pinned_inode_when_path_is_replaced(tmp_path):
     assert result == {}
     assert observed_digest == digest
     assert hashlib.sha256(binary.read_bytes()).hexdigest() != digest
+
+def test_adapter_routes_to_podman_when_image_pin_is_configured(tmp_path, monkeypatch):
+    from cal import crt_adapter
+
+    vector = _vector()
+    executable_pin = "a" * 64
+    image_pin = "b" * 64
+    called = {}
+
+    def fake_sandbox(request, **kwargs):
+        called["request"] = request
+        called.update(kwargs)
+        return (
+            {
+                "eligibility": "ELIGIBLE_FOR_LEDGER_COMMIT",
+                "reason": "ELIGIBLE",
+                "remaining_slack_units": 75,
+                "decision_hash": vector["decision"]["decision_hash"],
+            },
+            executable_pin,
+        )
+
+    monkeypatch.setattr(
+        "cal.crt_sandbox.run_rootless_podman_verifier",
+        fake_sandbox,
+    )
+    with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
+        committed = verify_and_commit_crt_transfer(
+            vector,
+            verifier_binary=None,
+            expected_binary_sha256=executable_pin,
+            expected_image_sha256=image_pin,
+            sandbox_image_ref="registry.example/cal-verifier@sha256:" + image_pin,
+            ledger=ledger,
+        )
+        assert committed.event.event_type == "cal.crt.transfer.committed"
+        assert called["image_ref"].endswith(image_pin)
+        assert called["expected_image_sha256"] == image_pin
+        assert called["expected_binary_sha256"] == executable_pin
+        assert ledger.verify().valid
