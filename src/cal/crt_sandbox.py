@@ -116,6 +116,14 @@ def _inspect_container(podman: str, container_id: str) -> None:
         host = item["HostConfig"]
         config = item["Config"]
         mounts = item.get("Mounts", [])
+        allowed_runtime_mounts = {
+            "/etc/hosts", "/etc/hostname", "/etc/resolv.conf", "/dev/shm", "/tmp"
+        }
+        runtime_mounts_only = isinstance(mounts, list) and all(
+            isinstance(mount, dict)
+            and mount.get("Destination") in allowed_runtime_mounts
+            for mount in mounts
+        )
         cap_drop = {str(x).upper() for x in host["CapDrop"]}
         security = {str(x).lower() for x in host["SecurityOpt"]}
         tmpfs = host["Tmpfs"]
@@ -151,7 +159,8 @@ def _inspect_container(podman: str, container_id: str) -> None:
                 ("fsize", 16777216, 16777216),
             }
             and not host.get("Binds")
-            and not mounts
+            and not host.get("Mounts")
+            and runtime_mounts_only
         )
     except (KeyError, TypeError, AttributeError) as exc:
         raise CRTSandboxRejected("SANDBOX_EFFECTIVE_POLICY_UNAVAILABLE") from exc
