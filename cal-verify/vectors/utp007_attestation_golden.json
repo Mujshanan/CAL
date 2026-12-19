@@ -1,0 +1,564 @@
+{
+  "schema": "cal-utp007-attestation-conformance/1",
+  "specification": "UTP-007/UTP-008",
+  "status": "executable-decision-fixtures; runtime parity pending",
+  "decision_vocabulary": [
+    "ACCEPT",
+    "REJECT",
+    "ABSTAIN"
+  ],
+  "vectors": [
+    {
+      "id": "UTP007-POS-001",
+      "description": "valid baseline",
+      "input": {
+        "parse_state": "valid",
+        "protocol_match": true,
+        "schema_match": true,
+        "project_match": true,
+        "revision_match": true,
+        "dependency_match": true,
+        "claim_allowed": true,
+        "signer_status": "trusted",
+        "canonical_payload_valid": true,
+        "signature_state": "valid",
+        "signature_valid": true,
+        "nonce_state": "fresh",
+        "verdict": "PASS"
+      },
+      "expected": {
+        "decision": "ACCEPT",
+        "reason_code": "ok"
+      }
+    },
+    {
+      "id": "UTP007-SER-001",
+      "description": "malformed serialization",
+      "input": {
+        "parse_state": "malformed",
+        "protocol_match": true,
+        "schema_match": true,
+        "project_match": true,
+        "revision_match": true,
+        "dependency_match": true,
+        "claim_allowed": true,
+        "signer_status": "trusted",
+        "canonical_payload_valid": true,
+        "signature_state": "valid",
+        "signature_valid": true,
+        "nonce_state": "fresh",
+        "verdict": "PASS"
+      },
+      "expected": {
+        "decision": "REJECT",
+        "reason_code": "parse.malformed"
+      }
+    },
+    {
+      "id": "UTP007-SER-002",
+      "description": "duplicate-key ambiguity",
+      "input": {
+        "parse_state": "ambiguous",
+        "protocol_match": true,
+        "schema_match": true,
+        "project_match": true,
+        "revision_match": true,
+        "dependency_match": true,
+        "claim_allowed": true,
+        "signer_status": "trusted",
+        "canonical_payload_valid": true,
+        "signature_state": "valid",
+        "signature_valid": true,
+        "nonce_state": "fresh",
+        "verdict": "PASS"
+      },
+      "expected": {
+        "decision": "REJECT",
+        "reason_code": "parse.ambiguous"
+      }
+    },
+    {
+      "id": "UTP007-SER-003",
+      "description": "parser unavailable",
+      "input": {
+        "parse_state": "unavailable",
+        "protocol_match": true,
+        "schema_match": true,
+        "project_match": true,
+        "revision_match": true,
+        "dependency_match": true,
+        "claim_allowed": true,
+        "signer_status": "trusted",
+        "canonical_payload_valid": true,
+        "signature_state": "valid",
+        "signature_valid": true,
+        "nonce_state": "fresh",
+        "verdict": "PASS"
+      },
+      "expected": {
+        "decision": "ABSTAIN",
+        "reason_code": "parse.unavailable"
+      }
+    },
+    {
+      "id": "UTP007-VER-001",
+      "description": "unknown protocol",
+      "input": {
+        "parse_state": "valid",
+        "protocol_match": false,
+        "schema_match": true,
+        "project_match": true,
+        "revision_match": true,
+        "dependency_match": true,
+        "claim_allowed": true,
+        "signer_status": "trusted",
+        "canonical_payload_valid": true,
+        "signature_state": "valid",
+        "signature_valid": true,
+        "nonce_state": "fresh",
+        "verdict": "PASS"
+      },
+      "expected": {
+        "decision": "REJECT",
+        "reason_code": "protocol.mismatch"
+      }
+    },
+    {
+      "id": "UTP007-VER-002",
+      "description": "unsupported schema",
+      "input": {
+        "parse_state": "valid",
+        "protocol_match": true,
+        "schema_match": false,
+        "project_match": true,
+        "revision_match": true,
+        "dependency_match": true,
+        "claim_allowed": true,
+        "signer_status": "trusted",
+        "canonical_payload_valid": true,
+        "signature_state": "valid",
+        "signature_valid": true,
+        "nonce_state": "fresh",
+        "verdict": "PASS"
+      },
+      "expected": {
+        "decision": "REJECT",
+        "reason_code": "schema.mismatch"
+      }
+    },
+    {
+      "id": "UTP007-SIG-001",
+      "description": "untrusted signer",
+      "input": {
+        "parse_state": "valid",
+        "protocol_match": true,
+        "schema_match": true,
+        "project_match": true,
+        "revision_match": true,
+        "dependency_match": true,
+        "claim_allowed": true,
+        "signer_status": "untrusted",
+        "canonical_payload_valid": true,
+        "signature_state": "valid",
+        "signature_valid": true,
+        "nonce_state": "fresh",
+        "verdict": "PASS"
+      },
+      "expected": {
+        "decision": "REJECT",
+        "reason_code": "signer.untrusted"
+      }
+    },
+    {
+      "id": "UTP007-SIG-002",
+      "description": "revoked signer",
+      "input": {
+        "parse_state": "valid",
+        "protocol_match": true,
+        "schema_match": true,
+        "project_match": true,
+        "revision_match": true,
+        "dependency_match": true,
+        "claim_allowed": true,
+        "signer_status": "revoked",
+        "canonical_payload_valid": true,
+        "signature_state": "valid",
+        "signature_valid": true,
+        "nonce_state": "fresh",
+        "verdict": "PASS"
+      },
+      "expected": {
+        "decision": "REJECT",
+        "reason_code": "signer.revoked"
+      }
+    },
+    {
+      "id": "UTP007-SIG-003",
+      "description": "trust service unavailable",
+      "input": {
+        "parse_state": "valid",
+        "protocol_match": true,
+        "schema_match": true,
+        "project_match": true,
+        "revision_match": true,
+        "dependency_match": true,
+        "claim_allowed": true,
+        "signer_status": "unavailable",
+        "canonical_payload_valid": true,
+        "signature_state": "valid",
+        "signature_valid": true,
+        "nonce_state": "fresh",
+        "verdict": "PASS"
+      },
+      "expected": {
+        "decision": "ABSTAIN",
+        "reason_code": "signer.unavailable"
+      }
+    },
+    {
+      "id": "UTP007-SIG-004",
+      "description": "invalid signature",
+      "input": {
+        "parse_state": "valid",
+        "protocol_match": true,
+        "schema_match": true,
+        "project_match": true,
+        "revision_match": true,
+        "dependency_match": true,
+        "claim_allowed": true,
+        "signer_status": "trusted",
+        "canonical_payload_valid": true,
+        "signature_state": "valid",
+        "signature_valid": false,
+        "nonce_state": "fresh",
+        "verdict": "PASS"
+      },
+      "expected": {
+        "decision": "REJECT",
+        "reason_code": "signature.invalid"
+      }
+    },
+    {
+      "id": "UTP007-SIG-005",
+      "description": "canonical payload invalid",
+      "input": {
+        "parse_state": "valid",
+        "protocol_match": true,
+        "schema_match": true,
+        "project_match": true,
+        "revision_match": true,
+        "dependency_match": true,
+        "claim_allowed": true,
+        "signer_status": "trusted",
+        "canonical_payload_valid": false,
+        "signature_state": "valid",
+        "signature_valid": true,
+        "nonce_state": "fresh",
+        "verdict": "PASS"
+      },
+      "expected": {
+        "decision": "REJECT",
+        "reason_code": "payload.noncanonical"
+      }
+    },
+    {
+      "id": "UTP007-REP-001",
+      "description": "nonce replay",
+      "input": {
+        "parse_state": "valid",
+        "protocol_match": true,
+        "schema_match": true,
+        "project_match": true,
+        "revision_match": true,
+        "dependency_match": true,
+        "claim_allowed": true,
+        "signer_status": "trusted",
+        "canonical_payload_valid": true,
+        "signature_state": "valid",
+        "signature_valid": true,
+        "nonce_state": "replayed",
+        "verdict": "PASS"
+      },
+      "expected": {
+        "decision": "REJECT",
+        "reason_code": "nonce.replayed"
+      }
+    },
+    {
+      "id": "UTP007-REP-002",
+      "description": "nonce store unavailable",
+      "input": {
+        "parse_state": "valid",
+        "protocol_match": true,
+        "schema_match": true,
+        "project_match": true,
+        "revision_match": true,
+        "dependency_match": true,
+        "claim_allowed": true,
+        "signer_status": "trusted",
+        "canonical_payload_valid": true,
+        "signature_state": "valid",
+        "signature_valid": true,
+        "nonce_state": "unavailable",
+        "verdict": "PASS"
+      },
+      "expected": {
+        "decision": "ABSTAIN",
+        "reason_code": "nonce.store_unavailable"
+      }
+    },
+    {
+      "id": "UTP007-REV-001",
+      "description": "cross-project evidence",
+      "input": {
+        "parse_state": "valid",
+        "protocol_match": true,
+        "schema_match": true,
+        "project_match": false,
+        "revision_match": true,
+        "dependency_match": true,
+        "claim_allowed": true,
+        "signer_status": "trusted",
+        "canonical_payload_valid": true,
+        "signature_state": "valid",
+        "signature_valid": true,
+        "nonce_state": "fresh",
+        "verdict": "PASS"
+      },
+      "expected": {
+        "decision": "REJECT",
+        "reason_code": "revision.project_mismatch"
+      }
+    },
+    {
+      "id": "UTP007-REV-002",
+      "description": "stale revision",
+      "input": {
+        "parse_state": "valid",
+        "protocol_match": true,
+        "schema_match": true,
+        "project_match": true,
+        "revision_match": false,
+        "dependency_match": true,
+        "claim_allowed": true,
+        "signer_status": "trusted",
+        "canonical_payload_valid": true,
+        "signature_state": "valid",
+        "signature_valid": true,
+        "nonce_state": "fresh",
+        "verdict": "PASS"
+      },
+      "expected": {
+        "decision": "REJECT",
+        "reason_code": "revision.mismatch"
+      }
+    },
+    {
+      "id": "UTP007-DEP-001",
+      "description": "dependency closure changed",
+      "input": {
+        "parse_state": "valid",
+        "protocol_match": true,
+        "schema_match": true,
+        "project_match": true,
+        "revision_match": true,
+        "dependency_match": false,
+        "claim_allowed": true,
+        "signer_status": "trusted",
+        "canonical_payload_valid": true,
+        "signature_state": "valid",
+        "signature_valid": true,
+        "nonce_state": "fresh",
+        "verdict": "PASS"
+      },
+      "expected": {
+        "decision": "REJECT",
+        "reason_code": "dependency.mismatch"
+      }
+    },
+    {
+      "id": "UTP007-CLM-001",
+      "description": "claim outside policy",
+      "input": {
+        "parse_state": "valid",
+        "protocol_match": true,
+        "schema_match": true,
+        "project_match": true,
+        "revision_match": true,
+        "dependency_match": true,
+        "claim_allowed": false,
+        "signer_status": "trusted",
+        "canonical_payload_valid": true,
+        "signature_state": "valid",
+        "signature_valid": true,
+        "nonce_state": "fresh",
+        "verdict": "PASS"
+      },
+      "expected": {
+        "decision": "REJECT",
+        "reason_code": "claim.out_of_scope"
+      }
+    },
+    {
+      "id": "UTP007-VRD-001",
+      "description": "FAIL attestation",
+      "input": {
+        "parse_state": "valid",
+        "protocol_match": true,
+        "schema_match": true,
+        "project_match": true,
+        "revision_match": true,
+        "dependency_match": true,
+        "claim_allowed": true,
+        "signer_status": "trusted",
+        "canonical_payload_valid": true,
+        "signature_state": "valid",
+        "signature_valid": true,
+        "nonce_state": "fresh",
+        "verdict": "FAIL"
+      },
+      "expected": {
+        "decision": "REJECT",
+        "reason_code": "verdict.nonpass"
+      }
+    },
+    {
+      "id": "UTP007-VRD-002",
+      "description": "ABSTAIN attestation",
+      "input": {
+        "parse_state": "valid",
+        "protocol_match": true,
+        "schema_match": true,
+        "project_match": true,
+        "revision_match": true,
+        "dependency_match": true,
+        "claim_allowed": true,
+        "signer_status": "trusted",
+        "canonical_payload_valid": true,
+        "signature_state": "valid",
+        "signature_valid": true,
+        "nonce_state": "fresh",
+        "verdict": "ABSTAIN"
+      },
+      "expected": {
+        "decision": "REJECT",
+        "reason_code": "verdict.nonpass"
+      }
+    },
+    {
+      "id": "UTP007-AVL-001",
+      "description": "signature verifier unavailable",
+      "input": {
+        "parse_state": "valid",
+        "protocol_match": true,
+        "schema_match": true,
+        "project_match": true,
+        "revision_match": true,
+        "dependency_match": true,
+        "claim_allowed": true,
+        "signer_status": "trusted",
+        "canonical_payload_valid": true,
+        "signature_state": "unavailable",
+        "signature_valid": true,
+        "nonce_state": "fresh",
+        "verdict": "PASS"
+      },
+      "expected": {
+        "decision": "ABSTAIN",
+        "reason_code": "signature.unavailable"
+      }
+    },
+    {
+      "id": "UTP007-PRE-001",
+      "description": "revision mismatch precedes nonce outage",
+      "input": {
+        "parse_state": "valid",
+        "protocol_match": true,
+        "schema_match": true,
+        "project_match": true,
+        "revision_match": false,
+        "dependency_match": true,
+        "claim_allowed": true,
+        "signer_status": "trusted",
+        "canonical_payload_valid": true,
+        "signature_state": "valid",
+        "signature_valid": true,
+        "nonce_state": "unavailable",
+        "verdict": "PASS"
+      },
+      "expected": {
+        "decision": "REJECT",
+        "reason_code": "revision.mismatch"
+      }
+    },
+    {
+      "id": "UTP007-PRE-002",
+      "description": "known invalid signature precedes nonce outage",
+      "input": {
+        "parse_state": "valid",
+        "protocol_match": true,
+        "schema_match": true,
+        "project_match": true,
+        "revision_match": true,
+        "dependency_match": true,
+        "claim_allowed": true,
+        "signer_status": "trusted",
+        "canonical_payload_valid": true,
+        "signature_state": "valid",
+        "signature_valid": false,
+        "nonce_state": "unavailable",
+        "verdict": "PASS"
+      },
+      "expected": {
+        "decision": "REJECT",
+        "reason_code": "signature.invalid"
+      }
+    },
+    {
+      "id": "UTP007-PRE-003",
+      "description": "parser unavailable precedes later checks",
+      "input": {
+        "parse_state": "unavailable",
+        "protocol_match": true,
+        "schema_match": true,
+        "project_match": true,
+        "revision_match": true,
+        "dependency_match": true,
+        "claim_allowed": true,
+        "signer_status": "trusted",
+        "canonical_payload_valid": true,
+        "signature_state": "valid",
+        "signature_valid": false,
+        "nonce_state": "fresh",
+        "verdict": "PASS"
+      },
+      "expected": {
+        "decision": "ABSTAIN",
+        "reason_code": "parse.unavailable"
+      }
+    },
+    {
+      "id": "UTP007-PRE-004",
+      "description": "revoked signer precedes signature outage",
+      "input": {
+        "parse_state": "valid",
+        "protocol_match": true,
+        "schema_match": true,
+        "project_match": true,
+        "revision_match": true,
+        "dependency_match": true,
+        "claim_allowed": true,
+        "signer_status": "revoked",
+        "canonical_payload_valid": true,
+        "signature_state": "unavailable",
+        "signature_valid": true,
+        "nonce_state": "fresh",
+        "verdict": "PASS"
+      },
+      "expected": {
+        "decision": "REJECT",
+        "reason_code": "signer.revoked"
+      }
+    }
+  ]
+}
