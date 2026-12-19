@@ -39,6 +39,6 @@ CAL-VERIFY-001 run #141 passed on code head `ad11db3e57c40ae1adef56eb88346e3d9bd
 ## Next adapter slices
 
 1. Resolve any raw-byte differential discrepancies and independently review the canonicalization profile.
-2. Ed25519 verification over the canonical payload bytes with a pinned trusted-key snapshot.
+2. Bind the signature-verification prototype in `docs/formal/UTP-010B-ED25519-SIGNATURE-VERIFICATION.md` to an authenticated, pinned trust snapshot with signer authorization and revocation.
 3. Expected immutable revision and dependency-closure binding.
 4. Durable atomic nonce reservation with concurrency and crash-recovery tests.
