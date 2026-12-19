@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Mujshanan/CAL/blob/main/docs/integrations/gatts-cap-cal-v1.schema.json",
+  "title": "GATTS-CAP-CAL Protocol v1 envelopes",
+  "$defs": {
+    "proofRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol_version", "task_id", "claim_id", "claim_version", "formalization_id", "formalization_digest", "resource_budget"],
+      "properties": {
+        "protocol_version": {"const": "1.0"},
+        "task_id": {"type": "string", "minLength": 1},
+        "claim_id": {"type": "string", "minLength": 1},
+        "claim_version": {"type": "string", "minLength": 1},
+        "formalization_id": {"type": "string", "minLength": 1},
+        "formalization_digest": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+        "resource_budget": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["wall_time_ms"],
+          "properties": {
+            "wall_time_ms": {"type": "integer", "minimum": 1},
+            "memory_bytes": {"type": "integer", "minimum": 1},
+            "cpu_seconds": {"type": "integer", "minimum": 1}
+          }
+        }
+      }
+    },
+    "proofResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol_version", "task_id", "claim_id", "claim_version", "formalization_digest", "status", "producer"],
+      "properties": {
+        "protocol_version": {"const": "1.0"},
+        "task_id": {"type": "string", "minLength": 1},
+        "claim_id": {"type": "string", "minLength": 1},
+        "claim_version": {"type": "string", "minLength": 1},
+        "formalization_digest": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+        "status": {"enum": ["PROVED", "NOT_ESTABLISHED", "UNSUPPORTED"]},
+        "proof_artifact_digest": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+        "checker_report_digest": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+        "lean_version": {"type": "string"},
+        "assumptions": {"type": "array", "items": {"type": "string"}},
+        "reason_codes": {"type": "array", "items": {"type": "string"}},
+        "producer": {"type": "string", "minLength": 1}
+      }
+    },
+    "evidenceBundle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol_version", "bundle_id", "claim_id", "claim_version", "formalization_digest", "evidence_items", "policy_id", "policy_version"],
+      "properties": {
+        "protocol_version": {"const": "1.0"},
+        "bundle_id": {"type": "string", "minLength": 1},
+        "claim_id": {"type": "string", "minLength": 1},
+        "claim_version": {"type": "string", "minLength": 1},
+        "formalization_digest": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+        "evidence_items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "digest", "producer"],
+            "properties": {
+              "kind": {"type": "string", "minLength": 1},
+              "digest": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+              "producer": {"type": "string", "minLength": 1},
+              "created_at": {"type": "string", "format": "date-time"},
+              "locator": {"type": "string"}
+            }
+          }
+        },
+        "policy_id": {"type": "string", "minLength": 1},
+        "policy_version": {"type": "string", "minLength": 1}
+      }
+    },
+    "calDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol_version", "bundle_id", "verdict", "policy_id", "policy_version", "reason_codes"],
+      "properties": {
+        "protocol_version": {"const": "1.0"},
+        "bundle_id": {"type": "string", "minLength": 1},
+        "verdict": {"enum": ["PASS", "FAIL", "ABSTAIN"]},
+        "policy_id": {"type": "string", "minLength": 1},
+        "policy_version": {"type": "string", "minLength": 1},
+        "evidence_set_digest": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+        "reason_codes": {"type": "array", "items": {"type": "string"}},
+        "decided_at": {"type": "string", "format": "date-time"}
+      }
+    }
+  }
+}
