@@ -1,0 +1,10 @@
+[package]
+name = "cal-verdict-core"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+license = "Apache-2.0"
+description = "Pure deterministic CAL verdict and mandatory-check admission kernel"
+
+[lib]
+path = "src/lib.rs"
