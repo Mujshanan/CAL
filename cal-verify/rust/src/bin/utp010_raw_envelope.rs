@@ -1,5 +1,6 @@
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use ed25519_dalek::{Signature, VerifyingKey};
 use serde::de::{self, MapAccess, SeqAccess, Visitor};
 use serde::Deserialize;
 use serde_json::{Map, Number, Value};
@@ -325,15 +326,28 @@ fn main() {
     };
     match parse_error(&raw) {
         Ok((canonical, signature, key_id)) => {
-            println!(
-                "{}",
-                serde_json::json!({
-                    "ok": true,
-                    "canonical_payload_b64": STANDARD.encode(canonical),
-                    "signature_b64": STANDARD.encode(signature),
-                    "key_id": key_id
-                })
-            );
+            let mut output = serde_json::json!({
+                "ok": true,
+                "canonical_payload_b64": STANDARD.encode(&canonical),
+                "signature_b64": STANDARD.encode(&signature),
+                "key_id": key_id
+            });
+            if let Some(public_key_b64) = parsed.get("trusted_public_key_b64").and_then(Value::as_str) {
+                let verification = STANDARD
+                    .decode(public_key_b64)
+                    .ok()
+                    .filter(|bytes| bytes.len() == 32)
+                    .and_then(|bytes| {
+                        let key_bytes: [u8; 32] = bytes.try_into().ok()?;
+                        let key = VerifyingKey::from_bytes(&key_bytes).ok()?;
+                        let sig = Signature::from_slice(&signature).ok()?;
+                        Some(key.verify_strict(&canonical, &sig).is_ok())
+                    });
+                output["signature_valid"] = verification
+                    .map(Value::Bool)
+                    .unwrap_or(Value::Null);
+            }
+            println!("{}", output);
         }
         Err(reason_code) => println!("{}", serde_json::json!({"ok": false, "reason_code": reason_code})),
     }
