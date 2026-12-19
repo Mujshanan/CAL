@@ -201,7 +201,7 @@ def _create_and_run(
                 create,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
                 check=False,
                 timeout=10,
                 env=os.environ.copy(),
@@ -209,7 +209,11 @@ def _create_and_run(
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise CRTSandboxRejected("SANDBOX_CONTAINER_CREATE_FAILED") from exc
         if created.returncode != 0:
-            raise CRTSandboxRejected("SANDBOX_CONTAINER_CREATE_FAILED")
+            # Keep the public rejection code stable while retaining a bounded
+            # diagnostic cause for CI and controlled operator logs.
+            diagnostic = (created.stderr or b"")[:2048].decode("utf-8", errors="replace")
+            cause = RuntimeError(diagnostic or "Podman create returned non-zero")
+            raise CRTSandboxRejected("SANDBOX_CONTAINER_CREATE_FAILED") from cause
         try:
             container_id = Path(cidfile).read_text(encoding="ascii").strip()
         except (OSError, UnicodeError) as exc:
