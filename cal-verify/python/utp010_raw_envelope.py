@@ -157,13 +157,16 @@ def parse_raw_envelope(raw: bytes) -> ParsedEnvelope:
     if len(signature) != 64:
         raise EnvelopeError("parse.signature_length")
 
-    canonical = json.dumps(
-        payload,
-        sort_keys=True,
-        separators=(",", ":"),
-        ensure_ascii=False,
-        allow_nan=False,
-    ).encode("utf-8")
+    try:
+        canonical = json.dumps(
+            payload,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
+        ).encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise EnvelopeError("parse.invalid_unicode_scalar") from exc
     return ParsedEnvelope(
         payload=payload,
         canonical_payload=canonical,
