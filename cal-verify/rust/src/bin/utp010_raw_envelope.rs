@@ -53,23 +53,23 @@ impl<'de> Deserialize<'de> for StrictValue {
                 formatter.write_str("JSON without duplicate keys or floating-point numbers")
             }
 
-            fn visit_unit<E>(self) -> Result<Self::Value, E> {
+            fn visit_unit<E>(self) -> Result<Self::Value, E> where E: de::Error {
                 Ok(StrictValue::Null)
             }
 
-            fn visit_none<E>(self) -> Result<Self::Value, E> {
+            fn visit_none<E>(self) -> Result<Self::Value, E> where E: de::Error {
                 Ok(StrictValue::Null)
             }
 
-            fn visit_bool<E>(self, value: bool) -> Result<Self::Value, E> {
+            fn visit_bool<E>(self, value: bool) -> Result<Self::Value, E> where E: de::Error {
                 Ok(StrictValue::Bool(value))
             }
 
-            fn visit_i64<E>(self, value: i64) -> Result<Self::Value, E> {
+            fn visit_i64<E>(self, value: i64) -> Result<Self::Value, E> where E: de::Error {
                 Ok(StrictValue::Number(Number::from(value)))
             }
 
-            fn visit_u64<E>(self, value: u64) -> Result<Self::Value, E> {
+            fn visit_u64<E>(self, value: u64) -> Result<Self::Value, E> where E: de::Error {
                 Ok(StrictValue::Number(Number::from(value)))
             }
 
@@ -87,7 +87,7 @@ impl<'de> Deserialize<'de> for StrictValue {
                 Ok(StrictValue::String(value.to_owned()))
             }
 
-            fn visit_string<E>(self, value: String) -> Result<Self::Value, E> {
+            fn visit_string<E>(self, value: String) -> Result<Self::Value, E> where E: de::Error {
                 Ok(StrictValue::String(value))
             }
 
@@ -152,6 +152,8 @@ fn parse_error(raw: &[u8]) -> Result<(Vec<u8>, Vec<u8>, String), String> {
             "parse.duplicate_key".to_string()
         } else if message.contains("float_not_allowed") {
             "parse.float_not_allowed".to_string()
+        } else if message.contains("surrogate") {
+            "parse.invalid_unicode_scalar".to_string()
         } else {
             "parse.malformed_json".to_string()
         }
