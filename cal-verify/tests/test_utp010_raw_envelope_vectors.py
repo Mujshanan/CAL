@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 from utp010_raw_envelope import EnvelopeError, parse_raw_envelope
+from utp010_signature import verify_ed25519
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -36,5 +37,9 @@ def test_utp010_shared_raw_envelope_vectors():
             actual = {"ok": False, "reason_code": exc.reason_code}
         if expected.get("ok"):
             assert actual.get("ok") is True, vector["id"]
+            if "signature_valid" in expected:
+                assert verify_ed25519(
+                    parsed, vector["trusted_public_key_b64"]
+                ) is expected["signature_valid"], vector["id"]
         else:
             assert actual == expected, vector["id"]
