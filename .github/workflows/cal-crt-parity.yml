@@ -131,6 +131,10 @@ jobs:
           assert host["cgroupVersion"] == "v2"
           assert {"cpu", "memory", "pids"} <= set(host["cgroupControllers"])
           PY
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Build release verifier for sandbox image
+        run: cargo build --release --manifest-path cal-verify/rust/Cargo.toml
       - name: Build isolated verifier fixture
         run: |
           podman build --pull=always -f tests/fixtures/crt-podman/Dockerfile -t localhost/cal-crt-podman-integration:ci .
