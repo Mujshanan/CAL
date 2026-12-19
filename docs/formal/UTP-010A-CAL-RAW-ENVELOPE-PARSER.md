@@ -11,7 +11,7 @@ The prototype defines:
 - Floating-point and non-standard numeric constants rejected; integer-only JSON profile.
 - Exact envelope fields: `payload`, `signature`.
 - Exact signature fields: `algorithm`, `key_id`, `value`.
-- Exact payload field allowlist implemented in `cal-verify/python/utp010_raw_envelope.py`.
+- Exact payload field allowlist implemented in `cal-verify/python/utp010_raw_envelope.py` and independently in `cal-verify/rust/src/bin/utp010_raw_envelope.rs`.
 - Protocol: `cal-attestation/1`.
 - Schema: `cal-attestation-envelope/1`.
 - Canonicalization profile: `cal-json-v1`.
@@ -30,9 +30,15 @@ The prototype defines:
 
 A parser success is never an admission success. The all-zero signature in parser tests is deliberately a shape-valid placeholder and is not cryptographically valid.
 
+## Cross-language conformance
+
+The shared raw-byte catalogue is `cal-verify/vectors/utp010_raw_envelope_golden.json` (13 cases). Python tests consume the catalogue; `cal-verify/python/run_utp010_raw_envelope_vectors.py` compares the Python and Rust parser outputs, including canonical payload bytes, signature bytes, key ID and stable rejection reason. CAL-VERIFY-001 invokes this differential runner after the Rust release build.
+
+The differential result is pending CI on the current PR head. Do not infer parity from the earlier UTP-007 normalized-fact vectors.
+
 ## Next adapter slices
 
-1. Cross-language Rust implementation of the exact byte profile and shared malformed-input fixtures.
+1. Resolve any raw-byte differential discrepancies and independently review the canonicalization profile.
 2. Ed25519 verification over the canonical payload bytes with a pinned trusted-key snapshot.
 3. Expected immutable revision and dependency-closure binding.
 4. Durable atomic nonce reservation with concurrency and crash-recovery tests.
