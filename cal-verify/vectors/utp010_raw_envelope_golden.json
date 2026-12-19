@@ -1,0 +1,108 @@
+{
+  "schema": "cal-utp010-raw-envelope-v1",
+  "vectors": [
+    {
+      "id": "valid",
+      "raw_text": "{\"payload\":{\"protocol_version\":\"cal-attestation/1\",\"schema_version\":\"cal-attestation-envelope/1\",\"canonicalization_profile\":\"cal-json-v1\",\"issuer\":\"test-issuer\",\"audience\":\"test-project\",\"project_id\":\"project-1\",\"revision_id\":\"revision-1\",\"model_digest\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"input_digest\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"dependency_digests\":[\"3333333333333333333333333333333333333333333333333333333333333333\",\"4444444444444444444444444444444444444444444444444444444444444444\"],\"claim_id\":\"cal.structural-check\",\"verdict\":\"PASS\",\"signer_id\":\"signer-1\",\"key_id\":\"key-1\",\"nonce\":\"nonce-1\"},\"signature\":{\"algorithm\":\"Ed25519\",\"key_id\":\"key-1\",\"value\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\"}}",
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "id": "duplicate_top_level",
+      "raw_text": "{\"payload\":{},\"payload\":{},\"signature\":{}}",
+      "expected": {
+        "ok": false,
+        "reason_code": "parse.duplicate_key"
+      }
+    },
+    {
+      "id": "duplicate_nested",
+      "raw_text": "{\"payload\":{\"x\":1,\"x\":2},\"signature\":{}}",
+      "expected": {
+        "ok": false,
+        "reason_code": "parse.duplicate_key"
+      }
+    },
+    {
+      "id": "bom",
+      "raw_b64": "77u/e30=",
+      "expected": {
+        "ok": false,
+        "reason_code": "parse.bom_forbidden"
+      }
+    },
+    {
+      "id": "invalid_utf8",
+      "raw_b64": "//8=",
+      "expected": {
+        "ok": false,
+        "reason_code": "parse.invalid_utf8"
+      }
+    },
+    {
+      "id": "float",
+      "raw_text": "{\"payload\":{\"protocol_version\":\"cal-attestation/1\",\"schema_version\":\"cal-attestation-envelope/1\",\"canonicalization_profile\":\"cal-json-v1\",\"issuer\":\"test-issuer\",\"float_probe\":1.5,\"audience\":\"test-project\",\"project_id\":\"project-1\",\"revision_id\":\"revision-1\",\"model_digest\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"input_digest\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"dependency_digests\":[\"3333333333333333333333333333333333333333333333333333333333333333\",\"4444444444444444444444444444444444444444444444444444444444444444\"],\"claim_id\":\"cal.structural-check\",\"verdict\":\"PASS\",\"signer_id\":\"signer-1\",\"key_id\":\"key-1\",\"nonce\":\"nonce-1\"},\"signature\":{\"algorithm\":\"Ed25519\",\"key_id\":\"key-1\",\"value\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\"}}",
+      "expected": {
+        "ok": false,
+        "reason_code": "parse.float_not_allowed"
+      }
+    },
+    {
+      "id": "unknown_payload_field",
+      "raw_text": "{\"payload\":{\"protocol_version\":\"cal-attestation/1\",\"schema_version\":\"cal-attestation-envelope/1\",\"canonicalization_profile\":\"cal-json-v1\",\"issuer\":\"test-issuer\",\"audience\":\"test-project\",\"project_id\":\"project-1\",\"revision_id\":\"revision-1\",\"model_digest\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"input_digest\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"dependency_digests\":[\"3333333333333333333333333333333333333333333333333333333333333333\",\"4444444444444444444444444444444444444444444444444444444444444444\"],\"claim_id\":\"cal.structural-check\",\"verdict\":\"PASS\",\"signer_id\":\"signer-1\",\"key_id\":\"key-1\",\"nonce\":\"nonce-1\",\"unexpected\":\"no\"},\"signature\":{\"algorithm\":\"Ed25519\",\"key_id\":\"key-1\",\"value\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\"}}",
+      "expected": {
+        "ok": false,
+        "reason_code": "parse.payload_fields"
+      }
+    },
+    {
+      "id": "unsorted_dependencies",
+      "raw_text": "{\"payload\":{\"protocol_version\":\"cal-attestation/1\",\"schema_version\":\"cal-attestation-envelope/1\",\"canonicalization_profile\":\"cal-json-v1\",\"issuer\":\"test-issuer\",\"audience\":\"test-project\",\"project_id\":\"project-1\",\"revision_id\":\"revision-1\",\"model_digest\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"input_digest\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"dependency_digests\":[\"4444444444444444444444444444444444444444444444444444444444444444\",\"3333333333333333333333333333333333333333333333333333333333333333\"],\"claim_id\":\"cal.structural-check\",\"verdict\":\"PASS\",\"signer_id\":\"signer-1\",\"key_id\":\"key-1\",\"nonce\":\"nonce-1\"},\"signature\":{\"algorithm\":\"Ed25519\",\"key_id\":\"key-1\",\"value\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\"}}",
+      "expected": {
+        "ok": false,
+        "reason_code": "parse.dependencies_not_canonical"
+      }
+    },
+    {
+      "id": "unsupported_algorithm",
+      "raw_text": "{\"payload\":{\"protocol_version\":\"cal-attestation/1\",\"schema_version\":\"cal-attestation-envelope/1\",\"canonicalization_profile\":\"cal-json-v1\",\"issuer\":\"test-issuer\",\"audience\":\"test-project\",\"project_id\":\"project-1\",\"revision_id\":\"revision-1\",\"model_digest\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"input_digest\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"dependency_digests\":[\"3333333333333333333333333333333333333333333333333333333333333333\",\"4444444444444444444444444444444444444444444444444444444444444444\"],\"claim_id\":\"cal.structural-check\",\"verdict\":\"PASS\",\"signer_id\":\"signer-1\",\"key_id\":\"key-1\",\"nonce\":\"nonce-1\"},\"signature\":{\"algorithm\":\"RSA-PSS\",\"key_id\":\"key-1\",\"value\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\"}}",
+      "expected": {
+        "ok": false,
+        "reason_code": "parse.signature_algorithm_unsupported"
+      }
+    },
+    {
+      "id": "signature_key_mismatch",
+      "raw_text": "{\"payload\":{\"protocol_version\":\"cal-attestation/1\",\"schema_version\":\"cal-attestation-envelope/1\",\"canonicalization_profile\":\"cal-json-v1\",\"issuer\":\"test-issuer\",\"audience\":\"test-project\",\"project_id\":\"project-1\",\"revision_id\":\"revision-1\",\"model_digest\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"input_digest\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"dependency_digests\":[\"3333333333333333333333333333333333333333333333333333333333333333\",\"4444444444444444444444444444444444444444444444444444444444444444\"],\"claim_id\":\"cal.structural-check\",\"verdict\":\"PASS\",\"signer_id\":\"signer-1\",\"key_id\":\"key-1\",\"nonce\":\"nonce-1\"},\"signature\":{\"algorithm\":\"Ed25519\",\"key_id\":\"other\",\"value\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\"}}",
+      "expected": {
+        "ok": false,
+        "reason_code": "parse.signature_key_mismatch"
+      }
+    },
+    {
+      "id": "signature_length",
+      "raw_text": "{\"payload\":{\"protocol_version\":\"cal-attestation/1\",\"schema_version\":\"cal-attestation-envelope/1\",\"canonicalization_profile\":\"cal-json-v1\",\"issuer\":\"test-issuer\",\"audience\":\"test-project\",\"project_id\":\"project-1\",\"revision_id\":\"revision-1\",\"model_digest\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"input_digest\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"dependency_digests\":[\"3333333333333333333333333333333333333333333333333333333333333333\",\"4444444444444444444444444444444444444444444444444444444444444444\"],\"claim_id\":\"cal.structural-check\",\"verdict\":\"PASS\",\"signer_id\":\"signer-1\",\"key_id\":\"key-1\",\"nonce\":\"nonce-1\"},\"signature\":{\"algorithm\":\"Ed25519\",\"key_id\":\"key-1\",\"value\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}}",
+      "expected": {
+        "ok": false,
+        "reason_code": "parse.signature_length"
+      }
+    },
+    {
+      "id": "unsupported_schema",
+      "raw_text": "{\"payload\":{\"protocol_version\":\"cal-attestation/1\",\"schema_version\":\"future\",\"canonicalization_profile\":\"cal-json-v1\",\"issuer\":\"test-issuer\",\"audience\":\"test-project\",\"project_id\":\"project-1\",\"revision_id\":\"revision-1\",\"model_digest\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"input_digest\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"dependency_digests\":[\"3333333333333333333333333333333333333333333333333333333333333333\",\"4444444444444444444444444444444444444444444444444444444444444444\"],\"claim_id\":\"cal.structural-check\",\"verdict\":\"PASS\",\"signer_id\":\"signer-1\",\"key_id\":\"key-1\",\"nonce\":\"nonce-1\"},\"signature\":{\"algorithm\":\"Ed25519\",\"key_id\":\"key-1\",\"value\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\"}}",
+      "expected": {
+        "ok": false,
+        "reason_code": "parse.schema_unsupported"
+      }
+    },
+    {
+      "id": "invalid_unicode_scalar",
+      "raw_text": "{\"payload\":{\"protocol_version\":\"cal-attestation/1\",\"schema_version\":\"cal-attestation-envelope/1\",\"canonicalization_profile\":\"cal-json-v1\",\"issuer\":\"\\ud800\",\"audience\":\"test-project\",\"project_id\":\"project-1\",\"revision_id\":\"revision-1\",\"model_digest\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"input_digest\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"dependency_digests\":[\"3333333333333333333333333333333333333333333333333333333333333333\",\"4444444444444444444444444444444444444444444444444444444444444444\"],\"claim_id\":\"cal.structural-check\",\"verdict\":\"PASS\",\"signer_id\":\"signer-1\",\"key_id\":\"key-1\",\"nonce\":\"nonce-1\"},\"signature\":{\"algorithm\":\"Ed25519\",\"key_id\":\"key-1\",\"value\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==\"}}",
+      "expected": {
+        "ok": false,
+        "reason_code": "parse.invalid_unicode_scalar"
+      }
+    }
+  ]
+}
