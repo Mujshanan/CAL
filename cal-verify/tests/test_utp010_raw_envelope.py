@@ -107,3 +107,9 @@ def test_rejects_wrong_signature_length():
     )
     with pytest.raises(EnvelopeError, match="parse.signature_length"):
         parse_raw_envelope(raw)
+
+
+def test_rejects_unpaired_unicode_surrogate():
+    raw = envelope_bytes().replace(b'"test-issuer"', b'"\\ud800"')
+    with pytest.raises(EnvelopeError, match="parse.invalid_unicode_scalar"):
+        parse_raw_envelope(raw)
