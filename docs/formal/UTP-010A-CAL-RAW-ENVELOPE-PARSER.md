@@ -32,9 +32,9 @@ A parser success is never an admission success. The all-zero signature in parser
 
 ## Cross-language conformance
 
-The shared raw-byte catalogue is `cal-verify/vectors/utp010_raw_envelope_golden.json` (13 cases). Python tests consume the catalogue; `cal-verify/python/run_utp010_raw_envelope_vectors.py` compares the Python and Rust parser outputs, including canonical payload bytes, signature bytes, key ID and stable rejection reason. CAL-VERIFY-001 invokes this differential runner after the Rust release build.
+The shared raw-byte catalogue is `cal-verify/vectors/utp010_raw_envelope_golden.json` (16 cases, including three Ed25519 verification cases). Python tests consume the catalogue; `cal-verify/python/run_utp010_raw_envelope_vectors.py` compares the Python and Rust parser outputs, including canonical payload bytes, signature bytes, key ID and stable rejection reason. CAL-VERIFY-001 invokes this differential runner after the Rust release build.
 
-CAL-VERIFY-001 run #141 passed on code head `ad11db3e57c40ae1adef56eb88346e3d9bdef1af`: **13/13 UTP-010 raw-envelope vectors agreed across Python and Rust**, including canonical payload bytes, signature bytes, key IDs and stable rejection reason codes. This is finite fixture conformance, not a proof for all byte strings or a production security assurance. Do not infer this result from the earlier UTP-007 normalized-fact vectors.
+CAL-VERIFY-001 run #141 passed 13/13 parser/canonicalization vectors on code head `ad11db3e57c40ae1adef56eb88346e3d9bdef1af`. The catalogue was then extended with three Ed25519 verification cases. CAL-VERIFY-001 run #147 passed **16/16 UTP-010 raw-envelope and signature vectors** on code head `c403459cfb05fa25d5d1f80e1e8e4e4331e5ae52`, including valid signature, modified signature and modified signed-payload cases. This is finite fixture conformance, not a proof for all byte strings or a production trust/security assurance. Do not infer this result from the earlier UTP-007 normalized-fact vectors.
 
 ## Next adapter slices
 
