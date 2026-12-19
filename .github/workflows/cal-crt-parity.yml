@@ -124,11 +124,11 @@ jobs:
         run: |
           set -euo pipefail
           runner_user="$(id -un)"
-          if ! sudo grep -qE "^\${runner_user}:" /etc/subuid; then
-            echo "\${runner_user}:100000:65536" | sudo tee -a /etc/subuid
+          if ! sudo grep -qE "^${runner_user}:" /etc/subuid; then
+            echo "${runner_user}:100000:65536" | sudo tee -a /etc/subuid
           fi
-          if ! sudo grep -qE "^\${runner_user}:" /etc/subgid; then
-            echo "\${runner_user}:100000:65536" | sudo tee -a /etc/subgid
+          if ! sudo grep -qE "^${runner_user}:" /etc/subgid; then
+            echo "${runner_user}:100000:65536" | sudo tee -a /etc/subgid
           fi
           podman system migrate
           podman unshare cat /proc/self/uid_map
