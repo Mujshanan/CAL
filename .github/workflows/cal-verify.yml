@@ -33,3 +33,5 @@ jobs:
         run: python cal-verify/python/run_vectors.py --rust-binary cal-verify/rust/target/release/cal-verify
       - name: Run LSM and AT-32 Python/Rust conformance vectors
         run: python cal-verify/python/run_lsm_at32_vectors.py --rust-binary cal-verify/rust/target/release/lsm_at32_vectors
+      - name: Run UTP-007 attestation admission Python/Rust conformance vectors
+        run: python cal-verify/python/run_utp007_admission_vectors.py --rust-binary cal-verify/rust/target/release/utp007_admission_vectors
