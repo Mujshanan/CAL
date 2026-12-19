@@ -85,6 +85,19 @@ def _require_nonempty_string(value: Any, code: str) -> None:
         raise EnvelopeError(code)
 
 
+def _validate_unicode_scalars(value: Any) -> None:
+    if isinstance(value, str):
+        if any(0xD800 <= ord(char) <= 0xDFFF for char in value):
+            raise EnvelopeError("parse.invalid_unicode_scalar")
+    elif isinstance(value, list):
+        for item in value:
+            _validate_unicode_scalars(item)
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            _validate_unicode_scalars(key)
+            _validate_unicode_scalars(item)
+
+
 def _validate_payload(payload: Any) -> dict[str, Any]:
     _require_exact_keys(payload, PAYLOAD_FIELDS, "parse.payload_fields")
     string_fields = PAYLOAD_FIELDS - {"dependency_digests"}
@@ -140,6 +153,7 @@ def parse_raw_envelope(raw: bytes) -> ParsedEnvelope:
     except (json.JSONDecodeError, RecursionError) as exc:
         raise EnvelopeError("parse.malformed_json") from exc
 
+    _validate_unicode_scalars(document)
     _require_exact_keys(document, ENVELOPE_FIELDS, "parse.envelope_fields")
     payload = _validate_payload(document["payload"])
     signature_obj = document["signature"]
