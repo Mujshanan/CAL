@@ -137,6 +137,57 @@ fn is_sha256(value: &str) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
+fn hex4(bytes: &[u8]) -> Option<u16> {
+    if bytes.len() < 4 { return None; }
+    let mut value = 0u16;
+    for byte in &bytes[..4] {
+        let digit = match byte {
+            b'0'..=b'9' => (byte - b'0') as u16,
+            b'a'..=b'f' => (byte - b'a' + 10) as u16,
+            b'A'..=b'F' => (byte - b'A' + 10) as u16,
+            _ => return None,
+        };
+        value = value * 16 + digit;
+    }
+    Some(value)
+}
+
+fn has_unpaired_surrogate_escape(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    let mut index = 0usize;
+    let mut in_string = false;
+    while index < bytes.len() {
+        if !in_string {
+            if bytes[index] == b'"' { in_string = true; }
+            index += 1;
+            continue;
+        }
+        match bytes[index] {
+            b'"' => { in_string = false; index += 1; }
+            b'\\' => {
+                if index + 1 >= bytes.len() { return false; }
+                if bytes[index + 1] == b'u' && index + 6 <= bytes.len() {
+                    let Some(code) = hex4(&bytes[index + 2..index + 6]) else {
+                        index += 2;
+                        continue;
+                    };
+                    if (0xd800..=0xdbff).contains(&code) {
+                        if index + 12 <= bytes.len() && bytes[index + 6] == b'\\' && bytes[index + 7] == b'u' {
+                            if let Some(next) = hex4(&bytes[index + 8..index + 12]) {
+                                if (0xdc00..=0xdfff).contains(&next) { index += 12; continue; }
+                            }
+                        }
+                        return true;
+                    }
+                    if (0xdc00..=0xdfff).contains(&code) { return true; }
+                    index += 6;
+                } else { index += 2; }
+            }
+            _ => index += 1,
+        }
+    }
+    false
+}
 fn parse_error(raw: &[u8]) -> Result<(Vec<u8>, Vec<u8>, String), String> {
     if raw.is_empty() || raw.len() > MAX_BYTES {
         return Err("parse.size_invalid".into());
@@ -145,6 +196,9 @@ fn parse_error(raw: &[u8]) -> Result<(Vec<u8>, Vec<u8>, String), String> {
         return Err("parse.bom_forbidden".into());
     }
     let text = std::str::from_utf8(raw).map_err(|_| "parse.invalid_utf8".to_string())?;
+    if has_unpaired_surrogate_escape(text) {
+        return Err("parse.invalid_unicode_scalar".into());
+    }
     let mut deserializer = serde_json::Deserializer::from_str(text);
     let strict = StrictValue::deserialize(&mut deserializer).map_err(|error| {
         let message = error.to_string();
