@@ -114,8 +114,14 @@ mod tests {
     fn abstention_precedes_failure() {
         let required = [CheckId(1), CheckId(2)];
         let outcomes = [
-            CheckOutcome { check_id: CheckId(1), status: CheckStatus::Violated },
-            CheckOutcome { check_id: CheckId(2), status: CheckStatus::Indeterminate },
+            CheckOutcome {
+                check_id: CheckId(1),
+                status: CheckStatus::Violated,
+            },
+            CheckOutcome {
+                check_id: CheckId(2),
+                status: CheckStatus::Indeterminate,
+            },
         ];
         assert_eq!(resolve_verdict(&required, &outcomes), Verdict::Abstain);
     }
@@ -123,14 +129,20 @@ mod tests {
     #[test]
     fn duplicate_required_ids_have_set_semantics() {
         let required = [CheckId(1), CheckId(1)];
-        let outcomes = [CheckOutcome { check_id: CheckId(1), status: CheckStatus::Ok }];
+        let outcomes = [CheckOutcome {
+            check_id: CheckId(1),
+            status: CheckStatus::Ok,
+        }];
         assert_eq!(resolve_verdict(&required, &outcomes), Verdict::Pass);
     }
 
     #[test]
     fn extra_identifier_abstains() {
         let required = [CheckId(1)];
-        let outcomes = [CheckOutcome { check_id: CheckId(2), status: CheckStatus::Ok }];
+        let outcomes = [CheckOutcome {
+            check_id: CheckId(2),
+            status: CheckStatus::Ok,
+        }];
         assert_eq!(resolve_verdict(&required, &outcomes), Verdict::Abstain);
     }
 
@@ -138,8 +150,14 @@ mod tests {
     fn duplicate_outcome_abstains() {
         let required = [CheckId(1)];
         let outcomes = [
-            CheckOutcome { check_id: CheckId(1), status: CheckStatus::Ok },
-            CheckOutcome { check_id: CheckId(1), status: CheckStatus::Ok },
+            CheckOutcome {
+                check_id: CheckId(1),
+                status: CheckStatus::Ok,
+            },
+            CheckOutcome {
+                check_id: CheckId(1),
+                status: CheckStatus::Ok,
+            },
         ];
         assert_eq!(resolve_verdict(&required, &outcomes), Verdict::Abstain);
     }
