@@ -1,4 +1,5 @@
-use cal_verdict_core::{resolve_verdict, CheckOutcome, CheckStatus, Verdict};
+use cal_verdict_core::{resolve_verdict, CheckId, CheckOutcome, CheckStatus, Verdict};
+use std::collections::BTreeMap;
 
 fn status(token: &str) -> CheckStatus {
     match token {
@@ -15,6 +16,15 @@ fn verdict(token: &str) -> Verdict {
         "FAIL" => Verdict::Fail,
         _ => Verdict::Abstain,
     }
+}
+
+fn intern<'a>(token: &'a str, ids: &mut BTreeMap<&'a str, CheckId>) -> CheckId {
+    if let Some(id) = ids.get(token) {
+        return *id;
+    }
+    let id = CheckId(ids.len() as u16);
+    ids.insert(token, id);
+    id
 }
 
 #[test]
@@ -34,26 +44,34 @@ fn shared_language_neutral_fixture_corpus() {
         let expected_field = fields.next().expect("expected verdict");
         assert!(fields.next().is_none(), "unexpected field in {name}");
 
-        let required: Vec<&str> = if required_field.is_empty() {
+        let required_tokens: Vec<&str> = if required_field.is_empty() {
             Vec::new()
         } else {
             required_field.split(',').collect()
         };
-
-        let outcomes: Vec<CheckOutcome<'_>> = if outcomes_field.is_empty() {
+        let outcome_tokens: Vec<(&str, &str)> = if outcomes_field.is_empty() {
             Vec::new()
         } else {
             outcomes_field
                 .split(';')
-                .map(|entry| {
-                    let (check_id, token) = entry.split_once('=').expect("check=status");
-                    CheckOutcome {
-                        check_id,
-                        status: status(token),
-                    }
-                })
+                .map(|entry| entry.split_once('=').expect("check=status"))
                 .collect()
         };
+
+        // The fixture adapter interns external strings; the translated kernel
+        // sees only copyable numeric identifiers and never borrows strings.
+        let mut ids = BTreeMap::new();
+        let required: Vec<CheckId> = required_tokens
+            .iter()
+            .map(|token| intern(token, &mut ids))
+            .collect();
+        let outcomes: Vec<CheckOutcome> = outcome_tokens
+            .iter()
+            .map(|(check_id, token)| CheckOutcome {
+                check_id: intern(check_id, &mut ids),
+                status: status(token),
+            })
+            .collect();
 
         assert_eq!(
             resolve_verdict(&required, &outcomes),
