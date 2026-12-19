@@ -30,6 +30,8 @@ Three signed-envelope cases were added:
 
 The valid public key is a fixed test vector. The corresponding private seed is not committed. Negative cases must return signature-invalid; the valid case must verify in both implementations.
 
+CAL-VERIFY-001 run #147 passed the full 16-case UTP-010 catalogue, including all three Ed25519 cases, on code head `c403459cfb05fa25d5d1f80e1e8e4e4331e5ae52`.
+
 ## Assurance boundary
 
 This slice establishes that the two implementations can verify the same finite signed-payload fixtures. It does not establish key lifecycle, signer authorization, revocation, trust snapshot freshness, expected revision matching, durable nonce reservation, admission atomicity, or production cryptographic deployment security.
