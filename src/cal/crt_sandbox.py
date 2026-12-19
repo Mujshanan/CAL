@@ -194,7 +194,7 @@ def _create_and_run(
         cidfile = str(Path(temp) / "container.cid")
         create = [
             podman, "create", "--interactive", "--cidfile", cidfile,
-            *_policy_args(), image_ref, *command,
+            *_policy_args(), "--entrypoint", command[0], image_ref, *command[1:],
         ]
         try:
             created = subprocess.run(
