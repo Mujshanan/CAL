@@ -51,7 +51,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Mujshanan/Tessera
-          ref: main
+          ref: feat/tessera-cal-signed-auth
           path: tessera
       - uses: actions/setup-python@v5
         with:
