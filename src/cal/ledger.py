@@ -492,7 +492,9 @@ class EvidenceLedger:
         except sqlite3.DatabaseError as exc:
             return LedgerVerification(False, 0, _GENESIS_HASH, (str(exc),))
 
-    def verify_run_closure(self, run_id: str) -> RunClosureVerification:
+    def verify_run_closure(
+        self, run_id: str, *, trusted_authority_public_keys: Mapping[str, bytes] | None = None
+    ) -> RunClosureVerification:
         """Verify that one run closes over its authorization, manifest, outputs and verdict."""
         if not run_id.strip():
             raise ValueError("run_id must not be empty")
@@ -609,9 +611,24 @@ class EvidenceLedger:
         else:
             auth_event = authorization_events[0]
             auth = dict(auth_event.payload)
-            auth_unsigned = {key: value for key, value in auth.items() if key != "event_hash"}
+            auth_unsigned = {
+                key: value for key, value in auth.items()
+                if key not in {"event_hash", "signature_b64"}
+            }
             if content_hash(auth_unsigned) != authorization_hash:
                 errors.append("authorization event's own hash is invalid")
+            if not trusted_authority_public_keys:
+                errors.append("trusted authorization authority keys are required for run closure")
+            else:
+                try:
+                    from .governance import AuthorizationEvent, verify_authorization_event_signature
+                    auth_record = AuthorizationEvent(**auth)
+                    if not verify_authorization_event_signature(
+                        auth_record, trusted_authority_public_keys
+                    ):
+                        errors.append("authorization event signature is invalid or untrusted")
+                except (TypeError, ValueError, KeyError):
+                    errors.append("authorization event signature record is malformed")
             if auth_event.sequence >= (start.sequence if start else 0):
                 errors.append("authorization event must precede run start")
             for field, expected in (
