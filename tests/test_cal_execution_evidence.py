@@ -86,6 +86,68 @@ def test_ledger_engine_rejects_unsigned_authorization_before_adapter_dispatch(tm
         assert ledger.replay() == ()
 
 
+def test_tampered_authorization_signature_is_rejected_before_dispatch(tmp_path):
+    from dataclasses import replace
+    import base64
+    import pytest
+
+    called = []
+    with EvidenceLedger(tmp_path / "tampered-signature.sqlite") as ledger:
+        engine = CALEngine(
+            RegistryExecutor({"solve": lambda _: called.append(True) or {"ok": True}}),
+            ledger, trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS,
+        )
+        task = TaskSpec("tampered-signature-task", "solve")
+        tampered = replace(
+            authorization(task),
+            signature_b64=base64.b64encode(bytes(64)).decode("ascii"),
+        )
+        with pytest.raises(PermissionError, match="trusted authority signature"):
+            engine.run(
+                task, PassingVerifier(), version_manifest=manifest(),
+                authorization_event=tampered,
+                artifact_attestation=artifact_attestation(tmp_path),
+            )
+        assert called == []
+        assert ledger.replay() == ()
+
+
+def test_untrusted_authority_signature_is_rejected_before_dispatch(tmp_path):
+    import pytest
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    other_key = Ed25519PrivateKey.from_private_bytes(bytes(range(33, 65)))
+    other_public = other_key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    called = []
+    with EvidenceLedger(tmp_path / "untrusted-authority.sqlite") as ledger:
+        engine = CALEngine(
+            RegistryExecutor({"solve": lambda _: called.append(True) or {"ok": True}}),
+            ledger, trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS,
+        )
+        task = TaskSpec("untrusted-authority-task", "solve")
+        other_service = AuthorizationService({
+            "engineer-1": AuthorizationGrant(
+                "engineer-1", frozenset({"solve"}), frozenset({"execute"})
+            )
+        }, authority_id="untrusted-authority", signing_key=other_key,
+           trusted_public_keys={"untrusted-authority": other_public})
+        event = other_service.authorize(
+            task_id=task.task_id, operation=task.operation, input_hash=task.input_hash,
+            manifest=manifest(), principal_id="engineer-1", action="execute", scope="execute",
+        )
+        with pytest.raises(PermissionError, match="trusted authority signature"):
+            engine.run(
+                task, PassingVerifier(), version_manifest=manifest(),
+                authorization_event=event,
+                artifact_attestation=artifact_attestation(tmp_path),
+            )
+        assert called == []
+        assert ledger.replay() == ()
+
+
 def test_engine_without_ledger_preserves_existing_behavior():
     engine = CALEngine(RegistryExecutor({"solve": lambda inputs: {"y": inputs["x"] + 1}}))
     record = engine.run(TaskSpec("t-1", "solve", {"x": 2}), PassingVerifier())
@@ -126,6 +188,16 @@ def test_success_persists_bound_start_execution_verification_and_terminal(tmp_pa
         assert closure.task_id == "t-1"
         assert closure.input_hash == record.input_hash
         assert closure.manifest_hash == manifest().manifest_hash
+        wrong_key = Ed25519PrivateKey.from_private_bytes(bytes(range(33, 65)))
+        wrong_public = wrong_key.public_key().public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw
+        )
+        rejected_closure = ledger.verify_run_closure(
+            events[3].payload["run_id"],
+            trusted_authority_public_keys={"wrong-authority": wrong_public},
+        )
+        assert not rejected_closure.valid
+        assert any("signature is invalid or untrusted" in error for error in rejected_closure.errors)
 
 
 def test_execution_failure_is_recorded_and_verification_abstains(tmp_path):
