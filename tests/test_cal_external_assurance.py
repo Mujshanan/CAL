@@ -34,6 +34,13 @@ def signed_authorization(grants):
     )
 
 
+def trusted_authorization(grants):
+    return AuthorizationService(
+        grants, authority_id=AUTHORITY_ID,
+        trusted_public_keys=AUTHORITY_PUBLIC_KEYS,
+    )
+
+
 class TrussVerifier:
     verifier_id = "test.truss-reference"
 
@@ -125,7 +132,7 @@ def test_external_admission_and_verification_are_durable_and_single_use(tmp_path
 
     # Reconstruct the service over the same durable ledger, as after process restart.
     from cal import AuthorizationGrant
-    restored_auth = signed_authorization({
+    restored_auth = trusted_authorization({
         "host-service": AuthorizationGrant(
             "host-service", frozenset({"linear_static_truss"}), frozenset({"execute"})
         )
@@ -296,7 +303,7 @@ def test_external_assurance_restart_rejects_tampered_persisted_authorization(tmp
     with pytest.raises(ValueError, match="signature is invalid"):
         ExternalAssuranceService(
             ledger=reopened,
-            authorization=signed_authorization({
+            authorization=trusted_authorization({
                 "host-service": AuthorizationGrant(
                     "host-service", frozenset({"linear_static_truss"}), frozenset({"execute"})
                 )
