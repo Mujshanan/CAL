@@ -6,9 +6,13 @@ provide durable, signed, non-repudiable audit storage.
 """
 from __future__ import annotations
 
+import base64
 from dataclasses import asdict, dataclass
 from enum import Enum
 from typing import Mapping
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 from .contracts import Verdict, content_hash
 
@@ -59,7 +63,36 @@ class AuthorizationEvent:
     authorized: bool
     reason: str
     previous_event_hash: str | None
+    authority_id: str
     event_hash: str
+    signature_b64: str
+
+
+def verify_authorization_event_signature(
+    event: AuthorizationEvent, trusted_public_keys: Mapping[str, bytes]
+) -> bool:
+    """Verify the event hash and its independently pinned Ed25519 authority signature."""
+    public_key = trusted_public_keys.get(event.authority_id)
+    if not isinstance(public_key, bytes) or len(public_key) != 32:
+        return False
+    if not isinstance(event.signature_b64, str) or not event.signature_b64:
+        return False
+    payload = {
+        "sequence": event.sequence, "task_id": event.task_id,
+        "operation": event.operation, "input_hash": event.input_hash,
+        "manifest_hash": event.manifest_hash, "principal_id": event.principal_id,
+        "action": event.action, "scope": event.scope, "authorized": event.authorized,
+        "reason": event.reason, "previous_event_hash": event.previous_event_hash,
+        "authority_id": event.authority_id,
+    }
+    if content_hash(payload) != event.event_hash:
+        return False
+    try:
+        signature = base64.b64decode(event.signature_b64, validate=True)
+        Ed25519PublicKey.from_public_bytes(public_key).verify(signature, event.event_hash.encode("ascii"))
+        return True
+    except (ValueError, TypeError, InvalidSignature):
+        return False
 
 
 class AuthorizationDenied(PermissionError):
@@ -69,11 +102,38 @@ class AuthorizationDenied(PermissionError):
 class AuthorizationService:
     """Fail-closed authorization against an explicit, host-supplied grant registry."""
 
-    def __init__(self, grants: Mapping[str, AuthorizationGrant]):
+    def __init__(
+        self,
+        grants: Mapping[str, AuthorizationGrant],
+        *,
+        authority_id: str = "",
+        signing_key: Ed25519PrivateKey | None = None,
+        trusted_public_keys: Mapping[str, bytes] | None = None,
+    ):
         self._grants = dict(grants)
+        self._authority_id = authority_id
+        self._signing_key = signing_key
+        self._trusted_public_keys = dict(trusted_public_keys or {})
+        if signing_key is not None:
+            if not authority_id.strip():
+                raise ValueError("a signing authorization authority requires a non-empty authority_id")
+            pinned = self._trusted_public_keys.get(authority_id)
+            expected = signing_key.public_key().public_bytes_raw()
+            if pinned != expected:
+                raise ValueError("signing authority public key must be independently supplied in trusted_public_keys")
+        if any(not isinstance(key, bytes) or len(key) != 32 for key in self._trusted_public_keys.values()):
+            raise ValueError("trusted authority public keys must be raw 32-byte Ed25519 keys")
         if any(key != grant.principal_id for key, grant in self._grants.items()):
             raise ValueError("grant registry keys must match principal IDs")
         self._events: list[AuthorizationEvent] = []
+
+    @property
+    def trusted_public_keys(self) -> Mapping[str, bytes]:
+        """Defensive snapshot of independently provisioned authority trust pins."""
+        return dict(self._trusted_public_keys)
+
+    def verify_event(self, event: AuthorizationEvent) -> bool:
+        return verify_authorization_event_signature(event, self._trusted_public_keys)
 
     @property
     def grants(self) -> Mapping[str, AuthorizationGrant]:
@@ -115,11 +175,14 @@ class AuthorizationService:
                 "authorized": event.authorized,
                 "reason": event.reason,
                 "previous_event_hash": event.previous_event_hash,
+                "authority_id": event.authority_id,
             }
             if event.sequence != index or event.previous_event_hash != previous:
                 raise ValueError("persisted CAL authorization chain is discontinuous")
             if content_hash(payload) != event.event_hash:
                 raise ValueError("persisted CAL authorization event hash is invalid")
+            if not verify_authorization_event_signature(event, self._trusted_public_keys):
+                raise ValueError("persisted CAL authorization event signature is invalid")
             previous = event.event_hash
         self._events.extend(restored)
 
@@ -162,8 +225,16 @@ class AuthorizationService:
             "previous_event_hash": (
                 self._events[-1].event_hash if self._events else None
             ),
+            "authority_id": self._authority_id,
         }
-        event = AuthorizationEvent(**payload, event_hash=content_hash(payload))
+        event_hash = content_hash(payload)
+        signature_b64 = (
+            base64.b64encode(self._signing_key.sign(event_hash.encode("ascii"))).decode("ascii")
+            if self._signing_key is not None else ""
+        )
+        event = AuthorizationEvent(
+            **payload, event_hash=event_hash, signature_b64=signature_b64
+        )
         self._events.append(event)
         return event
 
