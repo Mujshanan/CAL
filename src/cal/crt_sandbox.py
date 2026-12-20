@@ -132,11 +132,18 @@ def _inspect_container(podman: str, container_id: str) -> None:
         cap_drop = {str(x).upper() for x in host["CapDrop"]}
         security = {str(x).lower() for x in host["SecurityOpt"]}
         tmpfs = host["Tmpfs"]
+        id_mappings = host.get("IDMappings")
+        uid_map = id_mappings.get("UidMap") if isinstance(id_mappings, dict) else None
+        gid_map = id_mappings.get("GidMap") if isinstance(id_mappings, dict) else None
         valid = (
             host["NetworkMode"] == "none"
             and host["ReadonlyRootfs"] is True
             and config["User"] == "65532:65532"
-            and host["UsernsMode"] == "auto"
+            # Podman normalizes auto-created namespaces to "private" in
+                        # HostConfig.UsernsMode. Verify the effective maps instead.
+            and host["UsernsMode"] == "private"
+            and isinstance(uid_map, list) and len(uid_map) > 0
+            and isinstance(gid_map, list) and len(gid_map) > 0
             and host["PidMode"] == "private"
             and host["IpcMode"] == "private"
             and "ALL" in cap_drop
