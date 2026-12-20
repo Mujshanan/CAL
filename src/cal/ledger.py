@@ -178,6 +178,8 @@ class EvidenceLedger:
     ) -> LedgerEvent:
         if event_type == "cal.crt.transfer.committed":
             raise CRTReplayRejected("CRT_TRANSFER_REQUIRES_VERIFIED_ADAPTER")
+        if event_type == "cal.authorization":
+            raise PermissionError("CAL authorization events require signed append_authorization_event")
         self._connection.execute("BEGIN IMMEDIATE")
         try:
             event = self._append_in_transaction(
