@@ -385,5 +385,37 @@ class OverrideController:
             }
             if content_hash(payload) != event.event_hash:
                 return False
+            authorization_event = next(
+                (
+                    item for item in self._authorization.events
+                    if item.event_hash == event.authorization_event_hash
+                ),
+                None,
+            )
+            context_hash = content_hash({
+                "task_id": event.task_id,
+                "operation": event.operation,
+                "task_input_hash": event.input_hash,
+                "manifest_hash": event.manifest_hash,
+                "evidence_hash": event.evidence_hash,
+                "original_verdict": event.original_verdict.value,
+                "principal_id": event.principal_id,
+                "action": event.action.value,
+                "reason": event.reason,
+            })
+            if (
+                authorization_event is None
+                or not self._authorization.verify_event(authorization_event)
+                or not authorization_event.authorized
+                or authorization_event.task_id != event.task_id
+                or authorization_event.operation != event.operation
+                or authorization_event.input_hash != context_hash
+                or authorization_event.manifest_hash != event.manifest_hash
+                or authorization_event.principal_id != event.principal_id
+                or authorization_event.action != event.action.value
+                or authorization_event.scope != f"override:{event.action.value.lower()}"
+                or event.authorization_context_hash != context_hash
+            ):
+                return False
             previous = event.event_hash
         return True
