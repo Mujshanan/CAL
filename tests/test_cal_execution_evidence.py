@@ -148,6 +148,22 @@ def test_untrusted_authority_signature_is_rejected_before_dispatch(tmp_path):
         assert ledger.replay() == ()
 
 
+def test_ledger_rejects_replayed_authorization_event(tmp_path):
+    import pytest
+
+    task = TaskSpec("replayed-auth-task", "solve")
+    event = authorization(task)
+    with EvidenceLedger(tmp_path / "replayed-auth.sqlite") as ledger:
+        first = ledger.append_authorization_event(
+            event, trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS
+        )
+        assert first.payload["event_hash"] == event.event_hash
+        with pytest.raises(PermissionError, match="authorization event replay is rejected"):
+            ledger.append_authorization_event(
+                event, trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS
+            )
+
+
 def test_engine_without_ledger_preserves_existing_behavior():
     engine = CALEngine(RegistryExecutor({"solve": lambda inputs: {"y": inputs["x"] + 1}}))
     record = engine.run(TaskSpec("t-1", "solve", {"x": 2}), PassingVerifier())
