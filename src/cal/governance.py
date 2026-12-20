@@ -323,6 +323,8 @@ class OverrideController:
             action=action.value,
             scope=f"override:{action.value.lower()}",
         )
+        if not self._authorization.verify_event(authorization_event):
+            raise AuthorizationDenied("override requires a trusted signed authorization event")
         payload = {
             "sequence": len(self._events),
             "task_id": task_id,
