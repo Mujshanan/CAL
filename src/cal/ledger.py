@@ -449,14 +449,20 @@ class EvidenceLedger:
                 """
             ).fetchall()
             authorization_by_hash = {}
-            for row in rows:
+            previous_authorization_hash = None
+            for index, row in enumerate(rows):
                 try:
                     prior = AuthorizationEvent(**json.loads(row["payload_json"]))
                 except (TypeError, ValueError, json.JSONDecodeError) as exc:
                     raise RuntimeError("persisted authorization history is malformed") from exc
-                if not verify_authorization_event_signature(prior, trusted_authority_public_keys):
+                if (
+                    prior.sequence != index
+                    or prior.previous_event_hash != previous_authorization_hash
+                    or not verify_authorization_event_signature(prior, trusted_authority_public_keys)
+                ):
                     raise RuntimeError("persisted authorization history is invalid or untrusted")
                 authorization_by_hash[prior.event_hash] = prior
+                previous_authorization_hash = prior.event_hash
 
             def has_matching_signed_authorization(override_payload: Mapping[str, Any]) -> bool:
                 authorization = authorization_by_hash.get(
