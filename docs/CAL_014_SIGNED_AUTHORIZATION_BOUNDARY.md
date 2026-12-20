@@ -30,7 +30,7 @@ The public-key map must be provisioned by the host from a trusted deployment con
 2. **ExternalAssuranceService:** require an explicit authority trust map at construction; verify a newly generated authorization event before appending it or admitting execution.
 3. **Recovery:** `AuthorizationService.restore_events` replays the complete sequence and verifies continuity, event hashes and each authority signature before accepting persisted history.
 4. **Run closure:** `EvidenceLedger.verify_run_closure` requires the caller to supply trusted authority public keys and independently verifies the persisted authorization signature as well as the event/run bindings. Omitting trust pins cannot yield a valid closure.
-5. **Overrides:** every override event carries the hash of the signed authorization event that permitted that override. The ledger verifies the signed event, exact task/operation/input/manifest/principal/action/scope binding, and override-chain continuity before append. Generic ledger append cannot create authorization or override events.
+5. **Overrides:** every override event carries the hash of the signed authorization event that permitted that override. The ledger verifies the signed event, exact task/operation/manifest/principal/action/scope binding, and a signed context digest over the original task input, evidence hash, original verdict and reason, as well as override-chain continuity before append. Generic ledger append cannot create authorization or override events.
 
 ## Security limits and open deployment obligations
 
