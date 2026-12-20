@@ -469,12 +469,24 @@ class EvidenceLedger:
                     override_payload.get("authorization_event_hash")
                 )
                 action = override_payload.get("action")
+                context_hash = content_hash({
+                    "task_id": override_payload.get("task_id"),
+                    "operation": override_payload.get("operation"),
+                    "task_input_hash": override_payload.get("input_hash"),
+                    "manifest_hash": override_payload.get("manifest_hash"),
+                    "evidence_hash": override_payload.get("evidence_hash"),
+                    "original_verdict": override_payload.get("original_verdict"),
+                    "principal_id": override_payload.get("principal_id"),
+                    "action": action,
+                    "reason": override_payload.get("reason"),
+                })
                 return bool(
                     authorization is not None
                     and authorization.authorized
                     and authorization.task_id == override_payload.get("task_id")
                     and authorization.operation == override_payload.get("operation")
-                    and authorization.input_hash == override_payload.get("input_hash")
+                    and authorization.input_hash == context_hash
+                    and override_payload.get("authorization_context_hash") == context_hash
                     and authorization.manifest_hash == override_payload.get("manifest_hash")
                     and authorization.principal_id == override_payload.get("principal_id")
                     and authorization.action == action
