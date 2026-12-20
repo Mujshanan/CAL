@@ -124,7 +124,7 @@ def test_external_admission_and_verification_are_durable_and_single_use(tmp_path
     assert service.handle(admit) == admitted  # byte-identical request idempotency
 
     # Reconstruct the service over the same durable ledger, as after process restart.
-    from cal import AuthorizationGrant, AuthorizationService
+    from cal import AuthorizationGrant
     restored_auth = signed_authorization({
         "host-service": AuthorizationGrant(
             "host-service", frozenset({"linear_static_truss"}), frozenset({"execute"})
