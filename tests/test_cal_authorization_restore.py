@@ -75,7 +75,7 @@ def test_authorization_history_rejects_discontinuous_chain():
     events = list(_events())
     events[1] = replace(events[1], previous_event_hash="f" * 64)
     with pytest.raises(ValueError, match="discontinuous"):
-        _service().restore_events(tuple(events))
+        _service(signing=False).restore_events(tuple(events))
 
 
 def test_authorization_history_cannot_be_restored_twice_or_over_existing_events():
