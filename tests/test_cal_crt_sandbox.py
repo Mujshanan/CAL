@@ -65,7 +65,7 @@ def test_effective_container_policy_is_checked(monkeypatch):
     lambda h: h.update(NetworkMode="bridge"),
     lambda h: h.update(ReadonlyRootfs=False),
     lambda h: h.update(PidsLimit=256),
-    lambda h: h.update(CapDrop=[]),
+    lambda h: h.update(UsernsMode="host"),
     lambda h: h.update(Memory=0),
     lambda h: h.update(NanoCpus=0),
     lambda h: h.update(IDMappings={"UidMap": [], "GidMap": []}),
@@ -149,11 +149,11 @@ def test_rootless_preflight_requires_effective_resource_controllers(monkeypatch)
         crt_sandbox._assert_rootless("podman")
 
 def test_runtime_sandbox_limits_accept_zero_capabilities_and_exact_rlimits(monkeypatch):
-    status = b"CapEff:\\t0000000000000000\\nCapBnd:\\t0000000000000000\\n"
+    status = b"CapEff:\t0000000000000000\nCapBnd:\t0000000000000000\n"
     limits = (
-        b"Limit                     Soft Limit           Hard Limit           Units\\n"
-        b"Max file size             16777216             16777216             bytes\\n"
-        b"Max open files            64                   64                   files\\n"
+        b"Limit                     Soft Limit           Hard Limit           Units\n"
+        b"Max file size             16777216             16777216             bytes\n"
+        b"Max open files            64                   64                   files\n"
     )
     outputs = iter([status, limits])
     monkeypatch.setattr(
@@ -167,13 +167,13 @@ def test_runtime_sandbox_limits_accept_zero_capabilities_and_exact_rlimits(monke
     "status,limits,expected",
     [
         (
-            b"CapEff:\\t0000000000000001\\nCapBnd:\\t0000000000000001\\n",
+            b"CapEff:\t0000000000000001\nCapBnd:\t0000000000000001\n",
             b"",
             "SANDBOX_EFFECTIVE_CAPABILITIES_NOT_DROPPED",
         ),
         (
-            b"CapEff:\\t0000000000000000\\nCapBnd:\\t0000000000000000\\n",
-            b"Max open files 1024 1024 files\\n",
+            b"CapEff:\t0000000000000000\nCapBnd:\t0000000000000000\n",
+            b"Max open files 1024 1024 files\n",
             "SANDBOX_NOFILE_LIMIT_MISMATCH",
         ),
     ],
