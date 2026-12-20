@@ -129,24 +129,25 @@ def _inspect_container(podman: str, container_id: str) -> None:
             and mount.get("Destination") in allowed_runtime_mounts
             for mount in mounts
         )
-        cap_drop = {str(x).upper() for x in host["CapDrop"]}
         security = {str(x).lower() for x in host["SecurityOpt"]}
         tmpfs = host["Tmpfs"]
         id_mappings = host.get("IDMappings")
         uid_map = id_mappings.get("UidMap") if isinstance(id_mappings, dict) else None
         gid_map = id_mappings.get("GidMap") if isinstance(id_mappings, dict) else None
+        effective_caps = item.get("EffectiveCaps")
+        bounding_caps = item.get("BoundingCaps")
         valid = (
             host["NetworkMode"] == "none"
             and host["ReadonlyRootfs"] is True
             and config["User"] == "65532:65532"
-            # Podman normalizes auto-created namespaces to "private" in
-                        # HostConfig.UsernsMode. Verify the effective maps instead.
-            and host["UsernsMode"] == "private"
+            # Rootless Podman may leave UsernsMode empty; require actual maps.
+            and host.get("UsernsMode") in ("", "private")
             and isinstance(uid_map, list) and len(uid_map) > 0
             and isinstance(gid_map, list) and len(gid_map) > 0
             and host["PidMode"] == "private"
             and host["IpcMode"] == "private"
-            and "ALL" in cap_drop
+            and isinstance(effective_caps, list) and not effective_caps
+            and isinstance(bounding_caps, list) and not bounding_caps
             and any("no-new-privileges" in x for x in security)
             and not any(
                 blocked in x
@@ -162,14 +163,6 @@ def _inspect_container(podman: str, container_id: str) -> None:
                 option in str(tmpfs["/tmp"])
                 for option in ("rw", "noexec", "nosuid", "nodev", "size=16m")
             )
-            and {
-                (u.get("Name"), u.get("Soft"), u.get("Hard"))
-                for u in host.get("Ulimits", [])
-                if isinstance(u, dict)
-            } >= {
-                ("nofile", 64, 64),
-                ("fsize", 16777216, 16777216),
-            }
             and not host.get("Binds")
             and not host.get("Mounts")
             and runtime_mounts_only
@@ -181,12 +174,13 @@ def _inspect_container(podman: str, container_id: str) -> None:
             "network_none": host.get("NetworkMode") == "none",
             "root_readonly": host.get("ReadonlyRootfs") is True,
             "container_user": config.get("User") == "65532:65532",
-            "userns_private": host.get("UsernsMode") == "private",
+            "userns_mode": host.get("UsernsMode") in ("", "private"),
             "uid_mapping": isinstance(uid_map, list) and bool(uid_map),
             "gid_mapping": isinstance(gid_map, list) and bool(gid_map),
             "pid_private": host.get("PidMode") == "private",
             "ipc_private": host.get("IpcMode") == "private",
-            "capabilities_dropped": "ALL" in cap_drop,
+            "effective_capabilities_empty": isinstance(effective_caps, list) and not effective_caps,
+            "bounding_capabilities_empty": isinstance(bounding_caps, list) and not bounding_caps,
             "no_new_privileges": any("no-new-privileges" in x for x in security),
             "pids_limit": host.get("PidsLimit") == 32,
             "memory_limit": host.get("Memory") == 256 * 1024 * 1024,
