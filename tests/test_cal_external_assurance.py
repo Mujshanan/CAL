@@ -4,6 +4,9 @@ import subprocess
 import sys
 import textwrap
 
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
 import pytest
 
 from cal import (
@@ -12,6 +15,22 @@ from cal import (
 )
 from cal.attestation import ArtifactAttestation
 from cal.external_assurance import ExternalAssuranceService
+
+
+AUTHORITY_KEY = Ed25519PrivateKey.from_private_bytes(bytes(range(1, 33)))
+AUTHORITY_ID = "external-assurance-authority"
+AUTHORITY_PUBLIC_KEYS = {
+    AUTHORITY_ID: AUTHORITY_KEY.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+}
+
+
+def signed_authorization(grants):
+    return AuthorizationService(
+        grants, authority_id=AUTHORITY_ID, signing_key=AUTHORITY_KEY,
+        trusted_public_keys=AUTHORITY_PUBLIC_KEYS,
+    )
 
 
 class TrussVerifier:
@@ -49,7 +68,7 @@ def setup_service(tmp_path):
     ledger = EvidenceLedger(tmp_path / "cal.sqlite")
     service = ExternalAssuranceService(
         ledger=ledger,
-        authorization=AuthorizationService(grants),
+        authorization=signed_authorization(grants),
         principal_id="host-service",
         artifact_roots=(artifact_dir,),
         verifiers={TrussVerifier.verifier_id: TrussVerifier()},
@@ -104,8 +123,8 @@ def test_external_admission_and_verification_are_durable_and_single_use(tmp_path
     assert service.handle(admit) == admitted  # byte-identical request idempotency
 
     # Reconstruct the service over the same durable ledger, as after process restart.
-    from cal import AuthorizationGrant, AuthorizationService
-    restored_auth = AuthorizationService({
+    from cal import AuthorizationGrant
+    restored_auth = signed_authorization({
         "host-service": AuthorizationGrant(
             "host-service", frozenset({"linear_static_truss"}), frozenset({"execute"})
         )
@@ -126,8 +145,13 @@ def test_external_admission_and_verification_are_durable_and_single_use(tmp_path
             "admission_id": admitted["admission_id"],
             "binding_hash": admitted["binding_hash"],
             "execution_result": {
-                "external_system": "openseespy", "adapter_id": "tessera.openseespy",
-                "run_id": "run-1", "status": "SUCCEEDED", "return_code": 0,
+                "project_id": "tessera-project", "revision_id": "rev-7",
+                "run_id": "run-1", "external_system": "openseespy",
+                "adapter_id": "tessera.openseespy", "adapter_version": "0.1.0",
+                "operation": "linear_static_truss",
+                "input_hash": content_hash({"nodes": 4, "members": 3}),
+                "model_fingerprint": content_hash({"model": "three-member-truss"}),
+                "status": "SUCCEEDED", "return_code": 0,
                 "output": {"displacement": 0.01, "member_count": 3},
                 "stdout_sha256": hashlib.sha256(b"").hexdigest(),
                 "stderr_sha256": hashlib.sha256(b"").hexdigest(),
@@ -178,6 +202,7 @@ def test_ndjson_stdio_round_trip_across_two_processes(tmp_path):
     child = textwrap.dedent("""
         import sys
         from cal import AuthorizationGrant, AuthorizationService, EvidenceLedger, Verdict, VerificationResult
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
         from cal.external_assurance import ExternalAssuranceService, serve_stdio
 
         class ChildVerifier:
@@ -198,7 +223,13 @@ def test_ndjson_stdio_round_trip_across_two_processes(tmp_path):
             "host-service": AuthorizationGrant(
                 "host-service", frozenset({"linear_static_truss"}), frozenset({"execute"})
             )
-        })
+        }, authority_id="external-assurance-authority",
+           signing_key=Ed25519PrivateKey.from_private_bytes(bytes(range(1, 33))),
+           trusted_public_keys={"external-assurance-authority":
+               Ed25519PrivateKey.from_private_bytes(bytes(range(1, 33))).public_key().public_bytes(
+                   __import__("cryptography.hazmat.primitives.serialization", fromlist=["Encoding"]).Encoding.Raw,
+                   __import__("cryptography.hazmat.primitives.serialization", fromlist=["PublicFormat"]).PublicFormat.Raw,
+               )})
         service = ExternalAssuranceService(
             ledger=ledger, authorization=auth, principal_id="host-service",
             artifact_roots=(sys.argv[2],),
@@ -223,8 +254,13 @@ def test_ndjson_stdio_round_trip_across_two_processes(tmp_path):
             "admission_id": admitted["admission_id"],
             "binding_hash": admitted["binding_hash"],
             "execution_result": {
-                "external_system": "openseespy", "adapter_id": "tessera.openseespy",
-                "run_id": "run-1", "status": "SUCCEEDED", "return_code": 0,
+                "project_id": "tessera-project", "revision_id": "rev-7",
+                "run_id": "run-1", "external_system": "openseespy",
+                "adapter_id": "tessera.openseespy", "adapter_version": "0.1.0",
+                "operation": "linear_static_truss",
+                "input_hash": content_hash({"nodes": 4, "members": 3}),
+                "model_fingerprint": content_hash({"model": "three-member-truss"}),
+                "status": "SUCCEEDED", "return_code": 0,
                 "output": {"displacement": 0.01, "member_count": 3},
                 "stdout_sha256": hashlib.sha256(b"solver stdout").hexdigest(),
                 "stderr_sha256": hashlib.sha256(b"").hexdigest(),
@@ -239,3 +275,106 @@ def test_ndjson_stdio_round_trip_across_two_processes(tmp_path):
     verified = json.loads(verified_proc.stdout)
     assert verified["decision"] == "PASS"
     assert verified["ledger"]["closure_valid"] is True
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "project_id", "revision_id", "run_id", "external_system", "adapter_id",
+        "adapter_version", "operation", "input_hash", "model_fingerprint",
+    ],
+)
+def test_external_result_rejects_mismatched_run_identity(tmp_path, field):
+    service, ledger, admit = setup_service(tmp_path)
+    admitted = service.handle(admit)
+    result = {
+        "project_id": "tessera-project", "revision_id": "rev-7",
+        "run_id": "run-1", "external_system": "openseespy",
+        "adapter_id": "tessera.openseespy", "adapter_version": "0.1.0",
+        "operation": "linear_static_truss",
+        "input_hash": content_hash({"nodes": 4, "members": 3}),
+        "model_fingerprint": content_hash({"model": "three-member-truss"}),
+        "status": "SUCCEEDED", "return_code": 0,
+        "output": {"displacement": 0.01, "member_count": 3},
+    }
+    result[field] = "tampered-" + field
+    request = {
+        "protocol": "cal.external-assurance/1",
+        "request_id": "identity-check-" + field,
+        "operation": "verify_external_result",
+        "payload": {
+            "schema_version": 1,
+            "admission_id": admitted["admission_id"],
+            "binding_hash": admitted["binding_hash"],
+            "execution_result": result,
+        },
+    }
+    response = service.handle(request)
+    assert response["decision"] == "ABSTAIN"
+    assert response["error_code"] == "RESULT_IDENTITY_MISMATCH"
+    ledger.close()
+
+
+def test_external_result_requires_complete_run_identity(tmp_path):
+    service, ledger, admit = setup_service(tmp_path)
+    admitted = service.handle(admit)
+    request = {
+        "protocol": "cal.external-assurance/1",
+        "request_id": "identity-missing-field",
+        "operation": "verify_external_result",
+        "payload": {
+            "schema_version": 1,
+            "admission_id": admitted["admission_id"],
+            "binding_hash": admitted["binding_hash"],
+            "execution_result": {
+                "external_system": "openseespy", "adapter_id": "tessera.openseespy",
+                "run_id": "run-1", "status": "SUCCEEDED", "return_code": 0,
+                "output": {"displacement": 0.01, "member_count": 3},
+            },
+        },
+    }
+    response = service.handle(request)
+    assert response["decision"] == "ABSTAIN"
+    assert response["error_code"] == "RESULT_IDENTITY_MISMATCH"
+    ledger.close()
+
+
+def test_external_result_rejects_verifier_identity_mismatch(tmp_path):
+    service, ledger, admit = setup_service(tmp_path)
+    admitted = service.handle(admit)
+
+    class SpoofingVerifier(TrussVerifier):
+        def verify(self, task, output):
+            result = super().verify(task, output)
+            return VerificationResult(
+                verdict=result.verdict,
+                verifier_id="unregistered.spoof",
+                reason=result.reason,
+                evidence=result.evidence,
+            )
+
+    service.verifiers[TrussVerifier.verifier_id] = SpoofingVerifier()
+    request = {
+        "protocol": "cal.external-assurance/1",
+        "request_id": "verifier-identity-mismatch",
+        "operation": "verify_external_result",
+        "payload": {
+            "schema_version": 1,
+            "admission_id": admitted["admission_id"],
+            "binding_hash": admitted["binding_hash"],
+            "execution_result": {
+                "project_id": "tessera-project", "revision_id": "rev-7",
+                "run_id": "run-1", "external_system": "openseespy",
+                "adapter_id": "tessera.openseespy", "adapter_version": "0.1.0",
+                "operation": "linear_static_truss",
+                "input_hash": content_hash({"nodes": 4, "members": 3}),
+                "model_fingerprint": content_hash({"model": "three-member-truss"}),
+                "status": "SUCCEEDED", "return_code": 0,
+                "output": {"displacement": 0.01, "member_count": 3},
+            },
+        },
+    }
+    response = service.handle(request)
+    assert response["decision"] == "ABSTAIN"
+    assert response["error_code"] == "VERIFIER_IDENTITY_MISMATCH"
+    ledger.close()
