@@ -1,0 +1,385 @@
+{
+  "fixture_schema": "cpc-struct/0.1.0",
+  "title": "CPC-STRUCT shared structural certificate lifecycle vectors",
+  "semantics": {
+    "verdicts": [
+      "PASS",
+      "FAIL",
+      "ABSTAIN"
+    ],
+    "lifecycle_actions": [
+      "INHERIT",
+      "TRANSFORM",
+      "REVERIFY",
+      "WITHDRAW"
+    ],
+    "epistemic_precedence": [
+      "ABSTAIN",
+      "FAIL",
+      "PASS"
+    ],
+    "note": "Vectors test the shared claim-relative evidence contract; they are not finite-element solutions or code-compliance proofs."
+  },
+  "cases": [
+    {
+      "id": "NEG-01",
+      "pair_id": "PAIR-01",
+      "polarity": "negative",
+      "scenario": "source_revision_mismatch",
+      "reuse_route": "PERSIST",
+      "claim": "analysis",
+      "successor_change": "source revision changed without a verified binding",
+      "obligation": "source_revision_binding",
+      "expected": {
+        "verdict": "FAIL",
+        "lifecycle": "WITHDRAW",
+        "reason": "SOURCE_REVISION_MISMATCH"
+      }
+    },
+    {
+      "id": "POS-01",
+      "pair_id": "PAIR-01",
+      "polarity": "positive",
+      "scenario": "source_revision_bound",
+      "reuse_route": "PERSIST",
+      "claim": "analysis",
+      "successor_change": "source revision is pinned and bound to the certificate",
+      "obligation": "source_revision_binding",
+      "expected": {
+        "verdict": "PASS",
+        "lifecycle": "INHERIT",
+        "reason": "ALL_REQUIRED_OBLIGATIONS_PASSED"
+      }
+    },
+    {
+      "id": "NEG-02",
+      "pair_id": "PAIR-02",
+      "polarity": "negative",
+      "scenario": "material_threshold_tightened_below_demand",
+      "reuse_route": "PERSIST",
+      "claim": "failure_admissibility",
+      "successor_change": "fracture threshold is known to be below the certified demand",
+      "obligation": "material_limit",
+      "expected": {
+        "verdict": "FAIL",
+        "lifecycle": "WITHDRAW",
+        "reason": "FAILURE_LIMIT_VIOLATED"
+      }
+    },
+    {
+      "id": "POS-02",
+      "pair_id": "PAIR-02",
+      "polarity": "positive",
+      "scenario": "material_threshold_margin_preserved",
+      "reuse_route": "PERSIST",
+      "claim": "failure_admissibility",
+      "successor_change": "verified demand upper bound remains below threshold lower bound",
+      "obligation": "material_limit",
+      "expected": {
+        "verdict": "PASS",
+        "lifecycle": "INHERIT",
+        "reason": "ALL_REQUIRED_OBLIGATIONS_PASSED"
+      }
+    },
+    {
+      "id": "NEG-03",
+      "pair_id": "PAIR-03",
+      "polarity": "negative",
+      "scenario": "uncertainty_intervals_overlap",
+      "reuse_route": "PERSIST",
+      "claim": "failure_admissibility",
+      "successor_change": "demand and capacity intervals overlap so neither safety nor failure is established",
+      "obligation": "interval_separation",
+      "expected": {
+        "verdict": "ABSTAIN",
+        "lifecycle": "REVERIFY",
+        "reason": "UNCERTAINTY_DOES_NOT_SEPARATE_CLAIM"
+      }
+    },
+    {
+      "id": "POS-03",
+      "pair_id": "PAIR-03",
+      "polarity": "positive",
+      "scenario": "uncertainty_intervals_separated_safe",
+      "reuse_route": "PERSIST",
+      "claim": "failure_admissibility",
+      "successor_change": "demand upper bound is strictly below capacity lower bound",
+      "obligation": "interval_separation",
+      "expected": {
+        "verdict": "PASS",
+        "lifecycle": "INHERIT",
+        "reason": "ALL_REQUIRED_OBLIGATIONS_PASSED"
+      }
+    },
+    {
+      "id": "NEG-04",
+      "pair_id": "PAIR-04",
+      "polarity": "negative",
+      "scenario": "event_chronology_missing",
+      "reuse_route": "TRANSFORM",
+      "claim": "event_history",
+      "successor_change": "member-loss claim lacks authenticated event order and time evidence",
+      "obligation": "event_chronology",
+      "expected": {
+        "verdict": "ABSTAIN",
+        "lifecycle": "REVERIFY",
+        "reason": "EVENT_PROVENANCE_INCOMPLETE"
+      }
+    },
+    {
+      "id": "POS-04",
+      "pair_id": "PAIR-04",
+      "polarity": "positive",
+      "scenario": "event_chronology_complete",
+      "reuse_route": "TRANSFORM",
+      "claim": "event_history",
+      "successor_change": "event identity order and event-time evidence are bound and independently checked",
+      "obligation": "event_chronology",
+      "expected": {
+        "verdict": "PASS",
+        "lifecycle": "TRANSFORM",
+        "reason": "SUCCESSOR_EVENT_EVIDENCE_VERIFIED"
+      }
+    },
+    {
+      "id": "NEG-05",
+      "pair_id": "PAIR-05",
+      "polarity": "negative",
+      "scenario": "successor_topology_unbound",
+      "reuse_route": "TRANSFORM",
+      "claim": "equilibrium",
+      "successor_change": "successor member set has no authenticated topology digest",
+      "obligation": "topology_binding",
+      "expected": {
+        "verdict": "ABSTAIN",
+        "lifecycle": "REVERIFY",
+        "reason": "SUCCESSOR_TOPOLOGY_NOT_BOUND"
+      }
+    },
+    {
+      "id": "POS-05",
+      "pair_id": "PAIR-05",
+      "polarity": "positive",
+      "scenario": "successor_topology_bound",
+      "reuse_route": "TRANSFORM",
+      "claim": "equilibrium",
+      "successor_change": "successor topology digest is bound to the assembled successor model",
+      "obligation": "topology_binding",
+      "expected": {
+        "verdict": "PASS",
+        "lifecycle": "TRANSFORM",
+        "reason": "SUCCESSOR_TOPOLOGY_VERIFIED"
+      }
+    },
+    {
+      "id": "NEG-06",
+      "pair_id": "PAIR-06",
+      "polarity": "negative",
+      "scenario": "load_outside_certified_envelope",
+      "reuse_route": "PERSIST",
+      "claim": "equilibrium",
+      "successor_change": "successor load is known to exceed the predecessor certificate envelope",
+      "obligation": "load_envelope",
+      "expected": {
+        "verdict": "FAIL",
+        "lifecycle": "WITHDRAW",
+        "reason": "LOAD_ENVELOPE_VIOLATED"
+      }
+    },
+    {
+      "id": "POS-06",
+      "pair_id": "PAIR-06",
+      "polarity": "positive",
+      "scenario": "load_inside_certified_envelope",
+      "reuse_route": "PERSIST",
+      "claim": "equilibrium",
+      "successor_change": "successor load lies within the certified envelope including declared uncertainty",
+      "obligation": "load_envelope",
+      "expected": {
+        "verdict": "PASS",
+        "lifecycle": "INHERIT",
+        "reason": "ALL_REQUIRED_OBLIGATIONS_PASSED"
+      }
+    },
+    {
+      "id": "NEG-07",
+      "pair_id": "PAIR-07",
+      "polarity": "negative",
+      "scenario": "support_change_without_model_transfer",
+      "reuse_route": "TRANSFORM",
+      "claim": "equilibrium",
+      "successor_change": "support stiffness changed but no sound model transformation or successor solve evidence exists",
+      "obligation": "support_model",
+      "expected": {
+        "verdict": "ABSTAIN",
+        "lifecycle": "REVERIFY",
+        "reason": "SUPPORT_MODEL_TRANSFER_MISSING"
+      }
+    },
+    {
+      "id": "POS-07",
+      "pair_id": "PAIR-07",
+      "polarity": "positive",
+      "scenario": "support_change_with_verified_transfer",
+      "reuse_route": "TRANSFORM",
+      "claim": "equilibrium",
+      "successor_change": "support change is encoded in successor model and successor equilibrium is independently checked",
+      "obligation": "support_model",
+      "expected": {
+        "verdict": "PASS",
+        "lifecycle": "TRANSFORM",
+        "reason": "SUCCESSOR_MODEL_VERIFIED"
+      }
+    },
+    {
+      "id": "NEG-08",
+      "pair_id": "PAIR-08",
+      "polarity": "negative",
+      "scenario": "discretization_change_without_error_transfer",
+      "reuse_route": "PERSIST",
+      "claim": "numerical_accuracy",
+      "successor_change": "mesh changed and predecessor discretization error evidence has no valid transfer bound",
+      "obligation": "discretization",
+      "expected": {
+        "verdict": "ABSTAIN",
+        "lifecycle": "REVERIFY",
+        "reason": "NUMERICAL_ERROR_BOUND_NOT_TRANSFERRED"
+      }
+    },
+    {
+      "id": "POS-08",
+      "pair_id": "PAIR-08",
+      "polarity": "positive",
+      "scenario": "discretization_change_with_enclosure",
+      "reuse_route": "TRANSFORM",
+      "claim": "numerical_accuracy",
+      "successor_change": "successor discretization has an independently checked conservative error enclosure",
+      "obligation": "discretization",
+      "expected": {
+        "verdict": "PASS",
+        "lifecycle": "TRANSFORM",
+        "reason": "NUMERICAL_ENCLOSURE_VERIFIED"
+      }
+    },
+    {
+      "id": "NEG-09",
+      "pair_id": "PAIR-09",
+      "polarity": "negative",
+      "scenario": "solver_version_unqualified",
+      "reuse_route": "PERSIST",
+      "claim": "numerical_accuracy",
+      "successor_change": "solver version changed without a qualified equivalence or error-impact argument",
+      "obligation": "solver_version",
+      "expected": {
+        "verdict": "ABSTAIN",
+        "lifecycle": "REVERIFY",
+        "reason": "SOLVER_VERSION_UNQUALIFIED"
+      }
+    },
+    {
+      "id": "POS-09",
+      "pair_id": "PAIR-09",
+      "polarity": "positive",
+      "scenario": "solver_version_equivalence_verified",
+      "reuse_route": "TRANSFORM",
+      "claim": "numerical_accuracy",
+      "successor_change": "version change is covered by a verified equivalence contract and successor checks",
+      "obligation": "solver_version",
+      "expected": {
+        "verdict": "PASS",
+        "lifecycle": "TRANSFORM",
+        "reason": "SOLVER_EQUIVALENCE_VERIFIED"
+      }
+    },
+    {
+      "id": "NEG-10",
+      "pair_id": "PAIR-10",
+      "polarity": "negative",
+      "scenario": "objective_changed_optimality_reused",
+      "reuse_route": "PERSIST",
+      "claim": "optimality",
+      "successor_change": "objective function changed while predecessor optimality certificate was reused unchanged",
+      "obligation": "objective_binding",
+      "expected": {
+        "verdict": "FAIL",
+        "lifecycle": "WITHDRAW",
+        "reason": "OPTIMALITY_CLAIM_CHANGED"
+      }
+    },
+    {
+      "id": "POS-10",
+      "pair_id": "PAIR-10",
+      "polarity": "positive",
+      "scenario": "objective_and_admissible_set_unchanged",
+      "reuse_route": "PERSIST",
+      "claim": "optimality",
+      "successor_change": "objective admissible set and convexity assumptions are unchanged and independently bound",
+      "obligation": "objective_binding",
+      "expected": {
+        "verdict": "PASS",
+        "lifecycle": "INHERIT",
+        "reason": "OPTIMALITY_PREDICATE_PERSISTS"
+      }
+    },
+    {
+      "id": "NEG-11",
+      "pair_id": "PAIR-11",
+      "polarity": "negative",
+      "scenario": "cyclic_dependency_without_progress_proof",
+      "reuse_route": "PERSIST",
+      "claim": "proof_well_foundedness",
+      "successor_change": "cyclic certificate dependencies have no accepted global trace or ranking argument",
+      "obligation": "well_foundedness",
+      "expected": {
+        "verdict": "ABSTAIN",
+        "lifecycle": "REVERIFY",
+        "reason": "CYCLIC_PROOF_PROGRESS_UNESTABLISHED"
+      }
+    },
+    {
+      "id": "POS-11",
+      "pair_id": "PAIR-11",
+      "polarity": "positive",
+      "scenario": "cyclic_dependency_with_global_progress_proof",
+      "reuse_route": "TRANSFORM",
+      "claim": "proof_well_foundedness",
+      "successor_change": "cyclic dependencies satisfy an independently checked global progress condition",
+      "obligation": "well_foundedness",
+      "expected": {
+        "verdict": "PASS",
+        "lifecycle": "TRANSFORM",
+        "reason": "CYCLIC_PROOF_PROGRESS_VERIFIED"
+      }
+    },
+    {
+      "id": "NEG-12",
+      "pair_id": "PAIR-12",
+      "polarity": "negative",
+      "scenario": "reuse_cost_not_below_full_recompute",
+      "reuse_route": "PERSIST",
+      "claim": "economic_claim",
+      "successor_change": "measured equivalent-assurance reuse cost is not strictly below full recomputation cost",
+      "obligation": "cost_comparison",
+      "expected": {
+        "verdict": "FAIL",
+        "lifecycle": "WITHDRAW",
+        "reason": "ECONOMIC_ADVANTAGE_NOT_ESTABLISHED"
+      }
+    },
+    {
+      "id": "POS-12",
+      "pair_id": "PAIR-12",
+      "polarity": "positive",
+      "scenario": "reuse_cost_strictly_below_full_recompute",
+      "reuse_route": "PERSIST",
+      "claim": "economic_claim",
+      "successor_change": "measured reuse and full recomputation provide equivalent assurance and reuse is strictly cheaper",
+      "obligation": "cost_comparison",
+      "expected": {
+        "verdict": "PASS",
+        "lifecycle": "INHERIT",
+        "reason": "EQUIVALENT_ASSURANCE_COST_ADVANTAGE_VERIFIED"
+      }
+    }
+  ]
+}
