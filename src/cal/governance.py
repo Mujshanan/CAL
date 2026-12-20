@@ -131,6 +131,11 @@ class AuthorizationService:
         self._events: list[AuthorizationEvent] = []
 
     @property
+    def authority_id(self) -> str:
+        """Identifier of the configured signing authority."""
+        return self._authority_id
+
+    @property
     def trusted_public_keys(self) -> Mapping[str, bytes]:
         """Defensive snapshot of independently provisioned authority trust pins."""
         return dict(self._trusted_public_keys)
