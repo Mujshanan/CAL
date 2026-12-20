@@ -1,8 +1,20 @@
 from dataclasses import replace
 
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
 import pytest
 
 from cal import AuthorizationGrant, AuthorizationService, VersionManifest
+
+
+AUTHORITY_KEY = Ed25519PrivateKey.from_private_bytes(bytes(range(1, 33)))
+AUTHORITY_ID = "restore-test-authority"
+AUTHORITY_PUBLIC_KEYS = {
+    AUTHORITY_ID: AUTHORITY_KEY.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+}
 
 
 def _service():
@@ -12,7 +24,8 @@ def _service():
             operations=frozenset({"solve"}),
             scopes=frozenset({"execute"}),
         )
-    })
+    }, authority_id=AUTHORITY_ID, signing_key=AUTHORITY_KEY,
+       trusted_public_keys=AUTHORITY_PUBLIC_KEYS)
 
 
 def _events():
