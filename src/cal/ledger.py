@@ -383,14 +383,14 @@ class EvidenceLedger:
                 ORDER BY sequence
                 """
             ).fetchall()
-            previous_hash = rows[-1] and json.loads(rows[-1]["payload_json"]).get("event_hash") if rows else None
-            if event.sequence != len(rows) or event.previous_event_hash != previous_hash:
-                raise PermissionError("authorization event sequence is stale or discontinuous")
+            previous_hash = json.loads(rows[-1]["payload_json"]).get("event_hash") if rows else None
             if any(
                 json.loads(row["payload_json"]).get("event_hash") == event.event_hash
                 for row in rows
             ):
                 raise PermissionError("authorization event replay is rejected")
+            if event.sequence != len(rows) or event.previous_event_hash != previous_hash:
+                raise PermissionError("authorization event sequence is stale or discontinuous")
             ledger_event = self._append_in_transaction(
                 event_type="cal.authorization",
                 aggregate_id=event.task_id,
