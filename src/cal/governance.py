@@ -12,6 +12,7 @@ from enum import Enum
 from typing import Mapping
 
 from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 from .contracts import Verdict, content_hash
@@ -118,7 +119,9 @@ class AuthorizationService:
             if not authority_id.strip():
                 raise ValueError("a signing authorization authority requires a non-empty authority_id")
             pinned = self._trusted_public_keys.get(authority_id)
-            expected = signing_key.public_key().public_bytes_raw()
+            expected = signing_key.public_key().public_bytes(
+                serialization.Encoding.Raw, serialization.PublicFormat.Raw
+            )
             if pinned != expected:
                 raise ValueError("signing authority public key must be independently supplied in trusted_public_keys")
         if any(not isinstance(key, bytes) or len(key) != 32 for key in self._trusted_public_keys.values()):
