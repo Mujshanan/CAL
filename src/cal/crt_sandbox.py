@@ -177,7 +177,34 @@ def _inspect_container(podman: str, container_id: str) -> None:
     except (KeyError, TypeError, AttributeError) as exc:
         raise CRTSandboxRejected("SANDBOX_EFFECTIVE_POLICY_UNAVAILABLE") from exc
     if not valid:
-        raise CRTSandboxRejected("SANDBOX_EFFECTIVE_POLICY_MISMATCH")
+        checks = {
+            "network_none": host.get("NetworkMode") == "none",
+            "root_readonly": host.get("ReadonlyRootfs") is True,
+            "container_user": config.get("User") == "65532:65532",
+            "userns_private": host.get("UsernsMode") == "private",
+            "uid_mapping": isinstance(uid_map, list) and bool(uid_map),
+            "gid_mapping": isinstance(gid_map, list) and bool(gid_map),
+            "pid_private": host.get("PidMode") == "private",
+            "ipc_private": host.get("IpcMode") == "private",
+            "capabilities_dropped": "ALL" in cap_drop,
+            "no_new_privileges": any("no-new-privileges" in x for x in security),
+            "pids_limit": host.get("PidsLimit") == 32,
+            "memory_limit": host.get("Memory") == 256 * 1024 * 1024,
+            "cpu_limit": host.get("NanoCpus") == 1_000_000_000,
+            "tmpfs_policy": isinstance(tmpfs, dict) and "/tmp" in tmpfs
+                and all(option in str(tmpfs["/tmp"]) for option in
+                        ("rw", "noexec", "nosuid", "nodev", "size=16m")),
+            "ulimits": {
+                (u.get("Name"), u.get("Soft"), u.get("Hard"))
+                for u in host.get("Ulimits", []) if isinstance(u, dict)
+            } >= {("nofile", 64, 64), ("fsize", 16777216, 16777216)},
+            "no_host_binds": not host.get("Binds") and not host.get("Mounts"),
+            "runtime_mounts_only": runtime_mounts_only,
+        }
+        failed = [name for name, ok in checks.items() if not ok]
+        raise CRTSandboxRejected("SANDBOX_EFFECTIVE_POLICY_MISMATCH") from RuntimeError(
+            "failed effective policy checks: " + ", ".join(failed)
+        )
 
 
 def _kill_process_group(process: subprocess.Popen[bytes]) -> None:
