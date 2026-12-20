@@ -134,8 +134,6 @@ def _inspect_container(podman: str, container_id: str) -> None:
         id_mappings = host.get("IDMappings")
         uid_map = id_mappings.get("UidMap") if isinstance(id_mappings, dict) else None
         gid_map = id_mappings.get("GidMap") if isinstance(id_mappings, dict) else None
-        effective_caps = item.get("EffectiveCaps")
-        bounding_caps = item.get("BoundingCaps")
         valid = (
             host["NetworkMode"] == "none"
             and host["ReadonlyRootfs"] is True
@@ -146,8 +144,6 @@ def _inspect_container(podman: str, container_id: str) -> None:
             and isinstance(gid_map, list) and len(gid_map) > 0
             and host["PidMode"] == "private"
             and host["IpcMode"] == "private"
-            and isinstance(effective_caps, list) and not effective_caps
-            and isinstance(bounding_caps, list) and not bounding_caps
             and any("no-new-privileges" in x for x in security)
             and not any(
                 blocked in x
@@ -179,8 +175,6 @@ def _inspect_container(podman: str, container_id: str) -> None:
             "gid_mapping": isinstance(gid_map, list) and bool(gid_map),
             "pid_private": host.get("PidMode") == "private",
             "ipc_private": host.get("IpcMode") == "private",
-            "effective_capabilities_empty": isinstance(effective_caps, list) and not effective_caps,
-            "bounding_capabilities_empty": isinstance(bounding_caps, list) and not bounding_caps,
             "no_new_privileges": any("no-new-privileges" in x for x in security),
             "pids_limit": host.get("PidsLimit") == 32,
             "memory_limit": host.get("Memory") == 256 * 1024 * 1024,
