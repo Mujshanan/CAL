@@ -37,6 +37,7 @@ The public-key map must be provisioned by the host from a trusted deployment con
 - Key custody, provisioning, rotation, revocation, hardware protection and external trust-anchor distribution are not implemented by this module.
 - Hostile privileged operators who can replace the application, alter trust configuration, or control the signing process remain outside this local software guarantee.
 - Ledger hash chaining is tamper-evident, not WORM storage. External anchoring and independently controlled backups remain deployment requirements.
+- Pre-CAL-014 unsigned authorization history cannot be silently upgraded or retroactively signed. Recovery rejects it; migration requires an explicit external audit/re-authorization procedure and must not infer historical authority from the event hash alone.
 - This is an authorization integrity boundary, not an engineering PASS certificate. CAL's PASS/FAIL/ABSTAIN rules and independent evidence verification remain separate.
 
 ## Required tests
