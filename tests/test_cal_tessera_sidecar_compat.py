@@ -3,6 +3,9 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
 from cal import (
     ArtifactAttestation,
     AuthorizationGrant,
@@ -66,13 +69,21 @@ def test_tessera_external_assurance_protocol_admit_verify_and_close(tmp_path: Pa
         operation=operation,
         inputs=inputs,
     )
+    authority_key = Ed25519PrivateKey.from_private_bytes(bytes(range(1, 33)))
+    authority_id = "tessera-cal-test-authority"
+    trusted_public_keys = {
+        authority_id: authority_key.public_key().public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw
+        )
+    }
     authorization = AuthorizationService({
         principal: AuthorizationGrant(
             principal_id=principal,
             operations=frozenset({operation}),
             scopes=frozenset({"execute"}),
         )
-    })
+    }, authority_id=authority_id, signing_key=authority_key,
+       trusted_public_keys=trusted_public_keys)
     assert set(authorization.grants) == {principal}
 
     ledger_path = tmp_path / "cal-evidence.sqlite"
