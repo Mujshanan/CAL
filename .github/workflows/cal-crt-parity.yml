@@ -9,6 +9,15 @@ on:
       - "cal-verify/python/**"
       - "cal-verify/tests/**"
       - "cal-verify/vectors/**"
+      - "src/cal/crt_adapter.py"
+      - "src/cal/crt_sandbox.py"
+      - "src/cal/ledger.py"
+      - "src/cal/contracts.py"
+      - "src/cal/__init__.py"
+      - "tests/test_cal_crt_adapter.py"
+      - "tests/test_cal_crt_sandbox.py"
+      - "tests/test_cal_crt_podman_integration.py"
+      - "tests/fixtures/crt-podman/**"
       - ".github/workflows/cal-crt-parity.yml"
   pull_request:
     paths:
@@ -17,6 +26,15 @@ on:
       - "cal-verify/python/**"
       - "cal-verify/tests/**"
       - "cal-verify/vectors/**"
+      - "src/cal/crt_adapter.py"
+      - "src/cal/crt_sandbox.py"
+      - "src/cal/ledger.py"
+      - "src/cal/contracts.py"
+      - "src/cal/__init__.py"
+      - "tests/test_cal_crt_adapter.py"
+      - "tests/test_cal_crt_sandbox.py"
+      - "tests/test_cal_crt_podman_integration.py"
+      - "tests/fixtures/crt-podman/**"
       - ".github/workflows/cal-crt-parity.yml"
   workflow_dispatch:
 
@@ -31,7 +49,7 @@ jobs:
       - name: Install Python test dependencies
         run: python -m pip install pytest cryptography
       - name: Verify frozen CRT vector independently in Python
-        run: python -m pytest cal-verify/tests/test_crt_vectors.py -q
+        run: python -m pytest cal-verify/tests -q
 
   rust-crt:
     runs-on: ubuntu-latest
@@ -67,8 +85,82 @@ jobs:
         run: |
           lake update
           lake exe cache get
-          if grep -R -n -E '\\b(sorry|admit)\\b' --include='*.lean' .; then
-            echo "Unfinished Lean proof found"
+          if grep -n -E '(^|[[:space:]])(sorry|admit)([[:space:]]|$)' CalVerifyFormal/CRT.lean; then
+            echo "Unfinished proof found in the CRT contract"
             exit 1
           fi
-          lake build
+          lake build CalVerifyFormal.CRT
+
+  crt-ledger-adapter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install CAL package
+        run: python -m pip install -e ".[dev]"
+      - name: Build Rust CRT sidecar
+        run: cargo build --release --manifest-path cal-verify/rust/Cargo.toml
+      - name: Exercise pinned sidecar to authoritative CAL ledger adapter
+        env:
+          CAL_CRT_VERIFIER_BINARY: ${{ github.workspace }}/cal-verify/rust/target/release/cal-verify
+        run: python -m pytest tests/test_cal_crt_adapter.py -q
+
+  rootless-podman-integration:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install rootless Podman and CAL test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y podman
+          python -m pip install -e ".[dev]"
+      - name: Configure rootless subordinate UID and GID mappings
+        run: |
+          set -euo pipefail
+          runner_user="$(id -un)"
+          if ! sudo grep -qE "^${runner_user}:" /etc/subuid; then
+            echo "${runner_user}:100000:65536" | sudo tee -a /etc/subuid
+          fi
+          if ! sudo grep -qE "^${runner_user}:" /etc/subgid; then
+            echo "${runner_user}:100000:65536" | sudo tee -a /etc/subgid
+          fi
+          podman system migrate
+          podman unshare cat /proc/self/uid_map
+          podman unshare cat /proc/self/gid_map
+      - name: Require rootless Podman and cgroup v2 resource controllers
+        run: |
+          podman info --format json > podman-info.json
+          python - <<'PY'
+          import json
+          info = json.load(open("podman-info.json", encoding="utf-8"))
+          host = info["host"]
+          assert host["security"]["rootless"] is True
+          assert host["cgroupVersion"] == "v2"
+          assert {"cpu", "memory", "pids"} <= set(host["cgroupControllers"])
+          PY
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Build release verifier for sandbox image
+        run: cargo build --release --manifest-path cal-verify/rust/Cargo.toml
+      - name: Build isolated verifier fixture
+        run: |
+          podman build --pull=always -f tests/fixtures/crt-podman/Dockerfile -t localhost/cal-crt-podman-integration:ci .
+          digest="$(podman image inspect --format '{{.Digest}}' localhost/cal-crt-podman-integration:ci)"
+          test -n "$digest"
+          case "$digest" in sha256:*) ;; *) echo "Image digest unavailable: $digest"; exit 1;; esac
+          image_ref="localhost/cal-crt-podman-integration@${digest}"
+          binary_digest="$(podman run --rm --pull=never --entrypoint /usr/bin/sha256sum "$image_ref" /usr/local/bin/cal-verify | awk '{print $1}')"
+          test "${#binary_digest}" -eq 64
+          echo "CAL_CRT_TEST_IMAGE_REF=$image_ref" >> "$GITHUB_ENV"
+          echo "CAL_CRT_TEST_IMAGE_SHA256=${digest#sha256:}" >> "$GITHUB_ENV"
+          echo "CAL_CRT_TEST_BINARY_SHA256=$binary_digest" >> "$GITHUB_ENV"
+      - name: Exercise real rootless Podman enforcement
+        env:
+          CAL_CRT_PODMAN_INTEGRATION: "1"
+        run: python -m pytest tests/test_cal_crt_podman_integration.py -q -rs

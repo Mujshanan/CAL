@@ -1,0 +1,134 @@
+{
+  "schema_version": "cal-crt-conformance/1",
+  "base_vector": "crt-valid.json",
+  "cases": [
+    {
+      "id": "CRT-X01-forged-authority-signature",
+      "mutations": [
+        {
+          "op": "set",
+          "path": [
+            "authorization_event",
+            "signature_b64"
+          ],
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+        }
+      ],
+      "expected_reason": "AUTHORIZATION_EVENT_INVALID_OR_OUT_OF_SCOPE"
+    },
+    {
+      "id": "CRT-X02-stale-source-state",
+      "mutations": [
+        {
+          "op": "set",
+          "path": [
+            "source",
+            "physical_state_hash"
+          ],
+          "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "expected_reason": "SOURCE_CERTIFICATE_REVISION_MISMATCH"
+    },
+    {
+      "id": "CRT-X03-certificate-payload-tamper",
+      "mutations": [
+        {
+          "op": "set",
+          "path": [
+            "certificate",
+            "remaining_slack_units"
+          ],
+          "value": 99
+        }
+      ],
+      "expected_reason": "CERTIFICATE_HASH_MISMATCH"
+    },
+    {
+      "id": "CRT-X04-decision-payload-tamper",
+      "mutations": [
+        {
+          "op": "set",
+          "path": [
+            "decision",
+            "debit_units"
+          ],
+          "value": 1
+        }
+      ],
+      "expected_reason": "DECISION_HASH_MISMATCH"
+    },
+    {
+      "id": "CRT-X05-reviewer-trust-pin-missing",
+      "mutations": [
+        {
+          "op": "remove",
+          "path": [
+            "trusted_public_keys",
+            "reviewer-B"
+          ]
+        }
+      ],
+      "expected_reason": "UNTRUSTED_OR_INVALID_REVIEWER_SIGNATURE"
+    },
+    {
+      "id": "CRT-X06-authority-trust-pin-substitution",
+      "mutations": [
+        {
+          "op": "set",
+          "path": [
+            "trusted_authority_public_keys",
+            "cal-authz-01"
+          ],
+          "value": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "expected_reason": "AUTHORIZATION_EVENT_INVALID_OR_OUT_OF_SCOPE"
+    },
+    {
+      "id": "CRT-X07-requirements-change",
+      "mutations": [
+        {
+          "op": "set",
+          "path": [
+            "target",
+            "requirements_hash"
+          ],
+          "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      ],
+      "expected_reason": "REQUIREMENTS_CHANGED_RECERTIFICATION_REQUIRED",
+      "resign": true
+    },
+    {
+      "id": "CRT-X08-self-approval-attempt",
+      "mutations": [
+        {
+          "op": "set",
+          "path": [
+            "certificate",
+            "issuer_id"
+          ],
+          "value": "reviewer-B"
+        }
+      ],
+      "expected_reason": "CERTIFICATE_ISSUER_SELF_APPROVAL",
+      "resign": true
+    },
+    {
+      "id": "CRT-X09-slack-debit-tamper",
+      "mutations": [
+        {
+          "op": "set",
+          "path": [
+            "decision",
+            "debit_units"
+          ],
+          "value": 101
+        }
+      ],
+      "expected_reason": "SLACK_DEBIT_EXCEEDS_AVAILABLE",
+      "resign": true
+    }
+  ]
+}

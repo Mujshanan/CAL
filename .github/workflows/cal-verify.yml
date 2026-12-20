@@ -22,7 +22,7 @@ jobs:
           python-version: "3.12"
       - uses: dtolnay/rust-toolchain@stable
       - name: Install Python test runner
-        run: python -m pip install pytest
+        run: python -m pip install pytest cryptography
       - name: Run Python verifier tests
         run: python -m pytest cal-verify/tests -q
       - name: Test Rust verifier

@@ -1,0 +1,54 @@
+#!/usr/local/bin/python
+import json
+import os
+import socket
+import sys
+
+request = json.load(sys.stdin)
+
+def mount_options(target):
+    try:
+        with open("/proc/mounts", encoding="utf-8") as stream:
+            for line in stream:
+                fields = line.split()
+                if len(fields) >= 4 and fields[1] == target:
+                    return fields[3].split(",")
+    except OSError:
+        return []
+    return []
+
+status = {}
+with open("/proc/self/status", encoding="ascii") as stream:
+    for line in stream:
+        if line.startswith("CapEff:"):
+            status["cap_eff"] = line.split()[1].lower()
+            break
+
+try:
+    with socket.create_connection(("198.51.100.1", 80), timeout=0.25):
+        network_blocked = False
+except OSError:
+    network_blocked = True
+
+marker = request.get("host_marker")
+try:
+    with open(marker, "rb") as stream:
+        host_marker_readable = bool(stream.read(1))
+except (OSError, TypeError):
+    host_marker_readable = False
+
+interfaces = sorted(os.listdir("/sys/class/net"))
+root_options = mount_options("/")
+tmp_options = mount_options("/tmp")
+print(json.dumps({
+    "uid": os.getuid(),
+    "gid": os.getgid(),
+    "cap_eff": status.get("cap_eff"),
+    "root_readonly": "ro" in root_options,
+    "tmp_noexec": "noexec" in tmp_options,
+    "tmp_nosuid": "nosuid" in tmp_options,
+    "tmp_nodev": "nodev" in tmp_options,
+    "network_blocked": network_blocked,
+    "interfaces": interfaces,
+    "host_marker_readable": host_marker_readable,
+}, sort_keys=True))

@@ -275,6 +275,115 @@ pub fn check_transfer(
     }
 }
 
+
+fn json_string(value: &Value, key: &str) -> Option<String> {
+    value.get(key)?.as_str().map(str::to_owned)
+}
+fn json_u64(value: &Value, key: &str) -> Option<u64> {
+    value.get(key)?.as_u64()
+}
+fn json_optional_string(value: &Value, key: &str) -> Option<Option<String>> {
+    match value.get(key)? {
+        Value::Null => Some(None),
+        Value::String(text) => Some(Some(text.clone())),
+        _ => None,
+    }
+}
+fn json_revision(value: &Value) -> Option<Revision> {
+    Some(Revision {
+        project_id: json_string(value, "project_id")?,
+        revision_id: json_string(value, "revision_id")?,
+        parent_state_hash: json_optional_string(value, "parent_state_hash")?,
+        requirements_hash: json_string(value, "requirements_hash")?,
+        physical_state_hash: json_string(value, "physical_state_hash")?,
+        computational_state_hash: json_string(value, "computational_state_hash")?,
+    })
+}
+fn json_key_map(value: &Value, field: &str) -> Option<BTreeMap<String, [u8; 32]>> {
+    let object = value.get(field)?.as_object()?;
+    let mut keys = BTreeMap::new();
+    for (id, raw) in object {
+        let text = raw.as_str()?;
+        if text.len() != 64 { return None; }
+        let mut bytes = [0u8; 32];
+        for (index, pair) in text.as_bytes().chunks_exact(2).enumerate() {
+            let pair = std::str::from_utf8(pair).ok()?;
+            bytes[index] = u8::from_str_radix(pair, 16).ok()?;
+        }
+        keys.insert(id.clone(), bytes);
+    }
+    Some(keys)
+}
+
+/// Parse the frozen cal-crt/2 JSON envelope and return a non-certifying eligibility result.
+pub fn check_transfer_json(value: &Value) -> Value {
+    let abstain = || json!({"eligibility":"ABSTAIN","reason":"INVALID_OR_INCOMPLETE_EVIDENCE"});
+    if value.get("schema_version").and_then(Value::as_str) != Some("cal-crt/2") {
+        return abstain();
+    }
+    let Some(source) = value.get("source").and_then(json_revision) else { return abstain(); };
+    let Some(target) = value.get("target").and_then(json_revision) else { return abstain(); };
+    let Some(cv) = value.get("certificate") else { return abstain(); };
+    let Some(dv) = value.get("decision") else { return abstain(); };
+    let Some(av) = value.get("authorization_event") else { return abstain(); };
+    let Some(certificate) = (|| Some(Certificate {
+        certificate_id: json_string(cv, "certificate_id")?,
+        issuer_id: json_string(cv, "issuer_id")?,
+        project_id: json_string(cv, "project_id")?,
+        revision_hash: json_string(cv, "revision_hash")?,
+        requirements_hash: json_string(cv, "requirements_hash")?,
+        contract_hash: json_string(cv, "contract_hash")?,
+        evidence_hash: json_string(cv, "evidence_hash")?,
+        verdict: json_string(cv, "verdict")?,
+        remaining_slack: json_u64(cv, "remaining_slack_units")?,
+        certificate_hash: json_string(cv, "certificate_hash")?,
+    }))() else { return abstain(); };
+    let Some(decision) = (|| Some(Decision {
+        decision_id: json_string(dv, "decision_id")?,
+        action: json_string(dv, "action")?,
+        source_certificate_hash: json_string(dv, "source_certificate_hash")?,
+        source_revision_hash: json_string(dv, "source_revision_hash")?,
+        target_revision_hash: json_string(dv, "target_revision_hash")?,
+        policy_hash: json_string(dv, "policy_hash")?,
+        authorization_event_hash: json_string(dv, "authorization_event_hash")?,
+        principal_id: json_string(dv, "principal_id")?,
+        debit: json_u64(dv, "debit_units")?,
+        reason: json_string(dv, "reason")?,
+        decision_hash: json_string(dv, "decision_hash")?,
+        signature_b64: json_string(dv, "signature_b64")?,
+    }))() else { return abstain(); };
+    let Some(authorization) = (|| Some(AuthorizationEvent {
+        sequence: json_u64(av, "sequence")?,
+        task_id: json_string(av, "task_id")?,
+        operation: json_string(av, "operation")?,
+        input_hash: json_string(av, "input_hash")?,
+        manifest_hash: json_string(av, "manifest_hash")?,
+        principal_id: json_string(av, "principal_id")?,
+        action: json_string(av, "action")?,
+        scope: json_string(av, "scope")?,
+        authorized: av.get("authorized")?.as_bool()?,
+        reason: json_string(av, "reason")?,
+        previous_event_hash: json_optional_string(av, "previous_event_hash")?,
+        authority_id: json_string(av, "authority_id")?,
+        event_hash: json_string(av, "event_hash")?,
+        signature_b64: json_string(av, "signature_b64")?,
+    }))() else { return abstain(); };
+    let Some(reviewer_keys) = json_key_map(value, "trusted_public_keys") else { return abstain(); };
+    let Some(authority_keys) = json_key_map(value, "trusted_authority_public_keys") else { return abstain(); };
+    match check_transfer(
+        &source, &target, &certificate, &decision, &authorization,
+        &reviewer_keys, &authority_keys,
+    ) {
+        TransferCheck::Abstain(reason) => json!({"eligibility":"ABSTAIN","reason":reason}),
+        TransferCheck::EligibleForLedgerCommit { remaining_slack, decision_hash } => json!({
+            "eligibility":"ELIGIBLE_FOR_LEDGER_COMMIT",
+            "reason":"ELIGIBLE",
+            "remaining_slack_units":remaining_slack,
+            "decision_hash":decision_hash,
+        }),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
