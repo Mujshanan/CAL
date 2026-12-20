@@ -180,7 +180,9 @@ class ExternalAssuranceService:
         )
         if not self.authorization.verify_event(auth):
             return {"ok": False, "decision": "ABSTAIN", "error_code": "AUTHORIZATION_SIGNATURE_INVALID"}
-        auth_event = self.ledger.append_authorization_event(auth)
+        auth_event = self.ledger.append_authorization_event(
+            auth, trusted_authority_public_keys=self.authorization.trusted_public_keys
+        )
         if not auth.authorized:
             integrity = self.ledger.verify()
             return {
