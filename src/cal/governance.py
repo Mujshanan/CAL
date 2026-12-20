@@ -273,6 +273,7 @@ class OverrideEvent:
     action: OverrideAction
     reason: str
     previous_event_hash: str | None
+    authorization_event_hash: str
     event_hash: str
 
 
@@ -313,7 +314,7 @@ class OverrideController:
             raise AuthorizationDenied(
                 "dispatch cannot be permitted when the verifier verdict is FAIL or ABSTAIN"
             )
-        self._authorization.require(
+        authorization_event = self._authorization.require(
             task_id=task_id,
             operation=operation,
             input_hash=input_hash,
@@ -334,6 +335,7 @@ class OverrideController:
             "action": action,
             "reason": reason,
             "previous_event_hash": self._events[-1].event_hash if self._events else None,
+            "authorization_event_hash": authorization_event.event_hash,
         }
         event = OverrideEvent(**payload, event_hash=content_hash({
             key: value.value if isinstance(value, Enum) else value
@@ -363,6 +365,7 @@ class OverrideController:
                 "action": event.action.value,
                 "reason": event.reason,
                 "previous_event_hash": event.previous_event_hash,
+                "authorization_event_hash": event.authorization_event_hash,
             }
             if content_hash(payload) != event.event_hash:
                 return False
