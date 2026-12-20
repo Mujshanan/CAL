@@ -154,7 +154,10 @@ class CALEngine:
                 task_id=task.task_id,
                 attestation=artifact_attestation,
             )
-            self._ledger.append_authorization_event(authorization_event)
+            self._ledger.append_authorization_event(
+                authorization_event,
+                trusted_authority_public_keys=self._trusted_authority_public_keys,
+            )
             authorization_hash = authorization_event.event_hash
             self._ledger.append_runtime_attestation(
                 task_id=task.task_id,
