@@ -448,7 +448,7 @@ class EvidenceLedger:
                 ORDER BY sequence
                 """
             ).fetchall()
-            matching_authorization = None
+            authorization_by_hash = {}
             for row in rows:
                 try:
                     prior = AuthorizationEvent(**json.loads(row["payload_json"]))
@@ -456,20 +456,26 @@ class EvidenceLedger:
                     raise RuntimeError("persisted authorization history is malformed") from exc
                 if not verify_authorization_event_signature(prior, trusted_authority_public_keys):
                     raise RuntimeError("persisted authorization history is invalid or untrusted")
-                if prior.event_hash == event.authorization_event_hash:
-                    matching_authorization = prior
-            expected_scope = f"override:{event.action.value.lower()}"
-            if (
-                matching_authorization is None
-                or not matching_authorization.authorized
-                or matching_authorization.task_id != event.task_id
-                or matching_authorization.operation != event.operation
-                or matching_authorization.input_hash != event.input_hash
-                or matching_authorization.manifest_hash != event.manifest_hash
-                or matching_authorization.principal_id != event.principal_id
-                or matching_authorization.action != event.action.value
-                or matching_authorization.scope != expected_scope
-            ):
+                authorization_by_hash[prior.event_hash] = prior
+
+            def has_matching_signed_authorization(override_payload: Mapping[str, Any]) -> bool:
+                authorization = authorization_by_hash.get(
+                    override_payload.get("authorization_event_hash")
+                )
+                action = override_payload.get("action")
+                return bool(
+                    authorization is not None
+                    and authorization.authorized
+                    and authorization.task_id == override_payload.get("task_id")
+                    and authorization.operation == override_payload.get("operation")
+                    and authorization.input_hash == override_payload.get("input_hash")
+                    and authorization.manifest_hash == override_payload.get("manifest_hash")
+                    and authorization.principal_id == override_payload.get("principal_id")
+                    and authorization.action == action
+                    and authorization.scope == f"override:{str(action).lower()}"
+                )
+
+            if not has_matching_signed_authorization(payload):
                 raise PermissionError("override event is not bound to a matching signed authorization")
 
             override_rows = self._connection.execute(
@@ -490,6 +496,7 @@ class EvidenceLedger:
                     prior_payload.get("sequence") != index
                     or prior_payload.get("previous_event_hash") != previous_hash
                     or content_hash(prior_unsigned) != prior_hash
+                    or not has_matching_signed_authorization(prior_payload)
                 ):
                     raise RuntimeError("persisted override history is invalid or discontinuous")
                 previous_hash = prior_hash
