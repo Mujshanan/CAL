@@ -178,6 +178,10 @@ class EvidenceLedger:
     ) -> LedgerEvent:
         if event_type == "cal.crt.transfer.committed":
             raise CRTReplayRejected("CRT_TRANSFER_REQUIRES_VERIFIED_ADAPTER")
+        if event_type == "cal.authorization":
+            raise PermissionError("CAL authorization events require signed append_authorization_event")
+        if event_type == "cal.override":
+            raise PermissionError("CAL override events require signed append_override_event")
         self._connection.execute("BEGIN IMMEDIATE")
         try:
             event = self._append_in_transaction(
@@ -356,37 +360,178 @@ class EvidenceLedger:
             payload=payload,
         )
 
-    def append_authorization_event(self, event: Any) -> LedgerEvent:
-        """Persist a CAL-003 authorization decision with its version/input binding."""
+    def append_authorization_event(
+        self, event: Any, *, trusted_authority_public_keys: Mapping[str, bytes]
+    ) -> LedgerEvent:
+        """Atomically append a trusted signed authorization event exactly once."""
         from dataclasses import asdict
         from enum import Enum
+        from .governance import AuthorizationEvent, verify_authorization_event_signature
+
+        if not verify_authorization_event_signature(event, trusted_authority_public_keys):
+            raise PermissionError("authorization event signature is invalid or untrusted")
+        payload = asdict(event)
+        payload = {
+            key: value.value if isinstance(value, Enum) else value
+            for key, value in payload.items()
+        }
+        self._connection.execute("BEGIN IMMEDIATE")
+        try:
+            integrity = self.verify()
+            if not integrity.valid:
+                raise RuntimeError("evidence ledger integrity failed before authorization append")
+            rows = self._connection.execute(
+                """
+                SELECT payload_json FROM ledger_events
+                WHERE event_type = 'cal.authorization'
+                ORDER BY sequence
+                """
+            ).fetchall()
+            previous_hash = None
+            for index, row in enumerate(rows):
+                try:
+                    prior = AuthorizationEvent(**json.loads(row["payload_json"]))
+                except (TypeError, ValueError, json.JSONDecodeError) as exc:
+                    raise RuntimeError("persisted authorization history is malformed") from exc
+                if (
+                    prior.sequence != index
+                    or prior.previous_event_hash != previous_hash
+                    or not verify_authorization_event_signature(
+                        prior, trusted_authority_public_keys
+                    )
+                ):
+                    raise RuntimeError("persisted authorization history is invalid or untrusted")
+                previous_hash = prior.event_hash
+                if prior.event_hash == event.event_hash:
+                    raise PermissionError("authorization event replay is rejected")
+            if event.sequence != len(rows) or event.previous_event_hash != previous_hash:
+                raise PermissionError("authorization event sequence is stale or discontinuous")
+            ledger_event = self._append_in_transaction(
+                event_type="cal.authorization",
+                aggregate_id=event.task_id,
+                payload=payload,
+            )
+            self._connection.execute("COMMIT")
+        except Exception:
+            self._connection.execute("ROLLBACK")
+            raise
+        return ledger_event
+
+    def append_override_event(
+        self, event: Any, *, trusted_authority_public_keys: Mapping[str, bytes]
+    ) -> LedgerEvent:
+        """Append an override only when it is bound to a trusted signed authorization."""
+        from dataclasses import asdict
+        from enum import Enum
+        from .governance import AuthorizationEvent, verify_authorization_event_signature
 
         payload = asdict(event)
         payload = {
             key: value.value if isinstance(value, Enum) else value
             for key, value in payload.items()
         }
-        return self.append(
-            event_type="cal.authorization",
-            aggregate_id=event.task_id,
-            payload=payload,
-        )
+        unsigned_override = {key: value for key, value in payload.items() if key != "event_hash"}
+        if content_hash(unsigned_override) != event.event_hash:
+            raise PermissionError("override event hash is invalid")
+        if not event.authorization_event_hash:
+            raise PermissionError("override event lacks a signed authorization binding")
 
-    def append_override_event(self, event: Any) -> LedgerEvent:
-        """Persist a CAL-003 override without changing its original verifier verdict."""
-        from dataclasses import asdict
-        from enum import Enum
+        self._connection.execute("BEGIN IMMEDIATE")
+        try:
+            integrity = self.verify()
+            if not integrity.valid:
+                raise RuntimeError("evidence ledger integrity failed before override append")
+            rows = self._connection.execute(
+                """
+                SELECT payload_json FROM ledger_events
+                WHERE event_type = 'cal.authorization'
+                ORDER BY sequence
+                """
+            ).fetchall()
+            authorization_by_hash = {}
+            previous_authorization_hash = None
+            for index, row in enumerate(rows):
+                try:
+                    prior = AuthorizationEvent(**json.loads(row["payload_json"]))
+                except (TypeError, ValueError, json.JSONDecodeError) as exc:
+                    raise RuntimeError("persisted authorization history is malformed") from exc
+                if (
+                    prior.sequence != index
+                    or prior.previous_event_hash != previous_authorization_hash
+                    or not verify_authorization_event_signature(prior, trusted_authority_public_keys)
+                ):
+                    raise RuntimeError("persisted authorization history is invalid or untrusted")
+                authorization_by_hash[prior.event_hash] = prior
+                previous_authorization_hash = prior.event_hash
 
-        payload = asdict(event)
-        payload = {
-            key: value.value if isinstance(value, Enum) else value
-            for key, value in payload.items()
-        }
-        return self.append(
-            event_type="cal.override",
-            aggregate_id=event.task_id,
-            payload=payload,
-        )
+            def has_matching_signed_authorization(override_payload: Mapping[str, Any]) -> bool:
+                authorization = authorization_by_hash.get(
+                    override_payload.get("authorization_event_hash")
+                )
+                action = override_payload.get("action")
+                context_hash = content_hash({
+                    "task_id": override_payload.get("task_id"),
+                    "operation": override_payload.get("operation"),
+                    "task_input_hash": override_payload.get("input_hash"),
+                    "manifest_hash": override_payload.get("manifest_hash"),
+                    "evidence_hash": override_payload.get("evidence_hash"),
+                    "original_verdict": override_payload.get("original_verdict"),
+                    "principal_id": override_payload.get("principal_id"),
+                    "action": action,
+                    "reason": override_payload.get("reason"),
+                })
+                return bool(
+                    authorization is not None
+                    and authorization.authorized
+                    and authorization.task_id == override_payload.get("task_id")
+                    and authorization.operation == override_payload.get("operation")
+                    and authorization.input_hash == context_hash
+                    and override_payload.get("authorization_context_hash") == context_hash
+                    and authorization.manifest_hash == override_payload.get("manifest_hash")
+                    and authorization.principal_id == override_payload.get("principal_id")
+                    and authorization.action == action
+                    and authorization.scope == f"override:{str(action).lower()}"
+                )
+
+            if not has_matching_signed_authorization(payload):
+                raise PermissionError("override event is not bound to a matching signed authorization")
+
+            override_rows = self._connection.execute(
+                """
+                SELECT payload_json FROM ledger_events
+                WHERE event_type = 'cal.override'
+                ORDER BY sequence
+                """
+            ).fetchall()
+            previous_hash = None
+            for index, row in enumerate(override_rows):
+                prior_payload = json.loads(row["payload_json"])
+                prior_hash = prior_payload.get("event_hash")
+                prior_unsigned = {
+                    key: value for key, value in prior_payload.items() if key != "event_hash"
+                }
+                if (
+                    prior_payload.get("sequence") != index
+                    or prior_payload.get("previous_event_hash") != previous_hash
+                    or content_hash(prior_unsigned) != prior_hash
+                    or not has_matching_signed_authorization(prior_payload)
+                ):
+                    raise RuntimeError("persisted override history is invalid or discontinuous")
+                previous_hash = prior_hash
+            if event.sequence != len(override_rows) or event.previous_event_hash != previous_hash:
+                raise PermissionError("override event sequence is stale or discontinuous")
+            if any(json.loads(row["payload_json"]).get("event_hash") == event.event_hash for row in override_rows):
+                raise PermissionError("override event replay is rejected")
+            ledger_event = self._append_in_transaction(
+                event_type="cal.override",
+                aggregate_id=event.task_id,
+                payload=payload,
+            )
+            self._connection.execute("COMMIT")
+        except Exception:
+            self._connection.execute("ROLLBACK")
+            raise
+        return ledger_event
 
     def replay(self, *, aggregate_id: str | None = None) -> tuple[LedgerEvent, ...]:
         if aggregate_id is None:
@@ -492,7 +637,9 @@ class EvidenceLedger:
         except sqlite3.DatabaseError as exc:
             return LedgerVerification(False, 0, _GENESIS_HASH, (str(exc),))
 
-    def verify_run_closure(self, run_id: str) -> RunClosureVerification:
+    def verify_run_closure(
+        self, run_id: str, *, trusted_authority_public_keys: Mapping[str, bytes] | None = None
+    ) -> RunClosureVerification:
         """Verify that one run closes over its authorization, manifest, outputs and verdict."""
         if not run_id.strip():
             raise ValueError("run_id must not be empty")
@@ -609,9 +756,24 @@ class EvidenceLedger:
         else:
             auth_event = authorization_events[0]
             auth = dict(auth_event.payload)
-            auth_unsigned = {key: value for key, value in auth.items() if key != "event_hash"}
+            auth_unsigned = {
+                key: value for key, value in auth.items()
+                if key not in {"event_hash", "signature_b64"}
+            }
             if content_hash(auth_unsigned) != authorization_hash:
                 errors.append("authorization event's own hash is invalid")
+            if not trusted_authority_public_keys:
+                errors.append("trusted authorization authority keys are required for run closure")
+            else:
+                try:
+                    from .governance import AuthorizationEvent, verify_authorization_event_signature
+                    auth_record = AuthorizationEvent(**auth)
+                    if not verify_authorization_event_signature(
+                        auth_record, trusted_authority_public_keys
+                    ):
+                        errors.append("authorization event signature is invalid or untrusted")
+                except (TypeError, ValueError, KeyError):
+                    errors.append("authorization event signature record is malformed")
             if auth_event.sequence >= (start.sequence if start else 0):
                 errors.append("authorization event must precede run start")
             for field, expected in (

@@ -4,6 +4,9 @@ import subprocess
 import sys
 import textwrap
 
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
 import pytest
 
 from cal import (
@@ -12,6 +15,30 @@ from cal import (
 )
 from cal.attestation import ArtifactAttestation
 from cal.external_assurance import ExternalAssuranceService
+
+
+
+AUTHORITY_KEY = Ed25519PrivateKey.from_private_bytes(bytes(range(1, 33)))
+AUTHORITY_ID = "external-assurance-authority"
+AUTHORITY_PUBLIC_KEYS = {
+    AUTHORITY_ID: AUTHORITY_KEY.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+}
+
+
+def signed_authorization(grants):
+    return AuthorizationService(
+        grants, authority_id=AUTHORITY_ID, signing_key=AUTHORITY_KEY,
+        trusted_public_keys=AUTHORITY_PUBLIC_KEYS,
+    )
+
+
+def trusted_authorization(grants):
+    return AuthorizationService(
+        grants, authority_id=AUTHORITY_ID,
+        trusted_public_keys=AUTHORITY_PUBLIC_KEYS,
+    )
 
 
 class TrussVerifier:
@@ -49,7 +76,7 @@ def setup_service(tmp_path):
     ledger = EvidenceLedger(tmp_path / "cal.sqlite")
     service = ExternalAssuranceService(
         ledger=ledger,
-        authorization=AuthorizationService(grants),
+        authorization=signed_authorization(grants),
         principal_id="host-service",
         artifact_roots=(artifact_dir,),
         verifiers={TrussVerifier.verifier_id: TrussVerifier()},
@@ -104,8 +131,8 @@ def test_external_admission_and_verification_are_durable_and_single_use(tmp_path
     assert service.handle(admit) == admitted  # byte-identical request idempotency
 
     # Reconstruct the service over the same durable ledger, as after process restart.
-    from cal import AuthorizationGrant, AuthorizationService
-    restored_auth = AuthorizationService({
+    from cal import AuthorizationGrant
+    restored_auth = trusted_authorization({
         "host-service": AuthorizationGrant(
             "host-service", frozenset({"linear_static_truss"}), frozenset({"execute"})
         )
@@ -193,12 +220,17 @@ def test_ndjson_stdio_round_trip_across_two_processes(tmp_path):
                     evidence={"member_count": output.get("member_count")},
                 )
 
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
         ledger = EvidenceLedger(sys.argv[1])
+        key = Ed25519PrivateKey.from_private_bytes(bytes(range(1, 33)))
+        public = key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
         auth = AuthorizationService({
             "host-service": AuthorizationGrant(
                 "host-service", frozenset({"linear_static_truss"}), frozenset({"execute"})
             )
-        })
+        }, authority_id="external-assurance-authority",
+           signing_key=key, trusted_public_keys={"external-assurance-authority": public})
         service = ExternalAssuranceService(
             ledger=ledger, authorization=auth, principal_id="host-service",
             artifact_roots=(sys.argv[2],),
@@ -239,3 +271,45 @@ def test_ndjson_stdio_round_trip_across_two_processes(tmp_path):
     verified = json.loads(verified_proc.stdout)
     assert verified["decision"] == "PASS"
     assert verified["ledger"]["closure_valid"] is True
+
+
+
+def test_external_assurance_restart_rejects_tampered_persisted_authorization(tmp_path):
+    import base64
+    import sqlite3
+
+    service, ledger, admit = setup_service(tmp_path)
+    response = service.handle(admit)
+    assert response["decision"] == "ADMIT"
+    ledger_path = ledger.path
+    ledger.close()
+
+    connection = sqlite3.connect(ledger_path)
+    connection.execute("DROP TRIGGER ledger_events_no_update")
+    row = connection.execute(
+        "SELECT sequence, payload_json FROM ledger_events WHERE event_type = 'cal.authorization'"
+    ).fetchone()
+    assert row is not None
+    payload = json.loads(row[1])
+    payload["signature_b64"] = base64.b64encode(bytes(64)).decode("ascii")
+    connection.execute(
+        "UPDATE ledger_events SET payload_json = ? WHERE sequence = ?",
+        (json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False), row[0]),
+    )
+    connection.commit()
+    connection.close()
+
+    reopened = EvidenceLedger(ledger_path)
+    with pytest.raises(ValueError, match="signature is invalid"):
+        ExternalAssuranceService(
+            ledger=reopened,
+            authorization=trusted_authorization({
+                "host-service": AuthorizationGrant(
+                    "host-service", frozenset({"linear_static_truss"}), frozenset({"execute"})
+                )
+            }),
+            principal_id="host-service",
+            artifact_roots=(tmp_path / "trusted",),
+            verifiers={TrussVerifier.verifier_id: TrussVerifier()},
+        )
+    reopened.close()

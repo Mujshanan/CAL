@@ -1,5 +1,8 @@
 import sys
 
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
 from cal import (
     ArtifactAttestation,
     AuthorizationGrant,
@@ -12,6 +15,14 @@ from cal import (
     VerificationResult,
     VersionManifest,
 )
+
+
+AUTHORITY_KEY = Ed25519PrivateKey.from_private_bytes(bytes(range(1, 33)))
+AUTHORITY_PUBLIC_KEYS = {
+    "test-supervised-authority": AUTHORITY_KEY.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+}
 
 
 class OutputVerifier:
@@ -45,7 +56,7 @@ def _governed_inputs(tmp_path, task):
         "test-engineer": AuthorizationGrant(
             "test-engineer", frozenset({task.operation}), frozenset({"execute"})
         )
-    }).require(
+    }, authority_id="test-supervised-authority", signing_key=AUTHORITY_KEY, trusted_public_keys=AUTHORITY_PUBLIC_KEYS).require(
         task_id=task.task_id,
         operation=task.operation,
         input_hash=task.input_hash,
@@ -63,7 +74,7 @@ def test_engine_runs_attested_bundle_in_supervised_mode_and_closes(tmp_path):
     with EvidenceLedger(tmp_path / "cal.sqlite") as ledger:
         engine = CALEngine(
             RegistryExecutor({"solve": lambda _: {"value": -1}}),
-            ledger,
+            ledger, trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS,
         )
         record = engine.run(
             task,
@@ -80,7 +91,7 @@ def test_engine_runs_attested_bundle_in_supervised_mode_and_closes(tmp_path):
             next(
                 event.payload["run_id"] for event in ledger.replay()
                 if event.event_type == "cal.run.started"
-            )
+            ), trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS
         )
         assert closure.valid, closure.errors
 
@@ -94,7 +105,7 @@ def test_engine_abstains_on_malformed_supervised_output(tmp_path):
     attestation = ArtifactAttestation.create(manifest, artifact_paths)
     # Authorization remains bound to task, input and manifest; artifact bytes are separately attested.
     with EvidenceLedger(tmp_path / "cal-bad.sqlite") as ledger:
-        engine = CALEngine(RegistryExecutor({"solve": lambda _: {"value": 42}}), ledger)
+        engine = CALEngine(RegistryExecutor({"solve": lambda _: {"value": 42}}), ledger, trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS)
         record = engine.run(
             task,
             OutputVerifier(),

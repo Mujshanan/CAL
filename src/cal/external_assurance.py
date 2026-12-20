@@ -42,6 +42,11 @@ class ExternalAssuranceService:
         if not principal_id.strip():
             raise ValueError("host-configured principal_id is required")
         self.ledger = ledger
+        if (
+            not authorization.authority_id
+            or authorization.authority_id not in authorization.trusted_public_keys
+        ):
+            raise ValueError("external assurance requires an explicitly pinned signing authority")
         self.authorization = authorization
         self.principal_id = principal_id
         self.artifact_roots = tuple(Path(p).resolve() for p in artifact_roots)
@@ -176,7 +181,11 @@ class ExternalAssuranceService:
             action="admit_execution",
             scope="execute",
         )
-        auth_event = self.ledger.append_authorization_event(auth)
+        if not self.authorization.verify_event(auth):
+            return {"ok": False, "decision": "ABSTAIN", "error_code": "AUTHORIZATION_SIGNATURE_INVALID"}
+        auth_event = self.ledger.append_authorization_event(
+            auth, trusted_authority_public_keys=self.authorization.trusted_public_keys
+        )
         if not auth.authorized:
             integrity = self.ledger.verify()
             return {

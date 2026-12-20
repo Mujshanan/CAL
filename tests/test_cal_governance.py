@@ -1,5 +1,8 @@
 import pytest
 
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
 from cal import (
     AuthorizationDenied,
     AuthorizationGrant,
@@ -25,7 +28,17 @@ def context():
             "override:permit_dispatch",
         }),
     )
-    auth = AuthorizationService({"engineer-17": grant})
+    authority_key = Ed25519PrivateKey.from_private_bytes(bytes(range(1, 33)))
+    authority_id = "governance-test-authority"
+    trusted_public_keys = {
+        authority_id: authority_key.public_key().public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw
+        )
+    }
+    auth = AuthorizationService(
+        {"engineer-17": grant}, authority_id=authority_id, signing_key=authority_key,
+        trusted_public_keys=trusted_public_keys,
+    )
     return manifest, auth
 
 
@@ -169,3 +182,49 @@ def test_grants_property_returns_defensive_snapshot_for_process_adapters(context
     grants.clear()
     assert "engineer-17" in auth.grants
 
+
+
+
+def test_restore_events_rejects_tampered_authority_signature():
+    from dataclasses import replace
+    import base64
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    key = Ed25519PrivateKey.from_private_bytes(bytes(range(1, 33)))
+    public = key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    grant = AuthorizationGrant(
+        "engineer-17", frozenset({"solve"}), frozenset({"dispatch"})
+    )
+    signer = AuthorizationService(
+        {"engineer-17": grant}, authority_id="governance-test",
+        signing_key=key, trusted_public_keys={"governance-test": public},
+    )
+    event = signer.authorize(
+        task_id="task-7", operation="solve", input_hash="input-sha",
+        manifest=VersionManifest("1", "task-7", "model-A", "solver-2.1", "policy-3", "verify-4"),
+        principal_id="engineer-17", action="dispatch", scope="dispatch",
+    )
+    restored = AuthorizationService(
+        {"engineer-17": grant}, trusted_public_keys={"governance-test": public}
+    )
+    tampered = replace(event, signature_b64=base64.b64encode(bytes(64)).decode("ascii"))
+    with pytest.raises(ValueError, match="signature is invalid"):
+        restored.restore_events((tampered,))
+
+
+
+def test_override_rejects_unsigned_authorization_even_when_grant_allows_action(context):
+    manifest, signed_auth = context
+    unsigned_auth = AuthorizationService(signed_auth.grants)
+    controller = OverrideController(unsigned_auth)
+    with pytest.raises(AuthorizationDenied, match="trusted signed authorization"):
+        controller.apply(
+            task_id="task-7", operation="solve", input_hash="input-sha",
+            manifest=manifest, evidence_hash="evidence-sha", original_verdict=Verdict.FAIL,
+            principal_id="engineer-17", action=OverrideAction.HOLD,
+            reason="Unsigned override must be rejected.",
+        )
+    assert controller.events == ()
