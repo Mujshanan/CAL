@@ -42,8 +42,11 @@ class ExternalAssuranceService:
         if not principal_id.strip():
             raise ValueError("host-configured principal_id is required")
         self.ledger = ledger
-        if not authorization.trusted_public_keys:
-            raise ValueError("external assurance requires an independently configured signed authorization authority")
+        if (
+            not authorization.authority_id
+            or authorization.authority_id not in authorization.trusted_public_keys
+        ):
+            raise ValueError("external assurance requires an explicitly pinned signing authority")
         self.authorization = authorization
         self.principal_id = principal_id
         self.artifact_roots = tuple(Path(p).resolve() for p in artifact_roots)
