@@ -1,0 +1,10 @@
+{
+  "manifest_schema": "cpc-struct-sha256/1",
+  "fixture_schema": "cpc-struct/0.1.0",
+  "hash_algorithm": "SHA-256",
+  "canonicalization": "UTF-8 exact file bytes; JSON is pretty-printed with two spaces and one trailing LF.",
+  "files": {
+    "fixtures.json": "9428a8b75763e7ab859af3b17cf2fed8f59ba1273ad599a5ca9ca6a7533c56a7",
+    "schema.json": "16c081eca88c956dfc453e9eb7f4833faf24b3d34fbf9d5951e60ddf949ea70b"
+  }
+}
