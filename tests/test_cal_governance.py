@@ -1,5 +1,8 @@
 import pytest
 
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
 from cal import (
     AuthorizationDenied,
     AuthorizationGrant,
@@ -25,7 +28,17 @@ def context():
             "override:permit_dispatch",
         }),
     )
-    auth = AuthorizationService({"engineer-17": grant})
+    authority_key = Ed25519PrivateKey.from_private_bytes(bytes(range(1, 33)))
+    authority_id = "governance-test-authority"
+    trusted_public_keys = {
+        authority_id: authority_key.public_key().public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw
+        )
+    }
+    auth = AuthorizationService(
+        {"engineer-17": grant}, authority_id=authority_id, signing_key=authority_key,
+        trusted_public_keys=trusted_public_keys,
+    )
     return manifest, auth
 
 
