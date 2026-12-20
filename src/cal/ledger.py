@@ -362,7 +362,7 @@ class EvidenceLedger:
         """Atomically append a trusted signed authorization event exactly once."""
         from dataclasses import asdict
         from enum import Enum
-        from .governance import verify_authorization_event_signature
+        from .governance import AuthorizationEvent, verify_authorization_event_signature
 
         if not verify_authorization_event_signature(event, trusted_authority_public_keys):
             raise PermissionError("authorization event signature is invalid or untrusted")
@@ -383,12 +383,23 @@ class EvidenceLedger:
                 ORDER BY sequence
                 """
             ).fetchall()
-            previous_hash = json.loads(rows[-1]["payload_json"]).get("event_hash") if rows else None
-            if any(
-                json.loads(row["payload_json"]).get("event_hash") == event.event_hash
-                for row in rows
-            ):
-                raise PermissionError("authorization event replay is rejected")
+            previous_hash = None
+            for index, row in enumerate(rows):
+                try:
+                    prior = AuthorizationEvent(**json.loads(row["payload_json"]))
+                except (TypeError, ValueError, json.JSONDecodeError) as exc:
+                    raise RuntimeError("persisted authorization history is malformed") from exc
+                if (
+                    prior.sequence != index
+                    or prior.previous_event_hash != previous_hash
+                    or not verify_authorization_event_signature(
+                        prior, trusted_authority_public_keys
+                    )
+                ):
+                    raise RuntimeError("persisted authorization history is invalid or untrusted")
+                previous_hash = prior.event_hash
+                if prior.event_hash == event.event_hash:
+                    raise PermissionError("authorization event replay is rejected")
             if event.sequence != len(rows) or event.previous_event_hash != previous_hash:
                 raise PermissionError("authorization event sequence is stale or discontinuous")
             ledger_event = self._append_in_transaction(
