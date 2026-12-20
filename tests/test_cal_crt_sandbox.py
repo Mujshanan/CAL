@@ -32,6 +32,8 @@ def _inspect_payload():
                 {"Name": "fsize", "Soft": 16777216, "Hard": 16777216},
             ],
         },
+        "EffectiveCaps": [],
+        "BoundingCaps": [],
         "Config": {"User": "65532:65532"},
         "Mounts": [],
     }]
@@ -145,3 +147,43 @@ def test_rootless_preflight_requires_effective_resource_controllers(monkeypatch)
         CRTSandboxRejected, match="PODMAN_RESOURCE_CONTROLLERS_UNAVAILABLE"
     ):
         crt_sandbox._assert_rootless("podman")
+
+def test_runtime_sandbox_limits_accept_zero_capabilities_and_exact_rlimits(monkeypatch):
+    status = b"CapEff:\\t0000000000000000\\nCapBnd:\\t0000000000000000\\n"
+    limits = (
+        b"Limit                     Soft Limit           Hard Limit           Units\\n"
+        b"Max file size             16777216             16777216             bytes\\n"
+        b"Max open files            64                   64                   files\\n"
+    )
+    outputs = iter([status, limits])
+    monkeypatch.setattr(
+        crt_sandbox, "_create_and_run",
+        lambda *args, **kwargs: next(outputs),
+    )
+    crt_sandbox._assert_runtime_sandbox_limits("podman", "localhost/image@sha256:" + "a" * 64)
+
+
+@pytest.mark.parametrize(
+    "status,limits,expected",
+    [
+        (
+            b"CapEff:\\t0000000000000001\\nCapBnd:\\t0000000000000001\\n",
+            b"",
+            "SANDBOX_EFFECTIVE_CAPABILITIES_NOT_DROPPED",
+        ),
+        (
+            b"CapEff:\\t0000000000000000\\nCapBnd:\\t0000000000000000\\n",
+            b"Max open files 1024 1024 files\\n",
+            "SANDBOX_NOFILE_LIMIT_MISMATCH",
+        ),
+    ],
+)
+def test_runtime_sandbox_limits_fail_closed(monkeypatch, status, limits, expected):
+    outputs = iter([status, limits])
+    monkeypatch.setattr(
+        crt_sandbox, "_create_and_run",
+        lambda *args, **kwargs: next(outputs),
+    )
+    with pytest.raises(CRTSandboxRejected, match=expected):
+        crt_sandbox._assert_runtime_sandbox_limits("podman", "localhost/image@sha256:" + "a" * 64)
+
