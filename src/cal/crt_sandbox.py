@@ -98,7 +98,7 @@ def _policy_args() -> list[str]:
         "--network=none",
         "--read-only",
         "--user=65532:65532",
-        "--userns=private",
+        "--userns=auto",
         "--pid=private",
         "--ipc=private",
         "--cap-drop=all",
@@ -136,7 +136,7 @@ def _inspect_container(podman: str, container_id: str) -> None:
             host["NetworkMode"] == "none"
             and host["ReadonlyRootfs"] is True
             and config["User"] == "65532:65532"
-            and host["UsernsMode"] == "private"
+            and host["UsernsMode"] == "auto"
             and host["PidMode"] == "private"
             and host["IpcMode"] == "private"
             and "ALL" in cap_drop
