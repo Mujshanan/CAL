@@ -14,6 +14,13 @@ on:
       - "src/cal/ledger.py"
       - "src/cal/contracts.py"
       - "src/cal/__init__.py"
+      - "src/cal/governance.py"
+      - "src/cal/engine.py"
+      - "src/cal/external_assurance.py"
+      - "tests/test_cal_governance.py"
+      - "tests/test_cal_execution_evidence.py"
+      - "tests/test_cal_external_assurance.py"
+      - "tests/test_cal_supervised_engine.py"
       - "tests/test_cal_crt_adapter.py"
       - "tests/test_cal_crt_sandbox.py"
       - "tests/test_cal_crt_podman_integration.py"
@@ -107,6 +114,28 @@ jobs:
         env:
           CAL_CRT_VERIFIER_BINARY: ${{ github.workspace }}/cal-verify/rust/target/release/cal-verify
         run: python -m pytest tests/test_cal_crt_adapter.py -q
+
+
+  signed-authorization-boundary:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install CAL test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Verify signed authorization, recovery and run closure
+        run: |
+          python -m pytest \
+            tests/test_cal_governance.py \
+            tests/test_cal_execution_evidence.py \
+            tests/test_cal_external_assurance.py \
+            tests/test_cal_supervised_engine.py -q
 
   rootless-podman-integration:
     runs-on: ubuntu-24.04
