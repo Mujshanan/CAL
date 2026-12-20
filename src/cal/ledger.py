@@ -356,21 +356,51 @@ class EvidenceLedger:
             payload=payload,
         )
 
-    def append_authorization_event(self, event: Any) -> LedgerEvent:
-        """Persist a CAL-003 authorization decision with its version/input binding."""
+    def append_authorization_event(
+        self, event: Any, *, trusted_authority_public_keys: Mapping[str, bytes]
+    ) -> LedgerEvent:
+        """Atomically append a trusted signed authorization event exactly once."""
         from dataclasses import asdict
         from enum import Enum
+        from .governance import verify_authorization_event_signature
 
+        if not verify_authorization_event_signature(event, trusted_authority_public_keys):
+            raise PermissionError("authorization event signature is invalid or untrusted")
         payload = asdict(event)
         payload = {
             key: value.value if isinstance(value, Enum) else value
             for key, value in payload.items()
         }
-        return self.append(
-            event_type="cal.authorization",
-            aggregate_id=event.task_id,
-            payload=payload,
-        )
+        self._connection.execute("BEGIN IMMEDIATE")
+        try:
+            integrity = self.verify()
+            if not integrity.valid:
+                raise RuntimeError("evidence ledger integrity failed before authorization append")
+            rows = self._connection.execute(
+                """
+                SELECT payload_json FROM ledger_events
+                WHERE event_type = 'cal.authorization'
+                ORDER BY sequence
+                """
+            ).fetchall()
+            previous_hash = rows[-1] and json.loads(rows[-1]["payload_json"]).get("event_hash") if rows else None
+            if event.sequence != len(rows) or event.previous_event_hash != previous_hash:
+                raise PermissionError("authorization event sequence is stale or discontinuous")
+            if any(
+                json.loads(row["payload_json"]).get("event_hash") == event.event_hash
+                for row in rows
+            ):
+                raise PermissionError("authorization event replay is rejected")
+            ledger_event = self._append_in_transaction(
+                event_type="cal.authorization",
+                aggregate_id=event.task_id,
+                payload=payload,
+            )
+            self._connection.execute("COMMIT")
+        except Exception:
+            self._connection.execute("ROLLBACK")
+            raise
+        return ledger_event
 
     def append_override_event(self, event: Any) -> LedgerEvent:
         """Persist a CAL-003 override without changing its original verifier verdict."""
