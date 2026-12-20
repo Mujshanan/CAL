@@ -13,7 +13,11 @@ def _inspect_payload():
         "HostConfig": {
             "NetworkMode": "none",
             "ReadonlyRootfs": True,
-            "UsernsMode": "auto",
+            "UsernsMode": "private",
+            "IDMappings": {
+                "UidMap": ["0:100000:65536"],
+                "GidMap": ["0:100000:65536"],
+            },
             "PidMode": "private",
             "IpcMode": "private",
             "CapDrop": ["ALL"],
@@ -62,6 +66,7 @@ def test_effective_container_policy_is_checked(monkeypatch):
     lambda h: h.update(CapDrop=[]),
     lambda h: h.update(Memory=0),
     lambda h: h.update(NanoCpus=0),
+    lambda h: h.update(IDMappings={"UidMap": [], "GidMap": []}),
     lambda h: h.update(Binds=["/:/host"]),
     lambda h: h.update(SecurityOpt=["no-new-privileges", "seccomp=unconfined"]),
     lambda h: h.update(Tmpfs={}),
