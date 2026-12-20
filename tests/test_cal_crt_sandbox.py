@@ -13,7 +13,7 @@ def _inspect_payload():
         "HostConfig": {
             "NetworkMode": "none",
             "ReadonlyRootfs": True,
-            "UsernsMode": "private",
+            "UsernsMode": "auto",
             "PidMode": "private",
             "IpcMode": "private",
             "CapDrop": ["ALL"],
@@ -37,7 +37,7 @@ def test_podman_policy_args_include_required_isolation():
     args = crt_sandbox._policy_args()
     for required in (
         "--pull=never", "--network=none", "--read-only",
-        "--user=65532:65532", "--userns=private", "--pid=private",
+        "--user=65532:65532", "--userns=auto", "--pid=private",
         "--ipc=private", "--cap-drop=all",
         "--security-opt=no-new-privileges", "--pids-limit=32",
         "--memory=256m", "--cpus=1",
