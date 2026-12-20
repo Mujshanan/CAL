@@ -17,15 +17,20 @@ AUTHORITY_PUBLIC_KEYS = {
 }
 
 
-def _service():
+def _service(*, signing=True):
+    kwargs = {
+        "authority_id": AUTHORITY_ID,
+        "trusted_public_keys": AUTHORITY_PUBLIC_KEYS,
+    }
+    if signing:
+        kwargs["signing_key"] = AUTHORITY_KEY
     return AuthorizationService({
         "host": AuthorizationGrant(
             principal_id="host",
             operations=frozenset({"solve"}),
             scopes=frozenset({"execute"}),
         )
-    }, authority_id=AUTHORITY_ID, signing_key=AUTHORITY_KEY,
-       trusted_public_keys=AUTHORITY_PUBLIC_KEYS)
+    }, **kwargs)
 
 
 def _events():
@@ -54,7 +59,7 @@ def _events():
 
 def test_authorization_history_restores_through_public_validated_api():
     events = _events()
-    restored = _service()
+    restored = _service(signing=False)
     restored.restore_events(events)
     assert restored.events == events
 
@@ -63,7 +68,7 @@ def test_authorization_history_rejects_modified_event():
     events = list(_events())
     events[0] = replace(events[0], reason="modified")
     with pytest.raises(ValueError, match="hash is invalid"):
-        _service().restore_events(tuple(events))
+        _service(signing=False).restore_events(tuple(events))
 
 
 def test_authorization_history_rejects_discontinuous_chain():
@@ -75,7 +80,7 @@ def test_authorization_history_rejects_discontinuous_chain():
 
 def test_authorization_history_cannot_be_restored_twice_or_over_existing_events():
     events = _events()
-    restored = _service()
+    restored = _service(signing=False)
     restored.restore_events(events)
     with pytest.raises(RuntimeError, match="empty service"):
         restored.restore_events(events)
