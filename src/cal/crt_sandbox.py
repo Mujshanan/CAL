@@ -201,6 +201,45 @@ def _inspect_container(podman: str, container_id: str) -> None:
         )
 
 
+
+def _assert_runtime_sandbox_limits(podman: str, image_ref: str) -> None:
+    """Check effective capabilities and rlimits from inside the sandbox."""
+    status = _create_and_run(
+        podman, image_ref=image_ref,
+        command=["/usr/bin/cat", "/proc/self/status"],
+        request=b"", timeout_seconds=5, max_output_bytes=16_384,
+    )
+    fields = {}
+    for line in status.decode("ascii", errors="strict").splitlines():
+        if ":" in line:
+            key, value = line.split(":", 1)
+            fields[key] = value.strip()
+    try:
+        cap_eff = int(fields["CapEff"], 16)
+        cap_bnd = int(fields["CapBnd"], 16)
+    except (KeyError, ValueError) as exc:
+        raise CRTSandboxRejected("SANDBOX_EFFECTIVE_CAPABILITIES_UNAVAILABLE") from exc
+    if cap_eff != 0 or cap_bnd != 0:
+        raise CRTSandboxRejected("SANDBOX_EFFECTIVE_CAPABILITIES_NOT_DROPPED")
+
+    limits = _create_and_run(
+        podman, image_ref=image_ref,
+        command=["/usr/bin/cat", "/proc/self/limits"],
+        request=b"", timeout_seconds=5, max_output_bytes=16_384,
+    ).decode("ascii", errors="strict")
+    parsed = {}
+    for line in limits.splitlines():
+        parts = line.split()
+        if len(parts) >= 5 and parts[:3] in (
+            ["Max", "open", "files"], ["Max", "file", "size"]
+        ):
+            parsed[" ".join(parts[:3])] = (parts[3], parts[4])
+    if parsed.get("Max open files") != ("64", "64"):
+        raise CRTSandboxRejected("SANDBOX_NOFILE_LIMIT_MISMATCH")
+    if parsed.get("Max file size") != ("16777216", "16777216"):
+        raise CRTSandboxRejected("SANDBOX_FSIZE_LIMIT_MISMATCH")
+
+
 def _kill_process_group(process: subprocess.Popen[bytes]) -> None:
     try:
         os.killpg(process.pid, signal.SIGKILL)
@@ -370,6 +409,7 @@ def run_rootless_podman_verifier(
         raise CRTSandboxRejected("PODMAN_UNAVAILABLE")
     _assert_rootless(podman)
     _assert_image_digest(podman, image_ref, expected_image_sha256)
+    _assert_runtime_sandbox_limits(podman, image_ref)
 
     # Hash the verifier from inside the exact digest-pinned image. This
     # one-shot command is constrained too; no host path is mounted.
