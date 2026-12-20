@@ -14,6 +14,7 @@ from .contracts import (
     VerificationResult, content_hash,
 )
 from .ledger import EvidenceLedger
+from .governance import verify_authorization_event_signature
 from .runtime import RuntimeAttestation
 from .supervisor import ExecutionBundle, SupervisedProcessRunner
 
@@ -79,10 +80,12 @@ class CALEngine:
     def __init__(
         self, executor: RegistryExecutor, ledger: EvidenceLedger | None = None,
         *, supervised_runner: SupervisedProcessRunner | None = None,
+        trusted_authority_public_keys: collections.abc.Mapping[str, bytes] | None = None,
     ):
         self._executor = executor
         self._ledger = ledger
         self._supervised_runner = supervised_runner
+        self._trusted_authority_public_keys = dict(trusted_authority_public_keys or {})
 
     def run(
         self, task: TaskSpec, verifier: Verifier | None, *,
@@ -131,12 +134,16 @@ class CALEngine:
                 for field in (
                     "sequence", "task_id", "operation", "input_hash",
                     "manifest_hash", "principal_id", "action", "scope",
-                    "authorized", "reason", "previous_event_hash", "event_hash",
+                    "authorized", "reason", "previous_event_hash", "authority_id", "event_hash",
                 )
             }
             auth_unsigned = {key: value for key, value in auth_payload.items() if key != "event_hash"}
             if content_hash(auth_unsigned) != authorization_event.event_hash:
                 raise ValueError("authorization event hash is invalid")
+            if not verify_authorization_event_signature(
+                authorization_event, self._trusted_authority_public_keys
+            ):
+                raise PermissionError("authorization event lacks a trusted authority signature")
             runtime_attestation = RuntimeAttestation.capture(
                 artifact_attestation_hash=artifact_attestation_hash,
                 executor=self._executor,
