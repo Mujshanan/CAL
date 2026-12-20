@@ -47,3 +47,17 @@ def test_authorization_and_override_events_can_be_persisted(tmp_path):
         assert events[1].payload["evidence_hash"] == "b" * 64
         assert events[1].payload["original_verdict"] == "FAIL"
         assert ledger.verify().valid
+
+
+
+def test_generic_ledger_append_cannot_forge_authorization_event(tmp_path):
+    import pytest
+
+    with EvidenceLedger(tmp_path / "generic-auth.sqlite") as ledger:
+        with pytest.raises(PermissionError, match="require signed append_authorization_event"):
+            ledger.append(
+                event_type="cal.authorization",
+                aggregate_id="task-forged",
+                payload={"authorized": True, "event_hash": "f" * 64},
+            )
+        assert ledger.replay() == ()
