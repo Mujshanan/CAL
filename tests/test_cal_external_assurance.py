@@ -378,3 +378,44 @@ def test_external_result_rejects_verifier_identity_mismatch(tmp_path):
     assert response["decision"] == "ABSTAIN"
     assert response["error_code"] == "VERIFIER_IDENTITY_MISMATCH"
     ledger.close()
+
+
+
+def test_external_assurance_restart_rejects_tampered_persisted_authorization(tmp_path):
+    import base64
+    import sqlite3
+
+    service, ledger, admit = setup_service(tmp_path)
+    response = service.handle(admit)
+    assert response["decision"] == "ADMIT"
+    ledger_path = ledger.path
+    ledger.close()
+
+    connection = sqlite3.connect(ledger_path)
+    row = connection.execute(
+        "SELECT sequence, payload_json FROM ledger_events WHERE event_type = 'cal.authorization'"
+    ).fetchone()
+    assert row is not None
+    payload = json.loads(row[1])
+    payload["signature_b64"] = base64.b64encode(bytes(64)).decode("ascii")
+    connection.execute(
+        "UPDATE ledger_events SET payload_json = ? WHERE sequence = ?",
+        (json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False), row[0]),
+    )
+    connection.commit()
+    connection.close()
+
+    reopened = EvidenceLedger(ledger_path)
+    with pytest.raises(ValueError, match="signature is invalid"):
+        ExternalAssuranceService(
+            ledger=reopened,
+            authorization=signed_authorization({
+                "host-service": AuthorizationGrant(
+                    "host-service", frozenset({"linear_static_truss"}), frozenset({"execute"})
+                )
+            }),
+            principal_id="host-service",
+            artifact_roots=(tmp_path / "trusted",),
+            verifiers={TrussVerifier.verifier_id: TrussVerifier()},
+        )
+    reopened.close()
