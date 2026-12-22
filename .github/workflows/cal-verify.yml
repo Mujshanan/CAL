@@ -2,7 +2,7 @@ name: CAL-VERIFY-001
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "integration/**"]
     paths:
       - "cal-verify/**"
       - ".github/workflows/cal-verify.yml"
