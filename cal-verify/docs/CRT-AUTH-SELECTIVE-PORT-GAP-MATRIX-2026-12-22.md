@@ -7,10 +7,9 @@
 
 ## Evidence baseline
 
-On latest PR #54 head `693221bab94cac4f902a42f3c2e9d56e00a52ecc`:
-- [Verifier CI run 51164554110](https://github.com/Mujshanan/CAL/actions/runs/51164554110) passed Python tests, Rust tests, release build and existing frozen-vector parity.
-- [Formal CI run 51164554274](https://github.com/Mujshanan/CAL/actions/runs/51164554274) passed pinned Lean toolchain setup, Mathlib cache, admitted-proof scan and `lake build`.
-- [Generic CI run 51164554108](https://github.com/Mujshanan/CAL/actions/runs/51164554108) passed Python 3.11, Python 3.12 and Tessera sidecar compatibility.
+On PR #54 head `30aaea82de4336a186134dcc9ebaef09bd070fed`:
+- [Verifier CI run 51158418818](https://github.com/Mujshanan/CAL/actions/runs/51158418818) passed Python tests, Rust tests, release build and existing frozen-vector parity.
+- [Formal CI run 51158418634](https://github.com/Mujshanan/CAL/actions/runs/51158418634) passed pinned Lean toolchain setup, Mathlib cache, admitted-proof scan and `lake build`.
 - These runs validate existing current-main code only. The audit PR changes documentation, not runtime implementation.
 
 ## P2 — CRT formal and cross-language conformance
@@ -64,14 +63,3 @@ Required approach:
 ## Non-claims
 
 Passing current-main verifier and Lean CI does not prove arbitrary FEM correctness, general SPD, floating-point enclosure soundness, solver convergence, engineering-model validity, cryptographic key custody, durable WORM storage, or production sandbox security. No production assurance or structural approval is implied.
-
-
-## Additional formal and executable review observations
-
-- The historical #10 Lean `TransferEligible` predicate states that cryptographic checks have already occurred outside Lean. It does not prove that the executable parser, hash construction or signature verifier enforces those assumptions. Preserve this boundary in claims and interfaces.
-- The historical #10 dependency worklist theorem proves soundness of discovered nodes for any fuel value. Its own module documentation leaves exactness at exhaustion and a finite fuel bound as separate obligations. Do not treat the worklist as a fully proved least-closure implementation yet.
-- The historical Gershgorin/SPD module documents a remaining quantitative bridge: deriving a uniform coercivity margin from row-wise diagonal-dominance margins. The current audit must not claim that stronger result until it is proved and built.
-- Historical #44's pure CRT state transition explicitly leaves persistence to its caller. Atomic append-once semantics, crash recovery and ledger refinement therefore require separate tests and proof/review.
-- Historical #52's signed authorization uses host-supplied trusted public-key mappings. This does not itself provide trust-anchor distribution, key custody, rotation, revocation or compromise recovery.
-
-These observations are review gates, not findings that the historical code is defective. They prevent overclaiming and guide the selective port.
