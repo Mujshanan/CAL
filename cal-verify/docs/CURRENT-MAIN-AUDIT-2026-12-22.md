@@ -3,7 +3,7 @@
 **Audit date:** 2026-12-22  
 **Base:** `13bc959638c9bef7735c9d12da9accca204af5e2`  
 **Comparison source:** historical CAL #8 head `7d4aca86357215c417ff000f2cdb468087826eea`  
-**Status:** P1 audit recorded; CI must run on this PR before parity is accepted.
+**Status:** P1 audit recorded; latest-head dedicated verifier and generic CI passed. Independent numerical-contract review and release reproducibility remain open.
 
 ## Findings
 
@@ -40,13 +40,13 @@ The historical #8 workflow used a push filter for `feature/cal-verify-001`; curr
 ## Required P1 validation on this branch
 
 - [ ] Dedicated `CAL-VERIFY-001` workflow passes on this pull request.
-- [ ] Python test suite passes from a clean checkout.
-- [ ] Rust test and release build pass from a clean checkout.
-- [ ] Cross-language runner checks every current frozen vector against both implementations.
+- [x] Python test suite passes in the dedicated workflow on latest PR head.
+- [x] Rust test and release build pass in the dedicated workflow on latest PR head.
+- [x] Cross-language runner checks every current frozen vector against both implementations in the dedicated workflow.
 - [ ] Vector IDs and expected outcomes are one-to-one; no vector is changed merely to hide a discrepancy.
 - [ ] Independent review accepts canonical digest encoding, integer bounds, sparse CSR validation and the Gershgorin-only certificate scope.
 - [ ] Cargo lockfile and exact Rust toolchain are added in a separate reviewed change, then clean-checkout reproducibility is verified.
 
 ## Decision
 
-No verifier source, schema or expected vector is changed by this audit document. The current-main implementation is retained as the baseline. P1 remains open until the dedicated workflow and independent review pass.
+No verifier source, schema or expected vector is changed by this audit document. The current-main implementation is retained as the baseline. Automated P1 CI is green; P1 remains open pending independent numerical-contract review and release reproducibility.
