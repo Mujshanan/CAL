@@ -66,3 +66,6 @@ This reconstruction establishes a concrete, fully populated input that appears t
 Next validation should run this exact case against both binaries from a clean checkout and preserve the outputs. If either implementation differs, investigate parity before changing the expected outcome. The contract correction should then require exact canonical symmetry or certify a separately defined symmetric operator consistently across the residual and conditioning calculations.
 
 No runtime source, schema, fixture or workflow was modified by this reconstruction.
+
+
+Validation note: this document is mirrored on temporary validation PR #56 solely to force the dedicated cross-language verifier workflow to evaluate the frozen counterexample. This branch is not intended for merge.
