@@ -82,3 +82,19 @@ The generic CAL CI workflow passed on both vector commits: [run 51173188824](htt
 The verifier workflow's push trigger was extended on the integration branch to include `integration/**` branches, in addition to main, so future verifier changes on this integration branch can run the dedicated gate. This is CI configuration only; no verifier implementation changed. Commit: `b2ec3d55e16b242f7958b84612bf65a2be527f94`.
 
 **Conclusion:** the source-level counterexample is now a frozen, fully populated diagnostic vector, but it is not yet an end-to-end executable reproduction. Keep P1 blocked and do not treat the diagnostic `PASS` expectation as accepted.
+
+
+## End-to-end reproduction confirmed — 2026-12-22
+
+The dedicated verifier workflow completed successfully on commit `b2ec3d55e16b242f7958b84612bf65a2be527f94`, which includes this frozen vector:
+
+- [CAL-VERIFY-001 run 51173501443](https://github.com/Mujshanan/CAL/actions/runs/51173501443)
+- Python verifier tests: passed.
+- Rust tests: passed.
+- Rust release build: passed.
+- Frozen Python/Rust vector runner: passed.
+- Exact runner output: `PASS: 14 frozen vectors; Python, Rust and expected outcomes agree`.
+
+The runner's success is a **test-harness success**, not an assurance success. It confirms that both implementations return the diagnostic expected result `PASS / ALL_CHECKS_PASSED` for `approx-symmetry-indefinite-part-false-pass`. The symmetric part of the matrix remains indefinite (minimum eigenvalue approximately `-1.60533520e-13`). The false-PASS is now end-to-end reproduced in both implementations.
+
+**P1 release gate remains BLOCKED.** Required correction: reject approximate symmetry for this certificate or define and certify one exact symmetric operator consistently for the conditioning and residual semantics; update the shared vector to require ABSTAIN/FAIL; add tolerance-boundary and scale tests; rerun both implementations and all vectors; obtain independent numerical review. No verifier implementation has yet been corrected.
