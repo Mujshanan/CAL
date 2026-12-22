@@ -66,3 +66,19 @@ This reconstruction establishes a concrete, fully populated input that appears t
 Next validation should run this exact case against both binaries from a clean checkout and preserve the outputs. If either implementation differs, investigate parity before changing the expected outcome. The contract correction should then require exact canonical symmetry or certify a separately defined symmetric operator consistently across the residual and conditioning calculations.
 
 No runtime source, schema, fixture or workflow was modified by this reconstruction.
+
+
+## Frozen-vector integration — 2026-12-22
+
+The complete case has now been added to the shared current-main vector format on the integration branch:
+
+- ID: `approx-symmetry-indefinite-part-false-pass`
+- `vectors.json`: includes the complete reconstructed input.
+- `expected.json`: records the **current implementation behavior** `PASS / ALL_CHECKS_PASSED`. This is diagnostic evidence, not an approved expected assurance verdict. When the contract is corrected, change this expectation to the required fail-closed outcome.
+- Commits: vector `142c1f1f52061f7f5d25bd20597653c420e48f71`; expected map `aa4d9070cbd24c13bcf04228fae56d383d12d059`.
+
+The generic CAL CI workflow passed on both vector commits: [run 51173188824](https://github.com/Mujshanan/CAL/actions/runs/51173188824) and [run 51173193808](https://github.com/Mujshanan/CAL/actions/runs/51173193808). **These are not verifier-vector execution results:** the generic workflow's pytest configuration is restricted to root `tests/`, while the frozen verifier suite is under `cal-verify/tests/`. The dedicated `CAL-VERIFY-001` workflow has not yet produced a run for this new head, so Python/Rust execution and parity remain unconfirmed.
+
+The verifier workflow's push trigger was extended on the integration branch to include `integration/**` branches, in addition to main, so future verifier changes on this integration branch can run the dedicated gate. This is CI configuration only; no verifier implementation changed. Commit: `b2ec3d55e16b242f7958b84612bf65a2be527f94`.
+
+**Conclusion:** the source-level counterexample is now a frozen, fully populated diagnostic vector, but it is not yet an end-to-end executable reproduction. Keep P1 blocked and do not treat the diagnostic `PASS` expectation as accepted.
