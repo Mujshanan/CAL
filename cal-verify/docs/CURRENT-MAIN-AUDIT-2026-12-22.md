@@ -50,3 +50,21 @@ The historical #8 workflow used a push filter for `feature/cal-verify-001`; curr
 ## Decision
 
 No verifier source, schema or expected vector is changed by this audit document. The current-main implementation is retained as the baseline. Automated P1 CI is green; P1 remains open pending independent numerical-contract review and release reproducibility.
+
+
+## P1 blocking numerical-contract finding — approximate symmetry
+
+A source-level review identified a potential false-PASS condition in the Gershgorin SPD path. Both implementations accept mirrored entries when their difference is within `symmetry_tolerance`, then compute row-wise Gershgorin lower bounds as if the matrix were symmetric. Approximate symmetry alone does not establish positive definiteness or justify the symmetric-matrix eigenvalue/condition-number interpretation.
+
+A concrete 2×2 example, with (t=10^{-12}), is:
+
+```text
+A = t * [[0.1001, 0.1],
+         [1.0,    1.0001]]
+```
+
+The mirrored off-diagonal difference is (0.9×10^{-12}), below the default (10^{-12}) tolerance. Both row-wise Gershgorin lower margins are positive (approximately (10^{-16})). However, the symmetric part ((A+A^T)/2) has a negative eigenvalue of approximately (-1.6053×10^{-13}), so it is indefinite. This is a **potential numerical-contract false-PASS**, pending a frozen end-to-end vector and CI reproduction.
+
+Tracking issue: [CAL #55](https://github.com/Mujshanan/CAL/issues/55).
+
+Required disposition: add the counterexample as a shared Python/Rust negative vector; either require exact symmetry for this certificate or define and verify a consistent symmetric operator and its residual/conditioning semantics; add scale and tolerance-boundary tests; and obtain independent numerical review. Do not close P1 until the counterexample cannot PASS. This finding is separate from ordinary IEEE-754 rounding limitations, which remain explicitly disclosed.
