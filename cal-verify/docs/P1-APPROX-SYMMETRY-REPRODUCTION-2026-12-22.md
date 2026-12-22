@@ -1,0 +1,68 @@
+# P1 executable-path counterexample reconstruction
+
+**Date:** 2026-12-22  
+**Baseline:** CAL main at audit baseline `13bc959638c9bef7735c9d12da9accca204af5e2`  
+**Tracking:** [Issue #55](https://github.com/Mujshanan/CAL/issues/55)  
+**Status:** Complete certificate/provenance input reconstructed and statically traced through both implementations; not yet executed by the Python/Rust binaries or CI.
+
+## Finding
+
+The 2x2 approximate-symmetry concern can be completed into a syntactically valid `cal-verify/1` case. The current Python and Rust source both use the same tolerance-only symmetry condition, then compute Gershgorin bounds from the original nonsymmetric matrix. The remaining certificate, residual, refinement and provenance checks do not reject the constructed case.
+
+Use:
+
+```json
+{
+  "schema_version": "cal-verify/1",
+  "matrix": {
+    "n": 2,
+    "indptr": [0, 2, 4],
+    "indices": [0, 1, 0, 1],
+    "data": [1.001e-13, 1.0e-13, 1.0e-12, 1.0001e-12]
+  },
+  "rhs": [0.0, 0.0],
+  "solution": [0.0, 0.0],
+  "policy": {
+    "max_backward_error": 1e-12,
+    "symmetry_tolerance": 1e-12,
+    "refinement_monotonic_slack": 1e-12
+  },
+  "conditioning_certificate": {
+    "kind": "gershgorin-spd-v1",
+    "matrix_sha256": "5c66e58d7dc158de668afa9fc9e4dd6060d3ea5b04c333c02b59981bc0e9b7cb",
+    "lambda_min_lower_bound": 9.999999999996928e-17,
+    "lambda_max_upper_bound": 2.0001e-12,
+    "condition_number_upper_bound": 20001.000000006145
+  },
+  "refinement_log": [
+    {"iteration": 0, "residual_inf": 0.0}
+  ],
+  "provenance": {
+    "solver_id": "p1-counterexample",
+    "solver_version": "1.0",
+    "run_id": "approx-symmetry-2x2",
+    "source_revision": "p1-audit",
+    "input_sha256": "45022c9b2c344009005971948dbbed0ede723c694c4aeb78ce1bba2cd536b4fb"
+  }
+}
+```
+
+## Reconstructed checks
+
+- Mirrored-entry difference: approximately `9e-13`, below the `1e-12` symmetry tolerance; the source check therefore accepts the matrix as symmetric.
+- Gershgorin lower bound: approximately `9.999999999996928e-17`, strictly positive.
+- Gershgorin upper bound: `2.0001e-12`.
+- Declared condition bound equals the computed ratio `upper/lower` (approximately `20001.000000006145`).
+- Zero RHS and zero submitted solution give zero residual and zero backward error under the current implementation's zero-denominator branch.
+- The one-entry refinement log matches the computed residual.
+- The matrix and input digests above use the verifier's documented binary encoding (little-endian uint64 and binary64).
+
+The symmetric part has eigenvalues approximately `-1.60533520e-13` and `1.26073352e-12`. Thus its quadratic form is indefinite even though the reconstructed verifier checks are all satisfied.
+
+## Interpretation and validation boundary
+
+This reconstruction establishes a concrete, fully populated input that appears to satisfy every Python and Rust source-level predicate and is expected to return `PASS / ALL_CHECKS_PASSED`. It is **not yet an end-to-end reproduction**: neither executable has been run on this exact JSON, and no new frozen vector or CI result is claimed.
+
+Next validation should run this exact case against both binaries from a clean checkout and preserve the outputs. If either implementation differs, investigate parity before changing the expected outcome. The contract correction should then require exact canonical symmetry or certify a separately defined symmetric operator consistently across the residual and conditioning calculations.
+
+No runtime source, schema, fixture or workflow was modified by this reconstruction.
