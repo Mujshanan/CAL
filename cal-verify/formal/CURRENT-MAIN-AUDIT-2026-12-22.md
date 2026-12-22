@@ -3,7 +3,7 @@
 **Audit date:** 2026-12-22  
 **Current-main base:** `13bc959638c9bef7735c9d12da9accca204af5e2`  
 **Historical CRT source:** CAL #10 head `feature/cal-verify-formal-002`  
-**Status:** Existing formal package retained and latest-head CI passed; CRT additions still require selective review.
+**Status:** Existing formal package retained; CRT additions require selective review.
 
 ## Current-main package
 
@@ -38,9 +38,9 @@ These are candidates for selective port, not an approved unit to copy wholesale.
 
 ## Required P2 validation
 
-- [x] `CAL-VERIFY-FORMAL-001` passes on latest PR head `693221bab94cac4f902a42f3c2e9d56e00a52ecc` ([run 51164554274](https://github.com/Mujshanan/CAL/actions/runs/51164554274)).
-- [x] The committed Lean toolchain and Lake manifest are used without `lake update` in the successful workflow.
-- [x] All current-main formal modules build in the successful workflow.
+- [ ] `CAL-VERIFY-FORMAL-001` passes on this PR/current-main integration branch.
+- [ ] The committed Lean toolchain and Lake manifest are used without `lake update`.
+- [ ] All current-main formal modules build from a clean checkout.
 - [ ] CRT modules are reviewed for assumptions, state-transition semantics, and correspondence to the executable protocol before selective addition.
 - [ ] No `sorry` or `admit` enters accepted theorem paths.
 - [ ] Mathematical claims remain separate from SHA/signature correctness, runtime enforcement, ledger durability and engineering validity.
@@ -48,4 +48,4 @@ These are candidates for selective port, not an approved unit to copy wholesale.
 
 ## Decision
 
-No Lean source, toolchain, manifest, workflow, Rust source or CRT fixture is changed by this audit note. Preserve current-main formal infrastructure. Existing-package CI is green; P2 remains open until missing CRT modules, executable counterparts and cross-language fixtures are selectively integrated and reviewed.
+No Lean source, toolchain, manifest, workflow, Rust source or CRT fixture is changed by this audit note. Preserve current-main formal infrastructure. Reconcile only missing CRT content after P1 and the relevant reviews; P2 remains open.
