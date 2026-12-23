@@ -31,11 +31,43 @@ pub fn add_up(a: f64, b: f64) -> Option<f64> {
 }
 
 #[inline(never)]
+pub fn add_down(a: f64, b: f64) -> Option<f64> {
+    if !(a.is_finite() && b.is_finite()) {
+        return None;
+    }
+    next_down_finite(a + b)
+}
+
+#[inline(never)]
 pub fn sub_down(a: f64, b: f64) -> Option<f64> {
     if !(a.is_finite() && b.is_finite()) {
         return None;
     }
     next_down_finite(a - b)
+}
+
+#[inline(never)]
+pub fn mul_down(a: f64, b: f64) -> Option<f64> {
+    if !(a.is_finite() && b.is_finite()) {
+        return None;
+    }
+    next_down_finite(a * b)
+}
+
+#[inline(never)]
+pub fn mul_up(a: f64, b: f64) -> Option<f64> {
+    if !(a.is_finite() && b.is_finite()) {
+        return None;
+    }
+    next_up_finite(a * b)
+}
+
+#[inline(never)]
+pub fn div_down(a: f64, b: f64) -> Option<f64> {
+    if !(a.is_finite() && b.is_finite() && a >= 0.0 && b > 0.0) {
+        return None;
+    }
+    next_down_finite(a / b)
 }
 
 #[inline(never)]
