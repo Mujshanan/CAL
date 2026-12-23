@@ -144,3 +144,21 @@ A shared fixture was added at `cal-verify/vectors/binary64-primitive-vectors.jso
 - On commit `248f87ae673b2ebcba64312f887434276a1b1798`, CAL-VERIFY-001 run `51412621101` passed: Python test suite (34 tests), Rust unit tests (8 tests), release build, and 14 frozen verifier vectors. General CI run `51412621038` passed Python 3.11/3.12 and Tessera sidecar compatibility.
 
 **Scope limitation:** these are candidate/test-only helpers, not the production numerical path. The shared fixture plus exact-rational Python oracle validates curated bitwise parity and the randomized Python candidate direction; it does not prove all Rust runtime behavior, all IEEE/compiler assumptions, or residual/backward-error enclosures. No numerical PASS path has been enabled.
+
+
+## 11. Production primitive modules and expanded fixture — 2026-12-23
+
+The candidate primitives have been moved into importable/compiled modules:
+
+- Python: `cal-verify/python/binary64_outward.py`.
+- Rust: `cal-verify/rust/src/binary64_outward.rs`.
+
+Both expose next-representable finite endpoints and the directed candidates `add_up`, `sub_down`, and `div_up`. They reject non-finite operands, rounded results, or required endpoints; division additionally requires a finite nonnegative numerator and finite positive denominator. Rust helper functions are kept out of inlining in this initial implementation.
+
+The shared fixture now has 27 cases, including signed zero, NaN/infinity operands, endpoint overflow, cancellation, and subnormal cases. Python's exact-rational oracle imports the Python module directly and also checks 2,500 deterministic random finite operand pairs. Rust unit tests consume the same fixture and call the Rust module directly.
+
+CI on commit `6240eaa2a7397cc96df40a0af1a33cc34f3b95aa` passed:
+- CAL-VERIFY-001 run `51413196061`: Python tests, Rust unit tests, release build, and frozen verifier-vector parity.
+- General CI run `51413196615`: Python 3.11, Python 3.12, and Tessera sidecar compatibility.
+
+**Critical boundary:** the helper modules are now ordinary source modules, but `verify` does not call them. They cannot affect any verdict yet. The tests establish the proposed primitive semantics on the pinned CI environment for the tested corpus; they do not prove all platform/compiler assumptions, full Gershgorin row enclosure, condition comparison, or residual/backward-error/refinement enclosures. Numerical PASS remains disabled.
