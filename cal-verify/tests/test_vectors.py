@@ -55,10 +55,11 @@ def test_out_of_range_policy_abstains():
     assert verify(item)["verdict"] == "ABSTAIN"
 
 
-def test_spectral_bounds_are_strictly_conservative():
+def test_uncertified_spectral_comparisons_abstain():
     vectors = json.loads((ROOT / "vectors/vectors.json").read_text())
     expected = json.loads((ROOT / "vectors/expected.json").read_text())["expected"]
     selected = {
+        "condition-bound-fail",
         "certificate-lower-bound-overclaim-fail",
         "certificate-upper-bound-underclaim-fail",
         "condition-number-underclaim-fail",
@@ -66,7 +67,8 @@ def test_spectral_bounds_are_strictly_conservative():
     for item in vectors["cases"]:
         if item["id"] in selected:
             result = verify(item["input"])
-            assert {"verdict": result["verdict"], "reason": result["reason"]} == expected[item["id"]]
+            assert result["verdict"] == "ABSTAIN"
+            assert result["reason"] == "NUMERICAL_PREDICATE_NOT_CERTIFIED"
 
 
 def test_gershgorin_certificate_abstains_without_outward_enclosures():
