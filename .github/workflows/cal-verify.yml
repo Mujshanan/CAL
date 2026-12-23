@@ -27,20 +27,13 @@ jobs:
         run: |
           test "$(rustc --version)" = "rustc 1.100.1 (20ddd0171 2026-11-25)"
           rustc -vV | grep -Fx "host: x86_64-unknown-linux-gnu"
-      - name: Bootstrap Cargo lockfile once
-        run: |
-          cargo generate-lockfile --manifest-path cal-verify/rust/Cargo.toml
-          echo "CARGO_LOCK_BASE64_BEGIN"
-          base64 -w0 cal-verify/rust/Cargo.lock
-          echo
-          echo "CARGO_LOCK_BASE64_END"
       - name: Install Python test runner
         run: python -m pip install pytest
       - name: Run Python verifier tests
         run: python -m pytest cal-verify/tests -q
       - name: Test Rust verifier
-        run: cargo test --manifest-path cal-verify/rust/Cargo.toml
+        run: cargo test --locked --manifest-path cal-verify/rust/Cargo.toml
       - name: Build Rust verifier
-        run: cargo build --release --manifest-path cal-verify/rust/Cargo.toml
+        run: cargo build --locked --release --manifest-path cal-verify/rust/Cargo.toml
       - name: Run frozen cross-language vectors
         run: python cal-verify/python/run_vectors.py --rust-binary cal-verify/rust/target/release/cal-verify
