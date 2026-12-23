@@ -13,10 +13,14 @@ import json
 import math
 import random
 import struct
+import sys
 from pathlib import Path
 from collections.abc import Callable
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "python"))
+
+from binary64_outward import add_up, div_up, sub_down  # noqa: E402
 
 
 def exact(value: float) -> Fraction:
@@ -421,26 +425,13 @@ def test_sparse_symmetry_detects_one_ulp_mirror_perturbation_at_extreme_scales()
 
 
 def _primitive_candidate(operation: str, a: float, b: float) -> float | None:
-    """Test-only mirror of the proposed one-sided outward primitive."""
-    if not (math.isfinite(a) and math.isfinite(b)):
-        return None
     if operation == "add":
-        rounded = a + b
-        direction = math.inf
-    elif operation == "sub":
-        rounded = a - b
-        direction = -math.inf
-    elif operation == "div":
-        if a < 0.0 or b <= 0.0:
-            return None
-        rounded = a / b
-        direction = math.inf
-    else:
-        raise AssertionError(operation)
-    if not math.isfinite(rounded):
-        return None
-    endpoint = math.nextafter(rounded, direction)
-    return endpoint if math.isfinite(endpoint) else None
+        return add_up(a, b)
+    if operation == "sub":
+        return sub_down(a, b)
+    if operation == "div":
+        return div_up(a, b)
+    raise AssertionError(operation)
 
 
 def test_shared_primitive_vectors_match_exact_rational_oracle():
