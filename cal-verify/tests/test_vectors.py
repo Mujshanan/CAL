@@ -69,6 +69,22 @@ def test_spectral_bounds_are_strictly_conservative():
             assert {"verdict": result["verdict"], "reason": result["reason"]} == expected[item["id"]]
 
 
+def test_gershgorin_certificate_abstains_without_outward_enclosures():
+    vectors = json.loads((ROOT / "vectors/vectors.json").read_text())
+    item = next(x["input"] for x in vectors["cases"] if x["id"] == "spd-2x2-pass")
+    result = verify(item)
+    assert result["verdict"] == "ABSTAIN"
+    assert result["reason"] == "GERSHGORIN_OUTWARD_ENCLOSURE_UNAVAILABLE"
+
+
+def test_approximate_symmetry_counterexample_fails_closed():
+    vectors = json.loads((ROOT / "vectors/vectors.json").read_text())
+    item = next(x["input"] for x in vectors["cases"] if x["id"] == "approx-symmetry-indefinite-part-false-pass")
+    result = verify(item)
+    assert result["verdict"] == "FAIL"
+    assert result["reason"] == "MATRIX_NOT_SYMMETRIC"
+
+
 def test_unsigned_integer_overflow_abstains():
     vectors = json.loads((ROOT / "vectors/vectors.json").read_text())
     item = next(x for x in vectors["cases"] if x["id"] == "u64-refinement-index-overflow-abstain")
