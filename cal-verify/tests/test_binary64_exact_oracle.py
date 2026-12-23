@@ -117,3 +117,100 @@ def test_oracle_decodes_binary64_as_exact_rational():
     assert exact(-0.0) == 0
     smallest = math.ulp(0.0)
     assert exact(smallest) == Fraction(1, 2**1074)
+
+
+def _upward_add(a: float, b: float) -> float | None:
+    rounded = a + b
+    if not math.isfinite(rounded):
+        return None
+    upper = math.nextafter(rounded, math.inf)
+    return upper if math.isfinite(upper) else None
+
+
+def _downward_sub(a: float, b: float) -> float | None:
+    rounded = a - b
+    if not math.isfinite(rounded):
+        return None
+    lower = math.nextafter(rounded, -math.inf)
+    return lower if math.isfinite(lower) else None
+
+
+def _upward_add_endpoint(a: float, b: float) -> float | None:
+    return _upward_add(a, b)
+
+
+def _candidate_gershgorin_row(
+    diagonal: float, off_diagonal: list[float]
+) -> tuple[float, float] | None:
+    """Candidate row enclosure; None means unsupported and must ABSTAIN."""
+    row_upper = 0.0
+    for value in off_diagonal:
+        magnitude = abs(value)
+        next_sum = _upward_add(row_upper, magnitude)
+        if next_sum is None:
+            return None
+        row_upper = next_sum
+    lower = _downward_sub(diagonal, row_upper)
+    upper = _upward_add_endpoint(diagonal, row_upper)
+    if lower is None or upper is None:
+        return None
+    return lower, upper
+
+
+def _assert_row_enclosure(
+    diagonal: float, off_diagonal: list[float]
+) -> None:
+    exact_radius = sum((exact(abs(value)) for value in off_diagonal), Fraction(0))
+    exact_lower = exact(diagonal) - exact_radius
+    exact_upper = exact(diagonal) + exact_radius
+    candidate = _candidate_gershgorin_row(diagonal, off_diagonal)
+    if candidate is None:
+        # Overflow or a non-finite outward endpoint is not a certificate.
+        return
+    lower, upper = map(exact, candidate)
+    assert lower <= exact_lower, (diagonal.hex(), [x.hex() for x in off_diagonal])
+    assert upper >= exact_upper, (diagonal.hex(), [x.hex() for x in off_diagonal])
+
+
+def test_gershgorin_rows_enclose_exact_rational_endpoints():
+    tiny = math.ulp(0.0)
+    largest = float.fromhex("0x1.fffffffffffffp+1023")
+    rows = [
+        (1.0, []),
+        (1.0, [0.25, 0.25, 0.25, 0.25]),
+        (1.0, [tiny] * 32),
+        (math.nextafter(1.0, math.inf), [0.5, tiny, 0.25]),
+        (-1.0, [0.5, 0.25]),
+        (largest / 4.0, [largest / 8.0] * 4),
+        (largest, [largest]),
+        (tiny, [tiny, tiny, tiny]),
+        (0.0, [-0.0, tiny, -tiny]),
+    ]
+    for diagonal, off_diagonal in rows:
+        _assert_row_enclosure(diagonal, off_diagonal)
+
+
+def test_gershgorin_rows_randomized_against_exact_rational_oracle():
+    rng = random.Random(0x6E525348)
+    checked = 0
+    while checked < 1500:
+        diagonal = _from_bits(rng.getrandbits(64))
+        values = [_from_bits(rng.getrandbits(64)) for _ in range(rng.randrange(0, 24))]
+        if not math.isfinite(diagonal) or not all(math.isfinite(x) for x in values):
+            continue
+        _assert_row_enclosure(diagonal, values)
+        checked += 1
+
+
+def test_gershgorin_accumulation_expands_after_each_addition():
+    # Repeated small terms exercise accumulation rather than a single sum.
+    term = math.ulp(1.0)
+    values = [term] * 4096
+    exact_radius = sum((exact(x) for x in values), Fraction(0))
+    candidate = 0.0
+    for value in values:
+        next_candidate = _upward_add(candidate, value)
+        assert next_candidate is not None
+        candidate = next_candidate
+    assert exact(candidate) >= exact_radius
+    _assert_row_enclosure(1.0, values)
