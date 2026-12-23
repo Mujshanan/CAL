@@ -126,3 +126,10 @@ This draft does not establish that `nextafter` expansion is valid on every targe
 The initial Rust build baseline is now pinned on the integration branch: Rust 1.100.1 (commit `20ddd0171`), host `x86_64-unknown-linux-gnu`, runner label `ubuntu-24.04`, immutable GitHub Action commit references, and committed `cal-verify/rust/Cargo.lock`. CI runs Cargo tests and release builds with `--locked`. The pinning change passed CAL-VERIFY-001 run `51411853952` and general CI run `51411854180` on commit `57b44453ac4d5c316d55b9d3a33620656ee77f16`.
 
 This closes the toolchain/lockfile setup item in Section 8 only. It does not establish directed-rounding semantics, target-feature invariance, or numerical enclosure soundness. The next gate remains production primitive conformance against the independent exact-rational oracle, followed by complete residual/refinement enclosure coverage and independent review.
+
+
+## 11. Candidate primitive test evidence — 2026-12-23
+
+The shared 20-case fixture `cal-verify/vectors/binary64-primitive-vectors.json` now exercises candidate upward addition, downward subtraction, and upward division. Python validates one-sided enclosure against exact rational arithmetic for the fixture and 2,500 deterministic random operand pairs. Rust test-only candidate helpers consume the same fixture and must produce the same endpoint bit patterns. The Rust helper module is compiled only in tests; it is not wired into `verify`.
+
+CI on commit `248f87ae673b2ebcba64312f887434276a1b1798` passed: CAL-VERIFY-001 run `51412621101` and general CI run `51412621038`. This is a primitive conformance prototype only. Production outward-enclosure implementation, full residual/backward-error/refinement interval semantics, and independent numerical review remain required before numerical PASS can be considered.
