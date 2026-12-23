@@ -52,7 +52,7 @@ def test_unsupported_conditioning_domain_abstains():
 
 
 def test_out_of_range_policy_abstains():
-    item = json.loads((ROOT / "cal-verify/vectors/vectors.json").read_text())["cases"][0]["input"]
+    item = json.loads((ROOT / "vectors/vectors.json").read_text())["cases"][0]["input"]
     item["policy"]["max_backward_error"] = 2.0
     assert verify(item)["verdict"] == "ABSTAIN"
 
