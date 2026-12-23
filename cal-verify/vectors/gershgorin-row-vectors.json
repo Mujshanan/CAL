@@ -1,0 +1,73 @@
+{
+  "schema": "cal-gershgorin-row-v1",
+  "cases": [
+    {
+      "id": "empty-row",
+      "diagonal_bits": "3ff0000000000000",
+      "off_diagonal_bits": [],
+      "lower_bits": "3fefffffffffffff",
+      "upper_bits": "3ff0000000000001"
+    },
+    {
+      "id": "two-quarters",
+      "diagonal_bits": "3ff0000000000000",
+      "off_diagonal_bits": [
+        "3fd0000000000000",
+        "3fd0000000000000"
+      ],
+      "lower_bits": "3fdffffffffffffd",
+      "upper_bits": "3ff8000000000001"
+    },
+    {
+      "id": "negative-diagonal",
+      "diagonal_bits": "bff0000000000000",
+      "off_diagonal_bits": [
+        "3fe0000000000000",
+        "3fd0000000000000"
+      ],
+      "lower_bits": "bffc000000000002",
+      "upper_bits": "bfcffffffffffff7"
+    },
+    {
+      "id": "subnormal-row",
+      "diagonal_bits": "0000000000000001",
+      "off_diagonal_bits": [
+        "0000000000000001",
+        "0000000000000001"
+      ],
+      "lower_bits": "8000000000000004",
+      "upper_bits": "0000000000000006"
+    },
+    {
+      "id": "mixed-signed",
+      "diagonal_bits": "0000000000000000",
+      "off_diagonal_bits": [
+        "8000000000000000",
+        "0000000000000001",
+        "8000000000000001"
+      ],
+      "lower_bits": "8000000000000006",
+      "upper_bits": "0000000000000006"
+    },
+    {
+      "id": "overflow-sum",
+      "diagonal_bits": "7fefffffffffffff",
+      "off_diagonal_bits": [
+        "7fefffffffffffff"
+      ],
+      "lower_bits": null,
+      "upper_bits": null
+    },
+    {
+      "id": "near-one",
+      "diagonal_bits": "3ff0000000000001",
+      "off_diagonal_bits": [
+        "3fe0000000000000",
+        "0000000000000001",
+        "3fd0000000000000"
+      ],
+      "lower_bits": "3fcffffffffffffb",
+      "upper_bits": "3ffc000000000003"
+    }
+  ]
+}
