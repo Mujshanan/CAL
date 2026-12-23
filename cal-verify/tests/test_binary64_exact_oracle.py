@@ -298,3 +298,69 @@ def test_condition_upper_bound_abstains_when_division_overflows():
     assert _candidate_condition_upper(math.ulp(0.0), largest) is None
     assert _candidate_condition_upper(0.0, 1.0) is None
     assert _candidate_condition_upper(-1.0, 1.0) is None
+
+
+def _exact_sparse_symmetry(
+    n: int, entries: list[tuple[int, int, float]]
+) -> bool:
+    """Independent exact-value symmetry oracle; absent entries are exact zero."""
+    matrix: dict[tuple[int, int], Fraction] = {}
+    for row, col, value in entries:
+        if not (0 <= row < n and 0 <= col < n) or not math.isfinite(value):
+            raise ValueError("invalid sparse entry")
+        key = (row, col)
+        if key in matrix:
+            raise ValueError("duplicate sparse coordinate")
+        matrix[key] = exact(value)
+    for (row, col), value in matrix.items():
+        if value != matrix.get((col, row), Fraction(0)):
+            return False
+    return True
+
+
+def test_sparse_symmetry_requires_exact_mirrored_values():
+    assert _exact_sparse_symmetry(2, [(0, 0, 2.0), (1, 1, 3.0), (0, 1, 0.5), (1, 0, 0.5)])
+    assert not _exact_sparse_symmetry(2, [(0, 0, 2.0), (1, 1, 3.0), (0, 1, 0.5)])
+    assert not _exact_sparse_symmetry(
+        2, [(0, 0, 2.0), (1, 1, 3.0), (0, 1, 0.5), (1, 0, math.nextafter(0.5, math.inf))]
+    )
+    # A stored signed zero and an omitted sparse zero are mathematically equal.
+    assert _exact_sparse_symmetry(2, [(0, 0, 2.0), (1, 1, 3.0), (0, 1, -0.0)])
+
+
+def test_sparse_symmetry_oracle_rejects_duplicate_coordinates_and_bad_indices():
+    try:
+        _exact_sparse_symmetry(2, [(0, 0, 1.0), (0, 0, 1.0)])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("duplicate sparse coordinate was accepted")
+    try:
+        _exact_sparse_symmetry(2, [(0, 2, 1.0)])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("out-of-range sparse coordinate was accepted")
+
+
+def test_sparse_symmetry_randomized_exact_mirror_construction():
+    rng = random.Random(0x5A77E7)
+    for _ in range(500):
+        n = rng.randrange(1, 12)
+        entries: list[tuple[int, int, float]] = []
+        for row in range(n):
+            entries.append((row, row, rng.uniform(-10.0, 10.0)))
+        for row in range(n):
+            for col in range(row + 1, n):
+                if rng.random() < 0.2:
+                    value = _from_bits(rng.getrandbits(64))
+                    if not math.isfinite(value):
+                        value = 0.0
+                    entries.extend(((row, col, value), (col, row, value)))
+        assert _exact_sparse_symmetry(n, entries)
+        if n > 1:
+            row, col, value = entries[-1]
+            if row != col:
+                perturbed = list(entries)
+                perturbed[-1] = (row, col, math.nextafter(value, math.inf))
+                assert not _exact_sparse_symmetry(n, perturbed)
