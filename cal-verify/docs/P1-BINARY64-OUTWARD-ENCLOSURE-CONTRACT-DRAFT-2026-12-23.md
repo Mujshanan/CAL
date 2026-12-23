@@ -142,3 +142,17 @@ The candidate helpers now reside in source modules `cal-verify/python/binary64_o
 Validation on commit `6240eaa2a7397cc96df40a0af1a33cc34f3b95aa`: CAL-VERIFY-001 run `51413196061` and general CI run `51413196615` passed.
 
 These helpers are **not yet called by `verify`**. They are primitive building blocks only; the Gershgorin row path, global spectral/condition calculations, and all residual/backward-error/refinement verdict predicates still require conservative enclosures. This change does not authorize numerical PASS.
+
+
+## 13. Gershgorin row helper prototype — 2026-12-23
+
+The candidate primitive modules now include `gershgorin_row(diagonal, off_diagonal)` in both Python and Rust. It accumulates the off-diagonal absolute row sum using `add_up`, then computes the lower endpoint with `sub_down` and the upper endpoint with `add_up`. Non-finite operands, overflow, or non-finite outward endpoints return an unsupported result (`None`), which must map to ABSTAIN if later used by a verifier path.
+
+Validation is layered:
+
+- Python's exact-rational row oracle now calls the production Python helper directly and checks exact containment for curated cases, 1,500 deterministic randomized rows, and a 4,096-term accumulation case.
+- A new shared fixture, `cal-verify/vectors/gershgorin-row-vectors.json`, covers empty rows, repeated terms, negative diagonals, subnormals, signed zero, near-one rounding, and overflow abstention.
+- Rust calls its production helper against the same fixture and checks exact endpoint bit patterns.
+- Rust helper tests, Python exact-rational tests, release build, and the existing frozen verifier vectors all passed on commit `c3e0bbaeaa81ea7c152239467cb31747f91e1eb2`: CAL-VERIFY-001 run `51417188770`; general CI run `51417188764` (Python 3.11, Python 3.12, Tessera sidecar compatibility).
+
+**Boundary:** the row helper remains a candidate building block and is not wired into `verify`. The verifier still abstains on the Gershgorin numerical certificate path. This validates the row-enclosure component on the pinned CI target; it does not yet validate global spectral/condition aggregation, residual/backward-error/refinement enclosures, or authorize numerical PASS.
