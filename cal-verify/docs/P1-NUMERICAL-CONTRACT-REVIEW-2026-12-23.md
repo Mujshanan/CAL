@@ -133,3 +133,14 @@ Validation on commit `57b44453ac4d5c316d55b9d3a33620656ee77f16`:
 - General CI run `51411854180`: success; Python 3.11 and 3.12 jobs and Tessera CAL sidecar compatibility passed.
 
 These pins reduce toolchain and dependency drift. The `ubuntu-24.04` runner label is still a managed image, not a bit-for-bit immutable VM image; target features and floating-point execution behavior still require explicit conformance tests. This build pinning does not prove IEEE-754 runtime assumptions or authorize numerical PASS.
+
+
+## 10. Primitive candidate conformance corpus — 2026-12-23
+
+A shared fixture was added at `cal-verify/vectors/binary64-primitive-vectors.json` with 20 cases covering addition, subtraction, and nonnegative-over-positive division. It includes exact/half-ULP results, cancellation to zero, negative values, subnormal accumulation/underflow, overflow, and unsupported division domains.
+
+- Python test-only candidate arithmetic is checked against `Fraction.from_float` exact-rational targets for each fixture. A deterministic 2,500-pair random corpus additionally checks the one-sided enclosure direction for addition, subtraction, and in-domain division.
+- Rust test-only candidate primitives consume the same fixture and assert identical binary64 endpoint bits. They are compiled only under `cfg(test)` and are not called by the verifier.
+- On commit `248f87ae673b2ebcba64312f887434276a1b1798`, CAL-VERIFY-001 run `51412621101` passed: Python test suite (34 tests), Rust unit tests (8 tests), release build, and 14 frozen verifier vectors. General CI run `51412621038` passed Python 3.11/3.12 and Tessera sidecar compatibility.
+
+**Scope limitation:** these are candidate/test-only helpers, not the production numerical path. The shared fixture plus exact-rational Python oracle validates curated bitwise parity and the randomized Python candidate direction; it does not prove all Rust runtime behavior, all IEEE/compiler assumptions, or residual/backward-error enclosures. No numerical PASS path has been enabled.
