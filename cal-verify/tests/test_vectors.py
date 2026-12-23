@@ -1,11 +1,12 @@
 import json
 import math
 import sys
+import struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
-from cal_verify import _parse_csr, input_digest, matrix_digest, verify  # noqa: E402
+from cal_verify import _f64, _parse_csr, _u64, input_digest, matrix_digest, verify  # noqa: E402
 
 
 def test_frozen_python_vectors_match_expected():
@@ -190,3 +191,15 @@ def test_production_parser_rejects_nonfinite_matrix_values():
         pass
     else:
         raise AssertionError("non-finite matrix value was accepted")
+
+
+def test_digest_primitives_preserve_signed_zero_and_u64_boundaries():
+    assert _f64(0.0) != _f64(-0.0)
+    assert _u64(0) == bytes(8)
+    assert _u64(2**64 - 1) == b"\\xff" * 8
+    try:
+        _u64(2**64)
+    except (OverflowError, struct.error):
+        pass
+    else:
+        raise AssertionError("u64 overflow was accepted")
