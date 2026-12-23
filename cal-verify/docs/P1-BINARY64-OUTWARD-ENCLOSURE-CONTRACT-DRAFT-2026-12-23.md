@@ -185,3 +185,41 @@ For the inspected path, uncertain numerical checks return ABSTAIN, and a success
 Python and Rust currently express the same main numerical predicates, but the production code uses independent ordinary floating-point accumulation and comparison operations rather than the shared candidate enclosure module. Existing frozen-vector parity is verdict/reason parity; it is not an exact-rational audit of every intermediate residual, norm, denominator, or refinement quantity. In particular, certificate division and residual/refinement calculations remain outside the candidate oracle coverage.
 
 **Required next work before integration:** specify interval/enclosure semantics for each listed operation and decision boundary; implement shared semantic fixtures for residual, backward-error, and refinement predicates; verify one-sided exact-rational containment independently; test boundary-overlap => ABSTAIN; and only then consider wiring the candidate helpers into production. No numerical PASS restoration is authorized by this audit.
+
+## 16. Proposed residual and backward-error enclosure semantics — design only
+
+This section specifies the next candidate proof obligation. It is not implemented and does not alter verifier outcomes.
+
+### 16.1 Primitive extension
+
+The candidate arithmetic module must add `mul_down`, `mul_up`, `add_down`, and `div_down`, with the same finite-result, correctly-rounded binary64, gradual-underflow, and one-neighbour expansion assumptions as Section 3. For a primitive rounded result (r), the proposed lower/upper enclosures are `nextDown(r)` and `nextUp(r)`. Overflow, NaN, infinity, or unavailable runtime guarantees yield an unsupported result and therefore ABSTAIN. Absolute value of a finite input binary64 value is exact.
+
+### 16.2 Sparse residual enclosure
+
+Treat every parsed binary64 matrix, solution, and right-hand-side value as an exact real input. For each CSR product (a_{ij}x_j), compute a product interval ([p^-_{ij},p^+_{ij}]) using `mul_down`/`mul_up`. Accumulate each row dot-product interval with `add_down` on lower endpoints and `add_up` on upper endpoints. Subtract (b_i) using outward addition with (-b_i), obtaining a residual interval ([r_i^-,r_i^+]) guaranteed to contain the exact residual (r_i=(Ax-b)_i), conditional on the arithmetic assumptions.
+
+For each row define:
+- residual absolute upper bound (R_i^+=\max(|r_i^-|,|r_i^+|));
+- residual absolute lower bound (R_i^-=0) if the interval contains zero, otherwise the distance of the interval from zero.
+
+Then (R^- = \max_i R_i^-) and (R^+ = \max_i R_i^+) enclose the exact infinity norm of the residual. The maximum selection itself requires no rounding.
+
+### 16.3 Backward-error denominator
+
+Compute an interval ([K^-,K^+]) for (\|A\|_\infty) by outward accumulation of absolute row entries and max selection. The input norms (X=\|x\|_\infty) and (B=\|b\|_\infty) are exact maxima of finite binary64 magnitudes. Enclose (D=\|A\|_\infty X+B) as:
+- (D^- = \operatorname{add\_down}(\operatorname{mul\_down}(K^-,X),B));
+- (D^+ = \operatorname{add\_up}(\operatorname{mul\_up}(K^+,X),B)).
+
+If (D^->0), enclose backward error (\eta=\|Ax-b\|_\infty/D) by (\eta^- = \operatorname{div\_down}(R^-,D^+)) and (\eta^+ = \operatorname{div\_up}(R^+,D^-)). Handle the exact zero-denominator case explicitly; do not infer a finite ratio from an interval containing zero. If denominator positivity cannot be established, abstain.
+
+For a policy threshold (t), a certified in-policy result requires (\eta^+\le t). A proven violation requires (\eta^->t). If the interval overlaps the threshold, return ABSTAIN. The outcome mapping for a proven violation must remain ABSTAIN until the CAL outcome contract explicitly authorizes a numerical FAIL; it must never be converted into PASS by a point estimate.
+
+### 16.4 Required tests before implementation acceptance
+
+- Exact-rational oracle checks for every product, row-dot-product endpoint, residual absolute bound, matrix norm, denominator endpoint, and backward-error endpoint.
+- Positive and negative products; cancellation; signed zero; subnormal products; underflow; overflow; long sparse rows; empty rows; zero vectors; zero denominator; and values adjacent to the policy threshold.
+- Cases where the interval is wholly below, wholly above, and overlaps the threshold; overlap must always abstain.
+- Python and Rust consume identical language-neutral fixtures and match verdict/reason plus all endpoint bit patterns.
+- Independent review must validate the interval formulas, zero-denominator semantics, and all arithmetic assumptions before production integration.
+
+**Boundary:** this is a proposed design for the next implementation stage. It is not proof evidence, not production code, and not authorization to restore numerical PASS.
