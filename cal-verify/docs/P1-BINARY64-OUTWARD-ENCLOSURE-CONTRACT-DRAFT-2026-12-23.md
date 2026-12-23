@@ -186,7 +186,7 @@ Python and Rust currently express the same main numerical predicates, but the pr
 
 **Required next work before integration:** specify interval/enclosure semantics for each listed operation and decision boundary; implement shared semantic fixtures for residual, backward-error, and refinement predicates; verify one-sided exact-rational containment independently; test boundary-overlap => ABSTAIN; and only then consider wiring the candidate helpers into production. No numerical PASS restoration is authorized by this audit.
 
-## 16. Proposed residual and backward-error enclosure semantics — design only
+## 16. Proposed residual and backward-error enclosure semantics — design with partial primitive implementation
 
 This section specifies the next candidate proof obligation. It is not implemented and does not alter verifier outcomes.
 
