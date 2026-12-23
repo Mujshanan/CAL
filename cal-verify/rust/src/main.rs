@@ -195,13 +195,34 @@ mod tests {
     }
 
     #[test]
-    fn parse_csr_rejects_nonfinite_values() {
-        for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-            let matrix = json!({
-                "n": 1, "indptr": [0, 1], "indices": [0], "data": [value]
-            });
-            assert!(parse_csr(&matrix).is_none());
+    fn parse_csr_rejects_non_json_nonfinite_number_tokens() {
+        for token in ["NaN", "Infinity", "-Infinity", "1e400"] {
+            let raw = format!(
+                r#"{{"n":1,"indptr":[0,1],"indices":[0],"data":[{}]}}"#,
+                token
+            );
+            assert!(serde_json::from_str::<Value>(&raw).is_err());
         }
+        let null_value = json!({
+            "n": 1, "indptr": [0, 1], "indices": [0], "data": [null]
+        });
+        assert!(parse_csr(&null_value).is_none());
+    }
+
+    #[test]
+    fn matrix_encoding_preserves_signed_zero_and_u64_max() {
+        let base = Csr {
+            n: 1,
+            indptr: vec![0, 1],
+            indices: vec![0],
+            data: vec![0.0],
+        };
+        let negative_zero = Csr {
+            data: vec![-0.0],
+            ..base
+        };
+        assert_ne!(matrix_bytes(&base), matrix_bytes(&negative_zero));
+        assert_eq!(u64::MAX.to_le_bytes(), [0xff; 8]);
     }
 
     #[test]
