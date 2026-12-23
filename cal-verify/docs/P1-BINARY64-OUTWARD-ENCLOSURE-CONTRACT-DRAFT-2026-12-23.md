@@ -188,11 +188,11 @@ Python and Rust currently express the same main numerical predicates, but the pr
 
 ## 16. Proposed residual and backward-error enclosure semantics — design with partial primitive implementation
 
-This section specifies the next candidate proof obligation. It is not implemented and does not alter verifier outcomes.
+This section specifies the next candidate proof obligation. The scalar primitives `mul_down`, `mul_up`, `add_down`, and `div_down` now exist in the Python and Rust candidate modules and are exercised by shared bit-pattern fixtures. The interval composition described below is not implemented and does not alter verifier outcomes.
 
-### 16.1 Primitive extension
+### 16.1 Primitive implementation boundary
 
-The candidate arithmetic module must add `mul_down`, `mul_up`, `add_down`, and `div_down`, with the same finite-result, correctly-rounded binary64, gradual-underflow, and one-neighbour expansion assumptions as Section 3. For a primitive rounded result (r), the proposed lower/upper enclosures are `nextDown(r)` and `nextUp(r)`. Overflow, NaN, infinity, or unavailable runtime guarantees yield an unsupported result and therefore ABSTAIN. Absolute value of a finite input binary64 value is exact.
+The candidate arithmetic modules implement `mul_down`, `mul_up`, `add_down`, and `div_down`, with the same finite-result, correctly-rounded binary64, gradual-underflow, and one-neighbour expansion assumptions as Section 3. For a primitive rounded result (r), the lower/upper enclosures are `nextDown(r)` and `nextUp(r)`. Overflow, NaN, infinity, or unavailable runtime guarantees yield an unsupported result and therefore ABSTAIN. Absolute value of a finite input binary64 value is exact. These primitives have passed their shared fixture and exact-rational primitive tests; this is not evidence that the composed residual formulas below are correct or implemented.
 
 ### 16.2 Sparse residual enclosure
 
@@ -223,3 +223,19 @@ For a policy threshold (t), a certified in-policy result requires (\eta^+\le t).
 - Independent review must validate the interval formulas, zero-denominator semantics, and all arithmetic assumptions before production integration.
 
 **Boundary:** this is a proposed design for the next implementation stage. It is not proof evidence, not production code, and not authorization to restore numerical PASS.
+
+
+### 16.5 Norm lower-bound correction and zero-denominator rule
+
+The lower enclosure of a nonnegative infinity norm must be clamped at zero. If row-wise lower enclosures are accumulated from zero using `add_down`, outward expansion can produce a small negative value even though the exact row sum is nonnegative. Therefore define:
+
+- `K_minus = max(0, max_i k_i_minus)`, where each `k_i_minus` is the downward-enclosed absolute row sum;
+- `K_plus = max_i k_i_plus`, where each `k_i_plus` is the upward-enclosed absolute row sum.
+
+This clamp is sound because the exact matrix infinity norm is nonnegative and each row lower endpoint is already a lower bound. It avoids treating a harmless negative subnormal enclosure as evidence that the norm itself is negative.
+
+The denominator `D = ||A||_inf * ||x||_inf + ||b||_inf` is certifiably positive only when its computed lower endpoint `D_minus > 0`. If the exact denominator is zero, or if the enclosure overlaps zero, the backward-error quotient is undefined or not bounded by the proposed formula; the verifier must ABSTAIN. Do not special-case a zero numerator into a finite backward error when the denominator is zero.
+
+For residual intervals, the row-wise absolute lower bound is zero whenever the interval contains zero; otherwise it is the exact distance of the nearer interval endpoint from zero. Because the endpoints are binary64 values and absolute value is exact, no additional rounding is required for this lower bound. The global residual-norm lower and upper bounds are the maxima of the row-wise lower and upper bounds respectively.
+
+**Required tests:** include a zero matrix/zero vector/zero RHS case (must abstain), a zero matrix with nonzero RHS, a zero residual with strictly positive denominator, and tiny nonnegative row sums whose raw downward enclosure is negative (the clamped norm lower bound must be zero).
