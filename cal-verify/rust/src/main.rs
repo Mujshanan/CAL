@@ -27,15 +27,20 @@ fn result(verdict: &str, reason: &str, evidence: Value) -> Value {
 fn abstain() -> Value { result("ABSTAIN", "INVALID_OR_INCOMPLETE_EVIDENCE", json!({})) }
 fn parse_csr(v: &Value) -> Option<Csr> {
     if !exact_keys(v, &["n", "indptr", "indices", "data"], &["n", "indptr", "indices", "data"]) { return None; }
-    let n = v.get("n")?.as_u64()? as usize;
+    let n = usize::try_from(v.get("n")?.as_u64()?).ok()?;
     if n == 0 { return None; }
+    let expected_indptr_len = n.checked_add(1)?;
     let indptr_v = v.get("indptr")?.as_array()?;
     let indices_v = v.get("indices")?.as_array()?;
     let data_v = v.get("data")?.as_array()?;
-    let indptr: Vec<usize> = indptr_v.iter().map(|x| x.as_u64().map(|y| y as usize)).collect::<Option<_>>()?;
-    let indices: Vec<usize> = indices_v.iter().map(|x| x.as_u64().map(|y| y as usize)).collect::<Option<_>>()?;
+    let indptr: Vec<usize> = indptr_v.iter()
+        .map(|x| usize::try_from(x.as_u64()?).ok())
+        .collect::<Option<_>>()?;
+    let indices: Vec<usize> = indices_v.iter()
+        .map(|x| usize::try_from(x.as_u64()?).ok())
+        .collect::<Option<_>>()?;
     let data: Vec<f64> = data_v.iter().map(|x| number(x)).collect::<Option<_>>()?;
-    if indptr.len() != n + 1 || indptr.first() != Some(&0) || indptr.last() != Some(&indices.len()) || indices.len() != data.len() { return None; }
+    if indptr.len() != expected_indptr_len || indptr.first() != Some(&0) || indptr.last() != Some(&indices.len()) || indices.len() != data.len() { return None; }
     if indptr.windows(2).any(|w| w[0] > w[1]) { return None; }
     for row in 0..n {
         let cols = &indices[indptr[row]..indptr[row + 1]];
@@ -151,4 +156,87 @@ fn main() {
     if io::stdin().read_to_string(&mut input).is_err() { println!("{}", json!({"verdict":"ABSTAIN","reason":"INVALID_OR_INCOMPLETE_EVIDENCE","evidence":{}})); return; }
     let output = match serde_json::from_str::<Value>(&input) { Ok(v) => verify(&v), Err(_) => abstain() };
     println!("{}", output);
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_csr_accepts_canonical_symmetric_matrix() {
+        let value = json!({
+            "n": 2,
+            "indptr": [0, 2, 4],
+            "indices": [0, 1, 0, 1],
+            "data": [2.0, 0.5, 0.5, 3.0]
+        });
+        let parsed = parse_csr(&value).expect("canonical CSR should parse");
+        assert_eq!(parsed.n, 2);
+        assert_eq!(parsed.indptr, vec![0, 2, 4]);
+        assert_eq!(parsed.indices, vec![0, 1, 0, 1]);
+        assert_eq!(parsed.data, vec![2.0, 0.5, 0.5, 3.0]);
+    }
+
+    #[test]
+    fn parse_csr_rejects_duplicate_and_unsorted_columns() {
+        let duplicate = json!({
+            "n": 2, "indptr": [0, 2, 2], "indices": [0, 0], "data": [1.0, 2.0]
+        });
+        let unsorted = json!({
+            "n": 2, "indptr": [0, 2, 2], "indices": [1, 0], "data": [1.0, 2.0]
+        });
+        assert!(parse_csr(&duplicate).is_none());
+        assert!(parse_csr(&unsorted).is_none());
+    }
+
+    #[test]
+    fn parse_csr_rejects_nonfinite_values() {
+        for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let matrix = json!({
+                "n": 1, "indptr": [0, 1], "indices": [0], "data": [value]
+            });
+            assert!(parse_csr(&matrix).is_none());
+        }
+    }
+
+    #[test]
+    fn parse_csr_rejects_u64_dimension_overflow_without_panicking() {
+        let matrix = json!({
+            "n": u64::MAX, "indptr": [], "indices": [], "data": []
+        });
+        assert!(parse_csr(&matrix).is_none());
+    }
+
+    #[test]
+    fn parse_csr_rejects_u64_index_overflow_or_out_of_range() {
+        let matrix = json!({
+            "n": 2, "indptr": [0, 1, 1], "indices": [u64::MAX], "data": [1.0]
+        });
+        assert!(parse_csr(&matrix).is_none());
+    }
+
+    #[test]
+    fn sparse_symmetry_treats_missing_mirror_as_zero_and_requires_exact_match() {
+        let mut rows: Vec<BTreeMap<usize, f64>> = vec![BTreeMap::new(); 2];
+        rows[0].insert(0, 2.0);
+        rows[0].insert(1, 0.5);
+        rows[1].insert(1, 3.0);
+        let symmetric = rows.iter().enumerate().all(|(i, row)| {
+            row.iter().all(|(j, value)| *value == rows[*j].get(&i).copied().unwrap_or(0.0))
+        });
+        assert!(!symmetric);
+
+        rows[1].insert(0, 0.5);
+        let symmetric = rows.iter().enumerate().all(|(i, row)| {
+            row.iter().all(|(j, value)| *value == rows[*j].get(&i).copied().unwrap_or(0.0))
+        });
+        assert!(symmetric);
+
+        rows[1].insert(0, f64::from_bits(0.5f64.to_bits() + 1));
+        let symmetric = rows.iter().enumerate().all(|(i, row)| {
+            row.iter().all(|(j, value)| *value == rows[*j].get(&i).copied().unwrap_or(0.0))
+        });
+        assert!(!symmetric);
+    }
 }
