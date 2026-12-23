@@ -52,7 +52,7 @@ def test_unsupported_conditioning_domain_abstains():
 
 
 def test_out_of_range_policy_abstains():
-    item = json.loads((ROOT / "vectors/vectors.json").read_text())["cases"][0]["input"]
+    item = json.loads((ROOT / "cal-verify/vectors/vectors.json").read_text())["cases"][0]["input"]
     item["policy"]["max_backward_error"] = 2.0
     assert verify(item)["verdict"] == "ABSTAIN"
 
@@ -94,7 +94,6 @@ def test_unsigned_integer_overflow_abstains():
     result = verify(item["input"])
     assert result["verdict"] == "ABSTAIN"
     assert result["reason"] == "INVALID_OR_INCOMPLETE_EVIDENCE"
-
 
 
 def _production_case_with_matrix(matrix):
@@ -204,7 +203,7 @@ def test_matrix_digest_preserves_signed_zero_with_cross_language_golden_values()
     assert matrix_digest(negative_zero) == "86fe9d7124eec9df7bfb3ca22eda3c6c1ccfd88ddedb5241389088130c9c8399"
     assert matrix_digest(positive_zero) != matrix_digest(negative_zero)
     assert _u64(0) == bytes(8)
-    assert _u64(2**64 - 1) == b"\\xff" * 8
+    assert _u64(2**64 - 1) == bytes([0xFF]) * 8
     try:
         _u64(2**64)
     except (OverflowError, struct.error):
