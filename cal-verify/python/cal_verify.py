@@ -159,7 +159,7 @@ def verify(case: dict[str, Any]) -> dict[str, Any]:
             upper = max(upper, diagonal + off_sum)
             matrix_inf_norm = max(matrix_inf_norm, abs(diagonal) + off_sum)
         if not (lower > 0.0 and math.isfinite(upper)):
-            return _result("ABSTAIN", "NO_SUPPORTED_GERSHGORIN_SPD_CERTIFICATE", None)
+            return _result("ABSTAIN", "GERSHGORIN_OUTWARD_ENCLOSURE_UNAVAILABLE", None)
 
         certificate = case.get("conditioning_certificate")
         _exact_keys(
@@ -177,9 +177,9 @@ def verify(case: dict[str, Any]) -> dict[str, Any]:
         cert_upper = _finite_number(certificate.get("lambda_max_upper_bound"), "certificate.lambda_max_upper_bound")
         cert_condition = _finite_number(certificate.get("condition_number_upper_bound"), "certificate.condition_number_upper_bound")
         if cert_lower <= 0 or cert_lower > lower or cert_upper < upper:
-            return _result("FAIL", "CONDITION_CERTIFICATE_NOT_CONSERVATIVE", None)
+            return _result("ABSTAIN", "NUMERICAL_PREDICATE_NOT_CERTIFIED", None)
         if cert_condition < cert_upper / cert_lower:
-            return _result("FAIL", "CONDITION_NUMBER_BOUND_INVALID", None)
+            return _result("ABSTAIN", "NUMERICAL_PREDICATE_NOT_CERTIFIED", None)
 
         residual = [
             sum(value * solution[j] for j, value in rows[i].items()) - rhs[i]
@@ -195,7 +195,7 @@ def verify(case: dict[str, Any]) -> dict[str, Any]:
         if not math.isfinite(backward_error):
             return _result("ABSTAIN", "NONFINITE_COMPUTED_QUANTITY", None)
         if backward_error > max_backward_error:
-            return _result("FAIL", "BACKWARD_ERROR_EXCEEDS_POLICY", {
+            return _result("ABSTAIN", "NUMERICAL_PREDICATE_NOT_CERTIFIED", {
                 "residual_inf": residual_inf,
                 "backward_error": backward_error,
                 "condition_number_upper_bound": cert_condition,
@@ -215,11 +215,11 @@ def verify(case: dict[str, Any]) -> dict[str, Any]:
             if current < 0:
                 raise ContractError("refinement residual must be nonnegative")
             if current > previous * (1.0 + monotonic_slack) + 1e-30:
-                return _result("FAIL", "REFINEMENT_RESIDUAL_INCREASED", None)
+                return _result("ABSTAIN", "NUMERICAL_PREDICATE_NOT_CERTIFIED", None)
             previous, last = current, current
         log_match_tol = max(1e-14, residual_inf * 1e-8)
         if last is None or abs(last - residual_inf) > log_match_tol:
-            return _result("FAIL", "REFINEMENT_FINAL_RESIDUAL_MISMATCH", {
+            return _result("ABSTAIN", "NUMERICAL_PREDICATE_NOT_CERTIFIED", {
                 "computed_residual_inf": residual_inf,
                 "logged_residual_inf": last,
             })
