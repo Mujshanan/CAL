@@ -1,0 +1,121 @@
+# P1 binary64 outward-enclosure contract — draft
+
+**Date:** 2026-12-23  
+**Tracking:** [CAL issue #55](https://github.com/Mujshanan/CAL/issues/55)  
+**Status:** PROPOSED FOR NUMERICAL REVIEW — not an approved proof, not an implementation, and not authorization to restore PASS.
+
+## 1. Safety boundary
+
+The `gershgorin-spd-v1` verifier remains fail-closed. Until this contract is implemented, tested against an independent exact/high-precision oracle, and independently reviewed, the verifier must not issue `PASS`.
+
+The current branch checks exact represented symmetry and ultimately returns `ABSTAIN / GERSHGORIN_OUTWARD_ENCLOSURE_UNAVAILABLE`. Ordinary floating-point calculations still occur before that final abstention. They are diagnostic only and must not be described as certified bounds. Any numerical `FAIL` based on those calculations is also not a certified numerical conclusion; until interval decision rules exist, uncertain numerical comparisons should abstain.
+
+## 2. Mathematical object and assumptions
+
+The certificate concerns the exact real symmetric matrix whose entries are the finite binary64 values parsed from the canonical CSR payload. It does not concern an implicitly symmetrized matrix.
+
+Required structural conditions:
+
+- CSR structure is valid, indices are canonical and strictly increasing within each row, and all stored values are finite.
+- Every represented entry equals its mirrored entry as a binary64 numerical value; a missing sparse entry denotes exact zero.
+- Signed zeros compare equal for symmetry. The matrix digest continues to bind the original serialized binary64 bit patterns; do not silently normalize signed zero in the digest.
+- Matrix digest, Gershgorin bounds, residual operator, and certificate all refer to this same CSR operator.
+- Duplicate entries, noncanonical structure, NaN, and infinities are rejected or abstained before numerical certification.
+
+## 3. Arithmetic model to be confirmed
+
+Proposed implementation model:
+
+1. Every primitive binary64 addition, subtraction, and division is evaluated as an IEEE-754 binary64 operation in round-to-nearest, ties-to-even.
+2. No reassociation, contraction into FMA, fast-math transformation, flush-to-zero, or denormals-are-zero behavior is permitted in a certified arithmetic path.
+3. For a finite rounded result (r), define:
+   - `down(r) = nextafter(r, -infinity)`
+   - `up(r) = nextafter(r, +infinity)`
+4. A lower enclosure for a primitive operation is `down(r)`; an upper enclosure is `up(r)`. This deliberately expands by one representable step even when the primitive result is exact.
+5. If the primitive result or either required enclosure endpoint is nonfinite, or if the runtime cannot establish the arithmetic assumptions, return `ABSTAIN`.
+
+This one-neighbour expansion is valid only if the primitive operation is correctly rounded under the stated model and gradual underflow is preserved. Those platform/compiler/runtime assumptions require explicit review and executable conformance tests. This draft does not claim they have already been proved for the Python and Rust deployment environments.
+
+## 4. Required directed operations
+
+Implement semantically identical helpers in Python and Rust:
+
+- `add_up(a,b)`: evaluate (r=a+b), return `up(r)`.
+- `sub_down(a,b)`: evaluate (r=a-b), return `down(r)`.
+- `div_up(a,b)`: require (a\ge 0), (b>0); evaluate (r=a/b), return `up(r)`.
+- Absolute value of a finite binary64 value is exact.
+
+For the Gershgorin row (i):
+
+1. Initialize (s_i=+0).
+2. For each off-diagonal entry, update (s_i=\operatorname{add\_up}(s_i, |a_{ij}|)).
+3. Compute (\ell_i=\operatorname{sub\_down}(a_{ii},s_i)).
+4. Compute (u_i=\operatorname{add\_up}(a_{ii},s_i)).
+5. Set (L=\min_i\ell_i) and (U=\max_i u_i). Min/max over already-enclosed endpoints require no additional rounding.
+6. Only if (L>0), compute (K=\operatorname{div\_up}(U,L)). Require finite (L,U,K).
+
+For an exactly symmetric real matrix, these bounds imply:
+[
+L\le\lambda_{\min}(A),\qquad
+\lambda_{\max}(A)\le U.
+]
+If (L>0), then (A) is positive definite and its spectral condition number satisfies:
+[
+\kappa_2(A)\le U/L\le K.
+]
+
+The proof obligation is conditional on the arithmetic model in Section 3 and exact symmetry in Section 2.
+
+## 5. Certificate comparison rules
+
+Given the verifier-computed enclosures (L,U,K), require finite certificate claims and check:
+
+- claimed minimum-eigenvalue lower bound (c_L>0) and (c_L\le L);
+- claimed maximum-eigenvalue upper bound (c_U\ge U);
+- claimed condition upper bound (c_K\ge\operatorname{div\_up}(c_U,c_L)).
+
+If any comparison is malformed, nonfinite, unsupported, or cannot be evaluated under the arithmetic model, abstain. The certificate's condition comparison must not use ordinary round-to-nearest division.
+
+## 6. Other numerical verdict paths
+
+The verifier also computes residuals, infinity norms, backward error, refinement comparisons, and log/residual agreement. These are not covered merely by making Gershgorin arithmetic outward-rounded.
+
+Before any numerical `PASS` is restored, specify interval bounds for every numerical predicate that can affect a verdict. In particular:
+
+- A backward-error upper bound requires an upper enclosure of the residual numerator and a positive lower enclosure of the denominator.
+- A numerical `FAIL` requires a conservative lower bound that proves the policy threshold is exceeded; an overlapping interval must yield `ABSTAIN`.
+- Refinement monotonicity and final-residual matching require explicit interval/tolerance semantics. A comparison whose interval overlaps the decision boundary must abstain.
+- Until those rules are implemented, numerical residual/refinement checks may be diagnostic only and must not be represented as certified.
+
+## 7. Cross-language and oracle acceptance tests
+
+Build a language-neutral fixture corpus consumed by Python and Rust. For each fixture, compare verdict, reason, and every emitted numerical evidence field.
+
+Required adversarial classes:
+
+- Exact symmetric positive-definite and indefinite matrices.
+- The frozen approximate-symmetry false-PASS counterexample.
+- Mirrored mismatches below, equal to, and above the former tolerance.
+- Missing mirrored sparse zeros, explicit zeros, signed zeros, and scale variation.
+- Row sums with many terms, near cancellation in diagonal subtraction, and values around adjacent binary64 boundaries.
+- Smallest subnormal, subnormal accumulation, underflow to zero, overflow, and nonfinite intermediate results.
+- Positive lower bound near zero and condition-ratio division near overflow.
+- Permuted but valid canonical rows and malformed/noncanonical CSR inputs.
+
+The independent oracle must compute exact rational results from the binary64 bit patterns (or use a separately reviewed arbitrary-precision interval implementation with rigorously directed rounding). It must verify that every emitted lower endpoint is no greater than the exact value and every emitted upper endpoint is no less than the exact value.
+
+Include boundary-directed property tests: for each primitive operation, generate finite operands across exponent/significand classes, compare the returned enclosure with the exact rational operation, and assert containment. The oracle implementation must not reuse the production helper logic.
+
+## 8. Implementation and release gates
+
+1. Obtain independent numerical review of Sections 2–7 and correct this draft before implementation.
+2. Pin the Rust toolchain and commit `Cargo.lock`; verify the actual manifest path before editing.
+3. Implement the same primitive semantics in Python and Rust; avoid duplicated or unused calculations.
+4. Add Rust unit tests as well as shared executable fixtures.
+5. Run clean-checkout CI, including oracle containment and Python/Rust parity.
+6. Review every numeric predicate that can produce `FAIL` or `PASS`; remove any unsupported numerical decision path.
+7. Keep `gershgorin-spd-v1` unable to issue `PASS` until all gates are met and a separate authorization/review accepts the implementation.
+
+## 9. Explicit non-claims
+
+This draft does not establish that `nextafter` expansion is valid on every target runtime, does not prove residual/backward-error correctness, does not certify solver accuracy or model discrepancy, and does not authorize a merge, release, schema change, or restoration of `PASS`.
