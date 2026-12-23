@@ -119,3 +119,10 @@ Include boundary-directed property tests: for each primitive operation, generate
 ## 9. Explicit non-claims
 
 This draft does not establish that `nextafter` expansion is valid on every target runtime, does not prove residual/backward-error correctness, does not certify solver accuracy or model discrepancy, and does not authorize a merge, release, schema change, or restoration of `PASS`.
+
+
+## 10. Build-environment baseline recorded — 2026-12-23
+
+The initial Rust build baseline is now pinned on the integration branch: Rust 1.100.1 (commit `20ddd0171`), host `x86_64-unknown-linux-gnu`, runner label `ubuntu-24.04`, immutable GitHub Action commit references, and committed `cal-verify/rust/Cargo.lock`. CI runs Cargo tests and release builds with `--locked`. The pinning change passed CAL-VERIFY-001 run `51411853952` and general CI run `51411854180` on commit `57b44453ac4d5c316d55b9d3a33620656ee77f16`.
+
+This closes the toolchain/lockfile setup item in Section 8 only. It does not establish directed-rounding semantics, target-feature invariance, or numerical enclosure soundness. The next gate remains production primitive conformance against the independent exact-rational oracle, followed by complete residual/refinement enclosure coverage and independent review.
