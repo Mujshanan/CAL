@@ -219,7 +219,7 @@ mod tests {
         };
         let negative_zero = Csr {
             data: vec![-0.0],
-            ..base
+            ..base.clone()
         };
         assert_ne!(matrix_bytes(&base), matrix_bytes(&negative_zero));
         assert_eq!(
