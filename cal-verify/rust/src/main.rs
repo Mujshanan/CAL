@@ -5,7 +5,7 @@ use std::io::{self, Read};
 
 const SCHEMA_VERSION: &str = "cal-verify/1";
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Csr {
     n: usize,
     indptr: Vec<usize>,
