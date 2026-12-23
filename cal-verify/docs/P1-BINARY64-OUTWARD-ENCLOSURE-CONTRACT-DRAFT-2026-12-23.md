@@ -169,3 +169,19 @@ The candidate Python and Rust modules now include global Gershgorin aggregation 
 Validation on commit `1ccea560bc90d71ea88133b3141dd50069cca1b5` passed: CAL-VERIFY-001 run `51418538227` (Python/Rust parity) and general CI run `51418538243` (Tessera sidecar compatibility, Python 3.11, Python 3.12).
 
 **Boundary:** these global helpers remain candidate building blocks and are not wired into `verify`. The verifier continues to abstain on the Gershgorin numerical certificate path. The result does not validate residual, backward-error, refinement, or certificate-comparison enclosures; it does not establish platform-independent arithmetic assumptions, constitute independent numerical review, or authorize numerical PASS.
+
+## 15. Production numerical-path audit — 2026-12-23
+
+A source-level audit of `cal-verify/python/cal_verify.py` and `cal-verify/rust/src/main.rs` confirms that the candidate outward-enclosure helpers are not yet used by the production verifier. The production path still performs ordinary binary64 operations for:
+
+- Gershgorin off-diagonal row sums, lower/upper endpoints, and the matrix infinity norm;
+- the certificate condition comparison (`cert_upper / cert_lower`);
+- sparse matrix-vector products and residual infinity norm;
+- the backward-error denominator and quotient;
+- refinement monotonicity (`previous * (1 + slack) + 1e-30`) and final residual/log matching.
+
+For the inspected path, uncertain numerical checks return ABSTAIN, and a successful traversal still terminates in `ABSTAIN / GERSHGORIN_OUTWARD_ENCLOSURE_UNAVAILABLE`. The source contains no numerical PASS return in this verifier path. Structural integrity mismatches remain the only intended FAIL outcomes. This is containment, not a proof that the intermediate numerical predicates are sound.
+
+Python and Rust currently express the same main numerical predicates, but the production code uses independent ordinary floating-point accumulation and comparison operations rather than the shared candidate enclosure module. Existing frozen-vector parity is verdict/reason parity; it is not an exact-rational audit of every intermediate residual, norm, denominator, or refinement quantity. In particular, certificate division and residual/refinement calculations remain outside the candidate oracle coverage.
+
+**Required next work before integration:** specify interval/enclosure semantics for each listed operation and decision boundary; implement shared semantic fixtures for residual, backward-error, and refinement predicates; verify one-sided exact-rational containment independently; test boundary-overlap => ABSTAIN; and only then consider wiring the candidate helpers into production. No numerical PASS restoration is authorized by this audit.
