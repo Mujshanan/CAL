@@ -76,7 +76,7 @@ def test_gershgorin_certificate_abstains_without_outward_enclosures():
     item = next(x["input"] for x in vectors["cases"] if x["id"] == "spd-2x2-pass")
     result = verify(item)
     assert result["verdict"] == "ABSTAIN"
-    assert result["reason"] == "GERSHGORIN_OUTWARD_ENCLOSURE_UNAVAILABLE"
+    assert result["reason"] == "NUMERICAL_PREDICATE_NOT_CERTIFIED"
 
 
 def test_approximate_symmetry_counterexample_fails_closed():
