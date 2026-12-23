@@ -20,7 +20,7 @@ from collections.abc import Callable
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
 
-from binary64_outward import add_up, div_up, sub_down  # noqa: E402
+from binary64_outward import add_up, div_up, gershgorin_row, sub_down  # noqa: E402
 
 
 def exact(value: float) -> Fraction:
@@ -150,19 +150,8 @@ def _upward_add_endpoint(a: float, b: float) -> float | None:
 def _candidate_gershgorin_row(
     diagonal: float, off_diagonal: list[float]
 ) -> tuple[float, float] | None:
-    """Candidate row enclosure; None means unsupported and must ABSTAIN."""
-    row_upper = 0.0
-    for value in off_diagonal:
-        magnitude = abs(value)
-        next_sum = _upward_add(row_upper, magnitude)
-        if next_sum is None:
-            return None
-        row_upper = next_sum
-    lower = _downward_sub(diagonal, row_upper)
-    upper = _upward_add_endpoint(diagonal, row_upper)
-    if lower is None or upper is None:
-        return None
-    return lower, upper
+    """Exercise the production row helper; None means unsupported/ABSTAIN."""
+    return gershgorin_row(diagonal, off_diagonal)
 
 
 def _assert_row_enclosure(
