@@ -1,0 +1,84 @@
+{
+  "schema": "cal-gershgorin-global-v1",
+  "cases": [
+    {
+      "id": "two-row-positive",
+      "rows": [
+        {
+          "diagonal_bits": "4010000000000000",
+          "off_diagonal_bits": [
+            "3fe0000000000000"
+          ]
+        },
+        {
+          "diagonal_bits": "4008000000000000",
+          "off_diagonal_bits": [
+            "3fd0000000000000"
+          ]
+        }
+      ],
+      "lower_bits": "4005ffffffffffff",
+      "upper_bits": "4012000000000001",
+      "condition_upper_bits": "3ffa2e8ba2e8ba32"
+    },
+    {
+      "id": "three-diagonal-positive",
+      "rows": [
+        {
+          "diagonal_bits": "3ff0000000000000",
+          "off_diagonal_bits": []
+        },
+        {
+          "diagonal_bits": "4000000000000000",
+          "off_diagonal_bits": []
+        },
+        {
+          "diagonal_bits": "4010000000000000",
+          "off_diagonal_bits": []
+        }
+      ],
+      "lower_bits": "3fefffffffffffff",
+      "upper_bits": "4010000000000001",
+      "condition_upper_bits": "4010000000000003"
+    },
+    {
+      "id": "nonpositive-lower",
+      "rows": [
+        {
+          "diagonal_bits": "3ff0000000000000",
+          "off_diagonal_bits": [
+            "3ff0000000000000"
+          ]
+        },
+        {
+          "diagonal_bits": "4000000000000000",
+          "off_diagonal_bits": []
+        }
+      ],
+      "lower_bits": "bff0000000000002",
+      "upper_bits": "4000000000000001",
+      "condition_upper_bits": null
+    },
+    {
+      "id": "overflow-row",
+      "rows": [
+        {
+          "diagonal_bits": "7fefffffffffffff",
+          "off_diagonal_bits": [
+            "7fefffffffffffff"
+          ]
+        }
+      ],
+      "lower_bits": null,
+      "upper_bits": null,
+      "condition_upper_bits": null
+    },
+    {
+      "id": "empty-matrix",
+      "rows": [],
+      "lower_bits": null,
+      "upper_bits": null,
+      "condition_upper_bits": null
+    }
+  ]
+}
