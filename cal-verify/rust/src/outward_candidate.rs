@@ -2,7 +2,9 @@
 
 #[cfg(test)]
 mod tests {
-    use crate::binary64_outward::{add_up, div_up, sub_down};
+    use crate::binary64_outward::{
+        add_down, add_up, div_down, div_up, mul_down, mul_up, sub_down,
+    };
     use serde_json::Value;
 
     #[test]
@@ -128,5 +130,44 @@ mod tests {
             assert_eq!(actual_condition.map(f64::to_bits), expected_condition, "{id}");
         }
     }
+
+
+    #[test]
+    fn interval_primitive_bits_match_shared_fixture() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../vectors/binary64-interval-primitive-vectors.json"
+        ))
+        .expect("interval primitive fixture must be valid JSON");
+        assert_eq!(
+            fixture["schema"].as_str(),
+            Some("cal-binary64-interval-primitive-v1")
+        );
+        for case in fixture["cases"].as_array().expect("cases") {
+            let id = case["id"].as_str().expect("case id");
+            let operation = case["op"].as_str().expect("operation");
+            let a = f64::from_bits(u64::from_str_radix(
+                case["a_bits"].as_str().expect("a_bits"), 16
+            ).expect("a_bits hex"));
+            let b = f64::from_bits(u64::from_str_radix(
+                case["b_bits"].as_str().expect("b_bits"), 16
+            ).expect("b_bits hex"));
+            let actual = match operation {
+                "add_down" => add_down(a, b),
+                "mul_down" => mul_down(a, b),
+                "mul_up" => mul_up(a, b),
+                "div_down" => div_down(a, b),
+                _ => panic!("unsupported interval operation: {operation}"),
+            };
+            let expected = match &case["expected_bits"] {
+                Value::String(value) => Some(
+                    u64::from_str_radix(value, 16).expect("expected bits hex")
+                ),
+                Value::Null => None,
+                _ => panic!("invalid expected bits for {id}"),
+            };
+            assert_eq!(actual.map(f64::to_bits), expected, "{id}");
+        }
+    }
+
 
 }
