@@ -91,3 +91,26 @@ Proceed in two separate changes:
 2. **Numerical certification:** implement the directed arithmetic contract, independent exact-rational oracle, adversarial test corpus, and fully enclosed residual/backward-error/refinement predicates. Obtain independent external review before any PASS path is enabled.
 
 Issue #55 must remain open and P1 blocked until both changes and all acceptance gates are complete.
+
+
+## 8. Follow-up source verification — 2026-12-23
+
+This section supersedes the interim source-level finding in Section 4 and the corresponding acceptance rows in Section 6 where they describe the then-current branch state.
+
+A fresh inspection of the current integration branch after the containment commits confirms:
+
+- Python numerical comparisons that previously could return numerical `FAIL` now return `ABSTAIN / NUMERICAL_PREDICATE_NOT_CERTIFIED`.
+- Rust numerical comparisons for certificate bounds, condition ratios, backward error, refinement monotonicity, and final-residual agreement likewise return `ABSTAIN / NUMERICAL_PREDICATE_NOT_CERTIFIED`.
+- Unsupported Gershgorin numerical certification returns `ABSTAIN / GERSHGORIN_OUTWARD_ENCLOSURE_UNAVAILABLE`.
+- Numerical diagnostic evidence is suppressed on these abstention paths.
+- The remaining verifier `FAIL` paths are structural: exact represented symmetry mismatch, certificate-to-matrix identity mismatch, and provenance input-digest mismatch.
+
+Therefore, the interim-containment gate described in Section 7 is now **implemented at source level** on the inspected branch. This does not certify the intermediate ordinary floating-point estimates; they remain unable to determine a numerical PASS or FAIL. The executable numerical certification gate remains blocked.
+
+The earlier statements that numerical FAIL paths remain active, and that Rust has no unit tests, describe the pre-containment/pre-hardening state and must not be used as current branch status. Subsequent commits added Rust parser and exact-symmetry tests, signed-zero digest tests, and cross-language golden digest checks. Current CI evidence is recorded separately in the project status; this addendum does not replace a fresh CI run or an independent review.
+
+Still open before any numerical PASS can be restored:
+1. Implement and prove the outward-enclosure primitives under pinned runtime/build assumptions.
+2. Enclose every residual, backward-error, refinement, and certificate comparison that can affect a verdict.
+3. Complete independent exact-rational containment and cross-language tests for the production implementation.
+4. Obtain independent numerical review of the final implementation and contract.
