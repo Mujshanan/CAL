@@ -194,11 +194,7 @@ def verify(case: dict[str, Any]) -> dict[str, Any]:
         if not math.isfinite(backward_error):
             return _result("ABSTAIN", "NONFINITE_COMPUTED_QUANTITY", None)
         if backward_error > max_backward_error:
-            return _result("ABSTAIN", "NUMERICAL_PREDICATE_NOT_CERTIFIED", {
-                "residual_inf": residual_inf,
-                "backward_error": backward_error,
-                "condition_number_upper_bound": cert_condition,
-            })
+            return _result("ABSTAIN", "NUMERICAL_PREDICATE_NOT_CERTIFIED", None)
 
         refinement_log = case.get("refinement_log")
         if not isinstance(refinement_log, list) or len(refinement_log) < 1:
@@ -218,10 +214,7 @@ def verify(case: dict[str, Any]) -> dict[str, Any]:
             previous, last = current, current
         log_match_tol = max(1e-14, residual_inf * 1e-8)
         if last is None or abs(last - residual_inf) > log_match_tol:
-            return _result("ABSTAIN", "NUMERICAL_PREDICATE_NOT_CERTIFIED", {
-                "computed_residual_inf": residual_inf,
-                "logged_residual_inf": last,
-            })
+            return _result("ABSTAIN", "NUMERICAL_PREDICATE_NOT_CERTIFIED", None)
 
         provenance = case.get("provenance")
         _exact_keys(
