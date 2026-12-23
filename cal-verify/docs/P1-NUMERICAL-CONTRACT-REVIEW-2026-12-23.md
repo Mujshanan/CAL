@@ -114,3 +114,22 @@ Still open before any numerical PASS can be restored:
 2. Enclose every residual, backward-error, refinement, and certificate comparison that can affect a verdict.
 3. Complete independent exact-rational containment and cross-language tests for the production implementation.
 4. Obtain independent numerical review of the final implementation and contract.
+
+
+## 9. Build-environment pinning and lockfile — 2026-12-23
+
+The build-environment prerequisite in Section 8 has now been implemented on the integration branch:
+
+- Rust manifest: `cal-verify/rust/Cargo.toml`.
+- Committed dependency lock: `cal-verify/rust/Cargo.lock` (Cargo lock format v4; 22 package records including the local crate).
+- Rust compiler: `1.100.1`, commit `20ddd0171`, asserted by CI.
+- Host target: `x86_64-unknown-linux-gnu`, asserted by CI.
+- Runner image label: `ubuntu-24.04`.
+- GitHub Actions dependencies are pinned to immutable commit SHAs for checkout, setup-python, and dtolnay/rust-toolchain.
+- Rust test and release-build commands use `--locked`, so CI fails rather than silently resolving a different dependency graph.
+
+Validation on commit `57b44453ac4d5c316d55b9d3a33620656ee77f16`:
+- CAL-VERIFY-001 run `51411853952`: success; pinned compiler/target assertion, Python tests, Rust tests, release build, and 14 frozen cross-language vectors passed.
+- General CI run `51411854180`: success; Python 3.11 and 3.12 jobs and Tessera CAL sidecar compatibility passed.
+
+These pins reduce toolchain and dependency drift. The `ubuntu-24.04` runner label is still a managed image, not a bit-for-bit immutable VM image; target features and floating-point execution behavior still require explicit conformance tests. This build pinning does not prove IEEE-754 runtime assumptions or authorize numerical PASS.
