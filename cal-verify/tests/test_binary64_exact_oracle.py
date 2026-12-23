@@ -20,7 +20,10 @@ from collections.abc import Callable
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
 
-from binary64_outward import add_up, div_up, gershgorin_row, sub_down  # noqa: E402
+from binary64_outward import (  # noqa: E402
+    add_up, condition_number_upper, div_up, gershgorin_global,
+    gershgorin_row, sub_down,
+)
 
 
 def exact(value: float) -> Fraction:
@@ -216,24 +219,11 @@ def test_gershgorin_accumulation_expands_after_each_addition():
 def _candidate_global_bounds(
     rows: list[tuple[float, list[float]]],
 ) -> tuple[float, float] | None:
-    enclosed_rows = [
-        _candidate_gershgorin_row(diagonal, off_diagonal)
-        for diagonal, off_diagonal in rows
-    ]
-    if not enclosed_rows or any(row is None for row in enclosed_rows):
-        return None
-    valid_rows = [row for row in enclosed_rows if row is not None]
-    return min(row[0] for row in valid_rows), max(row[1] for row in valid_rows)
+    return gershgorin_global(rows)
 
 
 def _candidate_condition_upper(lower: float, upper: float) -> float | None:
-    if not (math.isfinite(lower) and math.isfinite(upper) and lower > 0.0):
-        return None
-    rounded = upper / lower
-    if not math.isfinite(rounded):
-        return None
-    result = math.nextafter(rounded, math.inf)
-    return result if math.isfinite(result) else None
+    return condition_number_upper(lower, upper)
 
 
 def _assert_global_bounds_and_condition(
@@ -477,4 +467,61 @@ def test_random_one_sided_candidates_enclose_exact_results():
             actual = _primitive_candidate("div", a, b)
             if actual is not None:
                 assert exact(actual) >= exact_a / exact_b, ("div", a.hex(), b.hex())
+        checked += 1
+
+
+def test_shared_global_gershgorin_fixtures_match_production_helpers():
+    fixture = json.loads((ROOT / "vectors/gershgorin-global-vectors.json").read_text())
+    assert fixture["schema"] == "cal-gershgorin-global-v1"
+    for case in fixture["cases"]:
+        rows = [
+            (
+                _from_bits(int(row["diagonal_bits"], 16)),
+                [_from_bits(int(bits, 16)) for bits in row["off_diagonal_bits"]],
+            )
+            for row in case["rows"]
+        ]
+        actual = gershgorin_global(rows)
+        if case["lower_bits"] is None:
+            assert actual is None, case["id"]
+            assert case["condition_upper_bits"] is None, case["id"]
+            continue
+        assert actual is not None, case["id"]
+        lower, upper = actual
+        assert struct.pack(">d", lower).hex() == case["lower_bits"], case["id"]
+        assert struct.pack(">d", upper).hex() == case["upper_bits"], case["id"]
+        condition = condition_number_upper(lower, upper)
+        expected_condition = case["condition_upper_bits"]
+        if expected_condition is None:
+            assert condition is None, case["id"]
+        else:
+            assert condition is not None, case["id"]
+            assert struct.pack(">d", condition).hex() == expected_condition, case["id"]
+
+
+def test_production_global_and_condition_helpers_against_exact_rationals():
+    rng = random.Random(0x6C0BA1)
+    checked = 0
+    while checked < 1200:
+        rows = []
+        for _ in range(rng.randrange(1, 9)):
+            diagonal = rng.uniform(1.0, 1.0e6)
+            off_diagonal = [
+                rng.uniform(-0.01, 0.01) for _ in range(rng.randrange(0, 8))
+            ]
+            rows.append((diagonal, off_diagonal))
+        exact_rows = []
+        for diagonal, off_diagonal in rows:
+            radius = sum((exact(abs(value)) for value in off_diagonal), Fraction(0))
+            exact_rows.append((exact(diagonal) - radius, exact(diagonal) + radius))
+        exact_lower = min(lo for lo, _ in exact_rows)
+        exact_upper = max(hi for _, hi in exact_rows)
+        enclosed = gershgorin_global(rows)
+        assert enclosed is not None
+        lower, upper = enclosed
+        assert exact(lower) <= exact_lower
+        assert exact(upper) >= exact_upper
+        condition = condition_number_upper(lower, upper)
+        assert condition is not None
+        assert exact(condition) >= exact_upper / exact_lower
         checked += 1
