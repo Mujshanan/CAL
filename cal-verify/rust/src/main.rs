@@ -123,7 +123,7 @@ fn verify(case: &Value) -> Value {
     if !(residual_inf.is_finite() && rhs_inf.is_finite() && u_inf.is_finite() && norm_k.is_finite() && denom.is_finite()) { return result("ABSTAIN", "NONFINITE_COMPUTED_QUANTITY", json!({})); }
     let backward = if denom > 0.0 { residual_inf / denom } else if residual_inf == 0.0 { 0.0 } else { f64::INFINITY };
     if !backward.is_finite() { return result("ABSTAIN", "NONFINITE_COMPUTED_QUANTITY", json!({})); }
-    if backward > tol { return result("ABSTAIN", "NUMERICAL_PREDICATE_NOT_CERTIFIED", json!({"residual_inf":residual_inf,"backward_error":backward,"condition_number_upper_bound":cert_cond})); }
+    if backward > tol { return result("ABSTAIN", "NUMERICAL_PREDICATE_NOT_CERTIFIED", json!({})); }
 
     let Some(log) = case.get("refinement_log").and_then(Value::as_array) else { return abstain(); };
     if log.is_empty() { return abstain(); }
@@ -136,7 +136,7 @@ fn verify(case: &Value) -> Value {
         if current > previous * (1.0 + slack) + 1e-30 { return result("ABSTAIN", "NUMERICAL_PREDICATE_NOT_CERTIFIED", json!({})); }
         previous = current; last = current;
     }
-    if (last - residual_inf).abs() > 1e-14_f64.max(residual_inf * 1e-8) { return result("ABSTAIN", "NUMERICAL_PREDICATE_NOT_CERTIFIED", json!({"computed_residual_inf":residual_inf,"logged_residual_inf":last})); }
+    if (last - residual_inf).abs() > 1e-14_f64.max(residual_inf * 1e-8) { return result("ABSTAIN", "NUMERICAL_PREDICATE_NOT_CERTIFIED", json!({})); }
 
     let Some(prov) = case.get("provenance") else { return abstain(); };
     if !exact_keys(prov, &["solver_id", "solver_version", "run_id", "source_revision", "input_sha256"], &["solver_id", "solver_version", "run_id", "source_revision", "input_sha256"]) { return abstain(); }
