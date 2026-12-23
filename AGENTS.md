@@ -90,7 +90,7 @@ Never report a command as passing unless it was actually run and its exit status
 
 ## Do not
 
-- Keep `src/cal/` as the authoritative Python core unless a separately approved architecture decision and migration plan explicitly authorize a replacement; isolated Rust subprojects do not imply a dual-core CAL architecture.
+- Do not replace or port `src/cal/` to a Rust core without a separately approved architecture decision and migration plan; isolated Rust subprojects do not imply a dual-core CAL architecture.
 - Do not treat CAL as a structural solver, FEM engine, optimizer, sandbox or substitute for engineering review.
 - Do not silently change serialized formats, verdict semantics, authorization scopes or consumer compatibility.
 - Do not change Tessera's dependency pin or repository as part of a CAL-only change.
