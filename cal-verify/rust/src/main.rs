@@ -21,6 +21,11 @@ fn exact_keys(v: &Value, required: &[&str], allowed: &[&str]) -> bool {
     let Some(obj) = v.as_object() else { return false; };
     required.iter().all(|k| obj.contains_key(*k)) && obj.keys().all(|k| allowed.contains(&k.as_str()))
 }
+fn is_exactly_symmetric(rows: &[BTreeMap<usize, f64>]) -> bool {
+    rows.iter().enumerate().all(|(i, row)| {
+        row.iter().all(|(j, value)| *value == rows[*j].get(&i).copied().unwrap_or(0.0))
+    })
+}
 fn result(verdict: &str, reason: &str, evidence: Value) -> Value {
     json!({"verdict": verdict, "reason": reason, "evidence": evidence})
 }
@@ -95,10 +100,9 @@ fn verify(case: &Value) -> Value {
 
     let mut rows: Vec<BTreeMap<usize, f64>> = vec![BTreeMap::new(); m.n];
     for i in 0..m.n { for k in m.indptr[i]..m.indptr[i+1] { rows[i].insert(m.indices[k], m.data[k]); } }
-    for i in 0..m.n { for (j, value) in &rows[i] {
-        let mirror = rows[*j].get(&i).copied().unwrap_or(0.0);
-        if *value != mirror { return result("FAIL", "MATRIX_NOT_SYMMETRIC", json!({})); }
-    }}
+    if !is_exactly_symmetric(&rows) {
+        return result("FAIL", "MATRIX_NOT_SYMMETRIC", json!({}));
+    }
     let mut lower = f64::INFINITY; let mut upper = f64::NEG_INFINITY; let mut norm_k: f64 = 0.0;
     for i in 0..m.n {
         let diag = rows[i].get(&i).copied().unwrap_or(0.0);
@@ -222,21 +226,12 @@ mod tests {
         rows[0].insert(0, 2.0);
         rows[0].insert(1, 0.5);
         rows[1].insert(1, 3.0);
-        let symmetric = rows.iter().enumerate().all(|(i, row)| {
-            row.iter().all(|(j, value)| *value == rows[*j].get(&i).copied().unwrap_or(0.0))
-        });
-        assert!(!symmetric);
+        assert!(!is_exactly_symmetric(&rows));
 
         rows[1].insert(0, 0.5);
-        let symmetric = rows.iter().enumerate().all(|(i, row)| {
-            row.iter().all(|(j, value)| *value == rows[*j].get(&i).copied().unwrap_or(0.0))
-        });
-        assert!(symmetric);
+        assert!(is_exactly_symmetric(&rows));
 
         rows[1].insert(0, f64::from_bits(0.5f64.to_bits() + 1));
-        let symmetric = rows.iter().enumerate().all(|(i, row)| {
-            row.iter().all(|(j, value)| *value == rows[*j].get(&i).copied().unwrap_or(0.0))
-        });
-        assert!(!symmetric);
+        assert!(!is_exactly_symmetric(&rows));
     }
 }
