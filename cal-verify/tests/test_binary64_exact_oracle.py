@@ -21,8 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
 
 from binary64_outward import (  # noqa: E402
-    add_up, condition_number_upper, div_up, gershgorin_global,
-    gershgorin_row, sub_down,
+    add_down, add_up, condition_number_upper, div_down, div_up,
+    gershgorin_global, gershgorin_row, mul_down, mul_up, sub_down,
 )
 
 
@@ -406,8 +406,16 @@ def test_sparse_symmetry_detects_one_ulp_mirror_perturbation_at_extreme_scales()
 def _primitive_candidate(operation: str, a: float, b: float) -> float | None:
     if operation == "add":
         return add_up(a, b)
+    if operation == "add_down":
+        return add_down(a, b)
     if operation == "sub":
         return sub_down(a, b)
+    if operation == "mul_down":
+        return mul_down(a, b)
+    if operation == "mul_up":
+        return mul_up(a, b)
+    if operation == "div_down":
+        return div_down(a, b)
     if operation == "div":
         return div_up(a, b)
     raise AssertionError(operation)
@@ -525,3 +533,53 @@ def test_production_global_and_condition_helpers_against_exact_rationals():
         assert condition is not None
         assert exact(condition) >= exact_upper / exact_lower
         checked += 1
+
+def test_shared_interval_primitive_vectors_match_exact_rational_oracle():
+    fixture = json.loads(
+        (ROOT / "vectors/binary64-interval-primitive-vectors.json").read_text()
+    )
+    assert fixture["schema"] == "cal-binary64-interval-primitive-v1"
+    for case in fixture["cases"]:
+        a = _from_bits(int(case["a_bits"], 16))
+        b = _from_bits(int(case["b_bits"], 16))
+        actual = _primitive_candidate(case["op"], a, b)
+        expected = case["expected_bits"]
+        if expected is None:
+            assert actual is None, case["id"]
+            continue
+        assert actual is not None, case["id"]
+        assert struct.pack(">d", actual).hex() == expected, case["id"]
+        x, y = exact(a), exact(b)
+        if case["op"] in ("mul_down", "div_down", "add_down"):
+            target = x * y if case["op"] == "mul_down" else (
+                x / y if case["op"] == "div_down" else x + y
+            )
+            assert exact(actual) <= target, case["id"]
+        else:
+            assert exact(actual) >= x * y, case["id"]
+
+
+def test_random_interval_primitives_enclose_exact_rationals():
+    rng = random.Random(0x1A7E2A1)
+    checked = 0
+    while checked < 2500:
+        a = _from_bits(rng.getrandbits(64))
+        b = _from_bits(rng.getrandbits(64))
+        if not (math.isfinite(a) and math.isfinite(b)):
+            continue
+        x, y = exact(a), exact(b)
+        for operation in ("add_down", "mul_down", "mul_up"):
+            actual = _primitive_candidate(operation, a, b)
+            if actual is None:
+                continue
+            target = x + y if operation == "add_down" else x * y
+            if operation.endswith("down"):
+                assert exact(actual) <= target, (operation, a.hex(), b.hex())
+            else:
+                assert exact(actual) >= target, (operation, a.hex(), b.hex())
+        if a >= 0.0 and b > 0.0:
+            actual = _primitive_candidate("div_down", a, b)
+            if actual is not None:
+                assert exact(actual) <= x / y, ("div_down", a.hex(), b.hex())
+        checked += 1
+
