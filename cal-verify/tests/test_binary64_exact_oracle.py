@@ -471,3 +471,30 @@ def test_shared_primitive_vectors_match_exact_rational_oracle():
         else:
             target = exact_a / exact_b
             assert exact(actual) >= target, case["id"]
+
+
+def test_random_one_sided_candidates_enclose_exact_results():
+    rng = random.Random(0x0A71D0A7)
+    checked = 0
+    while checked < 2500:
+        a = _from_bits(rng.getrandbits(64))
+        b = _from_bits(rng.getrandbits(64))
+        if not (math.isfinite(a) and math.isfinite(b)):
+            continue
+
+        exact_a, exact_b = exact(a), exact(b)
+        for operation in ("add", "sub"):
+            actual = _primitive_candidate(operation, a, b)
+            if actual is None:
+                continue
+            target = exact_a + exact_b if operation == "add" else exact_a - exact_b
+            if operation == "add":
+                assert exact(actual) >= target, (operation, a.hex(), b.hex())
+            else:
+                assert exact(actual) <= target, (operation, a.hex(), b.hex())
+
+        if a >= 0.0 and b > 0.0:
+            actual = _primitive_candidate("div", a, b)
+            if actual is not None:
+                assert exact(actual) >= exact_a / exact_b, ("div", a.hex(), b.hex())
+        checked += 1
