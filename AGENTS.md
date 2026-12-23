@@ -2,7 +2,7 @@
 
 ## Project identity
 
-CAL (Certified Assurance Layer) is a headless, domain-independent verification and evidence kernel. The standalone Python package in this integration candidate is based on the CAL 0.19.0 source snapshot. The separate CAL-ML-OPT-002 benchmark contains its own Python/Rust contract implementation; this repository is not yet a Rust workspace for the CAL core and does not contain a separate `cal-verify` crate.
+CAL (Certified Assurance Layer) is a headless, domain-independent verification and evidence kernel. The authoritative CAL core is the Python package based on the CAL 0.19.0 source snapshot. `CAL-ML-OPT-002/` and `cal-verify/` are separate, bounded subprojects with their own Python/Rust and Python/Rust/Lean implementations; neither is the Rust implementation of the CAL core. `experiments/` contains research harnesses, not runtime dependencies.
 
 Read `README.md` before making changes. Read the relevant architecture, security, compatibility and migration documents before changing trust boundaries, public interfaces, evidence formats or imported source.
 
@@ -10,7 +10,10 @@ Read `README.md` before making changes. Read the relevant architecture, security
 
 - `src/cal/` is the Python implementation of the extracted CAL package.
 - `tests/` contains the current regression and compatibility suite.
-- `CAL-ML-OPT-002/` is a separate benchmark subproject; do not conflate its Rust canonicalization crate with the CAL core.
+- `CAL-ML-OPT-002/` is a separately versioned research benchmark; its Rust canonicalization crate is not the CAL core.
+- `cal-verify/` is a separate, bounded numerical-evidence verifier; its Rust executable and Lean package are not replacements for `src/cal/`.
+- `experiments/` contains research experiments and reference harnesses; they must not become core runtime dependencies.
+- `schemas/` and subproject-local schema/vector directories own versioned contracts in their declared scopes.
 - `docs/architecture/` defines responsibility allocation and compatibility policy.
 - `docs/SECURITY_MODEL_0_1.md` defines current trust assumptions and residual risks.
 - `docs/migration/` records extraction provenance, source inventory and ownership/licensing gates.
@@ -48,7 +51,7 @@ Install development dependencies:
 python -m pip install -e ".[dev]"
 ```
 
-Run the full suite and static checks:
+Run the core package suite and static checks:
 
 ```bash
 make test
@@ -56,11 +59,20 @@ make lint
 make check
 ```
 
+For repository-wide Python/Rust conformance (installs the benchmark and experiment test dependencies):
+
+```bash
+make check-all
+```
+
+The Lean proof package is validated by the `formal-proof` CI job and `.github/workflows/cal-verify-formal.yml`; do not treat Python/Rust checks as proof validation.
+
 Other targets:
 
 - `make test-compat` — legacy external-assurance and Tessera sidecar compatibility tests.
 - `make build` — build a wheel.
-- `make wheel-test` — build and install the wheel, then run the test suite.
+- `make wheel-test` — build and install the wheel, then run the core test suite.
+- `make check-all` — run core, benchmark, numerical-verifier, research-experiment and Rust checks, plus lint and wheel build.
 
 Equivalent direct commands are `python -m pytest`, `ruff check .` and `python -m build --wheel`. CI targets Python 3.11 and 3.12.
 
@@ -78,7 +90,7 @@ Never report a command as passing unless it was actually run and its exit status
 
 ## Do not
 
-- Do not introduce a Rust/Python dual-core architecture without an approved architecture decision and migration plan.
+- Keep `src/cal/` as the authoritative Python core unless a separately approved architecture decision and migration plan explicitly authorize a replacement; isolated Rust subprojects do not imply a dual-core CAL architecture.
 - Do not treat CAL as a structural solver, FEM engine, optimizer, sandbox or substitute for engineering review.
 - Do not silently change serialized formats, verdict semantics, authorization scopes or consumer compatibility.
 - Do not change Tessera's dependency pin or repository as part of a CAL-only change.

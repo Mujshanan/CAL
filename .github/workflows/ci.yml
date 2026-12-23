@@ -77,3 +77,50 @@ jobs:
       - name: Run Tessera CAL integration tests
         working-directory: tessera
         run: python -m pytest tests/test_cal_structural_integration.py -q
+
+  repository-conformance:
+    name: Repository-wide subproject conformance
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run repository-wide Python and Rust validation
+        run: make check-all
+
+  formal-proof:
+    name: CAL-VERIFY Lean formal proof build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Install elan
+        run: |
+          set -euo pipefail
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh
+          sh elan-init.sh -y --default-toolchain none --no-modify-path
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Install pinned Lean toolchain
+        working-directory: cal-verify/formal
+        run: |
+          elan toolchain install "$(cat lean-toolchain)"
+          lean --version
+          lake --version
+      - name: Download Mathlib build cache
+        working-directory: cal-verify/formal
+        run: lake exe cache get
+      - name: Reject admitted proofs
+        working-directory: cal-verify/formal
+        run: |
+          if grep -n -E '(^|[^[:alnum:]_])(sorry|admit)([^[:alnum:]_]|$)' CalVerifyFormal.lean CalVerifyFormal/*.lean; then
+            echo "Unfinished Lean proof found"
+            exit 1
+          fi
+      - name: Build Lean proof package
+        working-directory: cal-verify/formal
+        run: lake build

@@ -31,7 +31,7 @@ A PASS is scoped to a specific contract, inputs, implementation, policy, verifie
 - **Cryptographic trust governance** — content identity, signed attestations and controlled trust policy, subject to explicit implementation and independent validation.
 - **Formal and numerical verification** — Lean 4/Mathlib for selected mathematical contracts; independent numerical references and adversarial tests for executable implementations.
 
-The intended long-term split is Lean 4/Mathlib for formal contracts and proofs, Rust for a small deterministic verification core, and Python for orchestration and adapters. The extracted CAL package on the default branch is Python-first. The separate CAL-ML-OPT-002 benchmark contains its own Python/Rust contract implementation; it is not the Rust implementation of the CAL core.
+The authoritative CAL runtime on `main` is the Python package under `src/cal/`. Lean 4/Mathlib is used in the separately scoped `cal-verify/formal/` proof package. Rust implementations under `CAL-ML-OPT-002/` and `cal-verify/` are bounded subproject implementations, not a Rust CAL core. No Python-to-Rust core migration is approved; any such change requires a separate architecture decision, compatibility plan and validated migration.
 
 ## Repository and integration status
 
@@ -66,6 +66,20 @@ The mainline also includes three reconciled CAL integrations:
 
 These modules reuse the existing evidence lifecycle. They do not make CAL a solver, authenticate external agents by themselves, prove engineering correctness or replace the EoR. A `CERTIFIED` agent-runtime artifact status means only that the configured computational gate passed; professional approval remains separate. The first end-to-end target remains the three-member truss vertical slice with independent direct-stiffness verification.
 
+## Repository map and validation
+
+The repository is one source-control home for independently scoped components, not one blended runtime:
+
+| Path | Responsibility | Validation |
+|---|---|---|
+| `src/cal/`, `tests/` | Authoritative Python assurance core and compatibility suite | `make check` |
+| `CAL-ML-OPT-002/` | Versioned adversarial certificate-lifecycle research benchmark | `make test-benchmark` and `make test-rust` |
+| `cal-verify/` | Bounded sparse-solve evidence verifier, frozen vectors and formal contracts | `make test-verifier`; Lean proof CI |
+| `experiments/` | Research-only reference and surrogate experiments | `make test-experiments` |
+| `docs/`, `development/` | Architecture, security, provenance, compatibility and roadmap records | Documentation review |
+
+Run `make check-all` for the repository-wide Python/Rust test suite, frozen-vector parity, research experiment tests, lint and core wheel build. It installs the benchmark and experiment dependencies. The pinned Lean proof package is validated separately by the `formal-proof` CI job. Dedicated subproject workflows remain in place for focused diagnostics.
+
 ## Development
 
 Requires Python 3.11 or later.
@@ -83,7 +97,8 @@ python -m pip install -e ".[dev]"
 | `make lint` | Run Ruff |
 | `make build` | Build the wheel |
 | `make wheel-test` | Build/install the wheel and run the suite |
-| `make check` | Run tests, lint and wheel build |
+| `make check` | Run core tests, lint and wheel build |
+| `make check-all` | Run core and subproject Python/Rust checks, frozen-vector parity, experiment tests, lint and core wheel build |
 
 CI targets Python 3.11 and 3.12, builds and installs a wheel, runs tests and Ruff, generates runtime SBOM artifacts, and runs the read-only Tessera sidecar integration test against a pinned Tessera revision.
 
