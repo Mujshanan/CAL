@@ -64,3 +64,26 @@ def gershgorin_row(
     if lower is None or upper is None:
         return None
     return lower, upper
+
+def gershgorin_global(
+    rows: list[tuple[float, list[float] | tuple[float, ...]]],
+) -> tuple[float, float] | None:
+    """Enclose global Gershgorin spectral endpoints; None means ABSTAIN."""
+    if not rows:
+        return None
+    lower_bounds: list[float] = []
+    upper_bounds: list[float] = []
+    for diagonal, off_diagonal in rows:
+        endpoints = gershgorin_row(diagonal, off_diagonal)
+        if endpoints is None:
+            return None
+        lower_bounds.append(endpoints[0])
+        upper_bounds.append(endpoints[1])
+    return min(lower_bounds), max(upper_bounds)
+
+
+def condition_number_upper(lower: float, upper: float) -> float | None:
+    """Conservative kappa_2 upper bound for a certified positive lower bound."""
+    if not (math.isfinite(lower) and math.isfinite(upper) and lower > 0.0 and upper >= 0.0):
+        return None
+    return div_up(upper, lower)
