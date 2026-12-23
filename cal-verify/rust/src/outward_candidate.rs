@@ -84,4 +84,49 @@ mod tests {
         }
     }
 
+    #[test]
+    fn global_gershgorin_and_condition_match_shared_fixture() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../vectors/gershgorin-global-vectors.json"
+        ))
+        .expect("global Gershgorin fixture must be valid JSON");
+        assert_eq!(fixture["schema"].as_str(), Some("cal-gershgorin-global-v1"));
+        for case in fixture["cases"].as_array().expect("cases") {
+            let id = case["id"].as_str().expect("case id");
+            let rows = case["rows"].as_array().expect("rows").iter().map(|row| {
+                let diagonal_bits = u64::from_str_radix(
+                    row["diagonal_bits"].as_str().expect("diagonal bits"), 16
+                ).expect("diagonal bits hex");
+                let off_diagonal = row["off_diagonal_bits"].as_array().expect("off diagonal")
+                    .iter().map(|value| {
+                        let bits = u64::from_str_radix(value.as_str().expect("off-diagonal bits"), 16)
+                            .expect("off-diagonal bits hex");
+                        f64::from_bits(bits)
+                    }).collect::<Vec<_>>();
+                (f64::from_bits(diagonal_bits), off_diagonal)
+            }).collect::<Vec<_>>();
+            let actual = crate::binary64_outward::gershgorin_global(&rows);
+            let expected = match (&case["lower_bits"], &case["upper_bits"]) {
+                (Value::String(lower), Value::String(upper)) => Some((
+                    u64::from_str_radix(lower, 16).expect("lower bits hex"),
+                    u64::from_str_radix(upper, 16).expect("upper bits hex"),
+                )),
+                (Value::Null, Value::Null) => None,
+                _ => panic!("invalid global endpoints for {id}"),
+            };
+            assert_eq!(actual.map(|(lo, hi)| (lo.to_bits(), hi.to_bits())), expected, "{id}");
+            let actual_condition = actual.and_then(|(lo, hi)| {
+                crate::binary64_outward::condition_number_upper(lo, hi)
+            });
+            let expected_condition = match &case["condition_upper_bits"] {
+                Value::String(value) => Some(
+                    u64::from_str_radix(value, 16).expect("condition bits hex")
+                ),
+                Value::Null => None,
+                _ => panic!("invalid condition endpoint for {id}"),
+            };
+            assert_eq!(actual_condition.map(f64::to_bits), expected_condition, "{id}");
+        }
+    }
+
 }
