@@ -1,0 +1,25 @@
+{
+  "schema": "cal-binary64-primitive-v1",
+  "cases": [
+    {"id":"add-basic","op":"add","a_bits":"3fe0000000000000","b_bits":"3fd0000000000000","expected_bits":"3fe8000000000001"},
+    {"id":"add-half-ulp","op":"add","a_bits":"3ff0000000000000","b_bits":"3ca0000000000000","expected_bits":"3ff0000000000001"},
+    {"id":"add-cancellation-to-zero","op":"add","a_bits":"3ff0000000000000","b_bits":"bff0000000000000","expected_bits":"0000000000000001"},
+    {"id":"add-subnormal-accumulation","op":"add","a_bits":"0000000000000001","b_bits":"0000000000000001","expected_bits":"0000000000000003"},
+    {"id":"add-negative","op":"add","a_bits":"bfe0000000000000","b_bits":"bfd0000000000000","expected_bits":"bfe7ffffffffffff"},
+    {"id":"add-largest-finite-endpoint-overflow","op":"add","a_bits":"7fefffffffffffff","b_bits":"0000000000000000","expected_bits":null},
+    {"id":"add-overflow","op":"add","a_bits":"7fefffffffffffff","b_bits":"7fefffffffffffff","expected_bits":null},
+    {"id":"sub-half-ulp-near-one","op":"sub","a_bits":"3ff0000000000000","b_bits":"3ca0000000000000","expected_bits":"3feffffffffffffe"},
+    {"id":"sub-negative","op":"sub","a_bits":"bff0000000000000","b_bits":"3ca0000000000000","expected_bits":"bff0000000000001"},
+    {"id":"sub-subnormal-zero","op":"sub","a_bits":"0000000000000001","b_bits":"0000000000000001","expected_bits":"8000000000000001"},
+    {"id":"sub-exact-zero","op":"sub","a_bits":"3ff0000000000000","b_bits":"3ff0000000000000","expected_bits":"8000000000000001"},
+    {"id":"sub-negative-largest-endpoint-overflow","op":"sub","a_bits":"ffefffffffffffff","b_bits":"0000000000000000","expected_bits":null},
+    {"id":"sub-overflow","op":"sub","a_bits":"ffefffffffffffff","b_bits":"7fefffffffffffff","expected_bits":null},
+    {"id":"div-one-third","op":"div","a_bits":"3ff0000000000000","b_bits":"4008000000000000","expected_bits":"3fd5555555555556"},
+    {"id":"div-one-half","op":"div","a_bits":"3ff0000000000000","b_bits":"4000000000000000","expected_bits":"3fe0000000000001"},
+    {"id":"div-subnormal-underflow","op":"div","a_bits":"0000000000000001","b_bits":"4000000000000000","expected_bits":"0000000000000001"},
+    {"id":"div-zero-numerator","op":"div","a_bits":"0000000000000000","b_bits":"3ff0000000000000","expected_bits":"0000000000000001"},
+    {"id":"div-overflow","op":"div","a_bits":"3ff0000000000000","b_bits":"0000000000000001","expected_bits":null},
+    {"id":"div-negative-numerator-out-of-domain","op":"div","a_bits":"bff0000000000000","b_bits":"4008000000000000","expected_bits":null},
+    {"id":"div-zero-denominator-out-of-domain","op":"div","a_bits":"3ff0000000000000","b_bits":"0000000000000000","expected_bits":null}
+  ]
+}
