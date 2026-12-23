@@ -13,7 +13,10 @@ import json
 import math
 import random
 import struct
+from pathlib import Path
 from collections.abc import Callable
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def exact(value: float) -> Fraction:
