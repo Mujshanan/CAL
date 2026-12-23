@@ -176,7 +176,6 @@ def verify(case: dict[str, Any]) -> dict[str, Any]:
         cert_lower = _finite_number(certificate.get("lambda_min_lower_bound"), "certificate.lambda_min_lower_bound")
         cert_upper = _finite_number(certificate.get("lambda_max_upper_bound"), "certificate.lambda_max_upper_bound")
         cert_condition = _finite_number(certificate.get("condition_number_upper_bound"), "certificate.condition_number_upper_bound")
-        computed_condition_bound = upper / lower
         if cert_lower <= 0 or cert_lower > lower or cert_upper < upper:
             return _result("FAIL", "CONDITION_CERTIFICATE_NOT_CONSERVATIVE", None)
         if cert_condition < cert_upper / cert_lower:
