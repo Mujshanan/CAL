@@ -52,4 +52,36 @@ mod tests {
             assert_eq!(actual.map(f64::to_bits), expected, "{id}");
         }
     }
+    #[test]
+    fn gershgorin_row_matches_shared_fixture() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../vectors/gershgorin-row-vectors.json"
+        ))
+        .expect("Gershgorin row fixture must be valid JSON");
+        assert_eq!(fixture["schema"].as_str(), Some("cal-gershgorin-row-v1"));
+        for case in fixture["cases"].as_array().expect("cases") {
+            let id = case["id"].as_str().expect("case id");
+            let diagonal_bits = u64::from_str_radix(
+                case["diagonal_bits"].as_str().expect("diagonal_bits"), 16
+            ).expect("diagonal_bits hex");
+            let diagonal = f64::from_bits(diagonal_bits);
+            let off_diagonal = case["off_diagonal_bits"].as_array().expect("off_diagonal_bits")
+                .iter().map(|value| {
+                    let bits = u64::from_str_radix(value.as_str().expect("off-diagonal bits"), 16)
+                        .expect("off-diagonal hex");
+                    f64::from_bits(bits)
+                }).collect::<Vec<_>>();
+            let actual = crate::binary64_outward::gershgorin_row(diagonal, &off_diagonal);
+            let expected = match (&case["lower_bits"], &case["upper_bits"]) {
+                (Value::String(lower), Value::String(upper)) => Some((
+                    u64::from_str_radix(lower, 16).expect("lower hex"),
+                    u64::from_str_radix(upper, 16).expect("upper hex"),
+                )),
+                (Value::Null, Value::Null) => None,
+                _ => panic!("invalid expected endpoints for {id}"),
+            };
+            assert_eq!(actual.map(|(lo, hi)| (lo.to_bits(), hi.to_bits())), expected, "{id}");
+        }
+    }
+
 }
