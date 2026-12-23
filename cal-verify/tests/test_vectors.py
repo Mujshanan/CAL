@@ -46,7 +46,7 @@ def test_unsupported_conditioning_domain_abstains():
     vectors = json.loads((ROOT / "vectors/vectors.json").read_text())
     item = next(x["input"] for x in vectors["cases"] if x["id"] == "unsupported-spd-certificate-abstain")
     assert verify(item)["verdict"] == "ABSTAIN"
-    assert verify(item)["reason"] == "NO_SUPPORTED_GERSHGORIN_SPD_CERTIFICATE"
+    assert verify(item)["reason"] == "GERSHGORIN_OUTWARD_ENCLOSURE_UNAVAILABLE"
 
 
 def test_out_of_range_policy_abstains():
@@ -57,7 +57,6 @@ def test_out_of_range_policy_abstains():
 
 def test_uncertified_spectral_comparisons_abstain():
     vectors = json.loads((ROOT / "vectors/vectors.json").read_text())
-    expected = json.loads((ROOT / "vectors/expected.json").read_text())["expected"]
     selected = {
         "condition-bound-fail",
         "certificate-lower-bound-overclaim-fail",
