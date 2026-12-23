@@ -156,3 +156,16 @@ Validation is layered:
 - Rust helper tests, Python exact-rational tests, release build, and the existing frozen verifier vectors all passed on commit `c3e0bbaeaa81ea7c152239467cb31747f91e1eb2`: CAL-VERIFY-001 run `51417188770`; general CI run `51417188764` (Python 3.11, Python 3.12, Tessera sidecar compatibility).
 
 **Boundary:** the row helper remains a candidate building block and is not wired into `verify`. The verifier still abstains on the Gershgorin numerical certificate path. This validates the row-enclosure component on the pinned CI target; it does not yet validate global spectral/condition aggregation, residual/backward-error/refinement enclosures, or authorize numerical PASS.
+
+## 14. Global spectral and condition helper prototype — 2026-12-23
+
+The candidate Python and Rust modules now include global Gershgorin aggregation and an upward-enclosed condition-ratio helper:
+
+- `gershgorin_global(rows)` aggregates the minimum row lower endpoint and maximum row upper endpoint. Empty input or any unsupported row returns no result.
+- `condition_number_upper(L,U)` requires finite inputs, (L>0), and (U\ge0), then applies the candidate upward division helper. Invalid inputs or non-finite output return no result.
+- The shared fixture `cal-verify/vectors/gershgorin-global-vectors.json` covers a positive two-row case, a diagonal positive case, a nonpositive lower bound, row overflow, and an empty matrix.
+- Python checks fixture endpoint bits and exact-rational containment, including 1,200 deterministic randomized matrix/condition cases. Rust checks the same shared fixture and endpoint bit patterns.
+
+Validation on commit `1ccea560bc90d71ea88133b3141dd50069cca1b5` passed: CAL-VERIFY-001 run `51418538227` (Python/Rust parity) and general CI run `51418538243` (Tessera sidecar compatibility, Python 3.11, Python 3.12).
+
+**Boundary:** these global helpers remain candidate building blocks and are not wired into `verify`. The verifier continues to abstain on the Gershgorin numerical certificate path. The result does not validate residual, backward-error, refinement, or certificate-comparison enclosures; it does not establish platform-independent arithmetic assumptions, constitute independent numerical review, or authorize numerical PASS.
