@@ -1,10 +1,11 @@
 import json
+import math
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
-from cal_verify import input_digest, verify  # noqa: E402
+from cal_verify import _parse_csr, input_digest, matrix_digest, verify  # noqa: E402
 
 
 def test_frozen_python_vectors_match_expected():
@@ -92,3 +93,100 @@ def test_unsigned_integer_overflow_abstains():
     result = verify(item["input"])
     assert result["verdict"] == "ABSTAIN"
     assert result["reason"] == "INVALID_OR_INCOMPLETE_EVIDENCE"
+
+
+
+def _production_case_with_matrix(matrix):
+    vectors = json.loads((ROOT / "vectors/vectors.json").read_text())
+    case = next(
+        item["input"]
+        for item in vectors["cases"]
+        if item["id"] == "spd-2x2-pass"
+    )
+    case = json.loads(json.dumps(case))
+    case["matrix"] = matrix
+    case["conditioning_certificate"]["matrix_sha256"] = matrix_digest(matrix)
+    case["provenance"]["input_sha256"] = input_digest(case)
+    return case
+
+
+def test_production_parser_accepts_canonical_symmetric_csr():
+    matrix = {
+        "n": 2,
+        "indptr": [0, 2, 4],
+        "indices": [0, 1, 0, 1],
+        "data": [2.0, 0.5, 0.5, 3.0],
+    }
+    n, indptr, indices, data = _parse_csr(matrix)
+    assert (n, indptr, indices, data) == (
+        2,
+        [0, 2, 4],
+        [0, 1, 0, 1],
+        [2.0, 0.5, 0.5, 3.0],
+    )
+    result = verify(_production_case_with_matrix(matrix))
+    assert result["verdict"] == "ABSTAIN"
+    assert result["reason"] == "GERSHGORIN_OUTWARD_ENCLOSURE_UNAVAILABLE"
+
+
+def test_production_verifier_rejects_omitted_mirrored_sparse_entry():
+    matrix = {
+        "n": 2,
+        "indptr": [0, 2, 3],
+        "indices": [0, 1, 1],
+        "data": [2.0, 0.5, 3.0],
+    }
+    result = verify(_production_case_with_matrix(matrix))
+    assert result["verdict"] == "FAIL"
+    assert result["reason"] == "MATRIX_NOT_SYMMETRIC"
+
+
+def test_production_verifier_rejects_one_ulp_mirror_mismatch():
+    matrix = {
+        "n": 2,
+        "indptr": [0, 2, 4],
+        "indices": [0, 1, 0, 1],
+        "data": [2.0, 0.5, math.nextafter(0.5, math.inf), 3.0],
+    }
+    result = verify(_production_case_with_matrix(matrix))
+    assert result["verdict"] == "FAIL"
+    assert result["reason"] == "MATRIX_NOT_SYMMETRIC"
+
+
+def test_production_parser_rejects_duplicate_or_unsorted_csr_columns():
+    invalid_matrices = [
+        {
+            "n": 2,
+            "indptr": [0, 2, 2],
+            "indices": [0, 0],
+            "data": [1.0, 2.0],
+        },
+        {
+            "n": 2,
+            "indptr": [0, 2, 2],
+            "indices": [1, 0],
+            "data": [1.0, 2.0],
+        },
+    ]
+    for matrix in invalid_matrices:
+        try:
+            _parse_csr(matrix)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("invalid CSR column ordering was accepted")
+
+
+def test_production_parser_rejects_nonfinite_matrix_values():
+    matrix = {
+        "n": 1,
+        "indptr": [0, 1],
+        "indices": [0],
+        "data": [float("nan")],
+    }
+    try:
+        _parse_csr(matrix)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("non-finite matrix value was accepted")
