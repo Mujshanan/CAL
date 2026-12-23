@@ -31,10 +31,38 @@ def add_up(a: float, b: float) -> float | None:
     return next_up_finite(rounded)
 
 
+def add_down(a: float, b: float) -> float | None:
+    if not (math.isfinite(a) and math.isfinite(b)):
+        return None
+    rounded = a + b
+    return next_down_finite(rounded)
+
+
 def sub_down(a: float, b: float) -> float | None:
     if not (math.isfinite(a) and math.isfinite(b)):
         return None
     rounded = a - b
+    return next_down_finite(rounded)
+
+
+def mul_down(a: float, b: float) -> float | None:
+    if not (math.isfinite(a) and math.isfinite(b)):
+        return None
+    rounded = a * b
+    return next_down_finite(rounded)
+
+
+def mul_up(a: float, b: float) -> float | None:
+    if not (math.isfinite(a) and math.isfinite(b)):
+        return None
+    rounded = a * b
+    return next_up_finite(rounded)
+
+
+def div_down(a: float, b: float) -> float | None:
+    if not (math.isfinite(a) and math.isfinite(b) and a >= 0.0 and b > 0.0):
+        return None
+    rounded = a / b
     return next_down_finite(rounded)
 
 
