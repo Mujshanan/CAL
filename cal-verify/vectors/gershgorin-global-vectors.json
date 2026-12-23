@@ -55,7 +55,7 @@
           "off_diagonal_bits": []
         }
       ],
-      "lower_bits": "bff0000000000002",
+      "lower_bits": "bcb0000000000001",
       "upper_bits": "4000000000000001",
       "condition_upper_bits": null
     },
