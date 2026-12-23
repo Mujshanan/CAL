@@ -9,6 +9,7 @@ contains the exact real result.
 from __future__ import annotations
 
 from fractions import Fraction
+import json
 import math
 import random
 import struct
@@ -414,3 +415,56 @@ def test_sparse_symmetry_detects_one_ulp_mirror_perturbation_at_extreme_scales()
         assert not _exact_sparse_symmetry(
             2, [(0, 0, 2.0), (1, 1, 3.0), (0, 1, value), (1, 0, perturbed)]
         )
+
+
+def _primitive_candidate(operation: str, a: float, b: float) -> float | None:
+    """Test-only mirror of the proposed one-sided outward primitive."""
+    if not (math.isfinite(a) and math.isfinite(b)):
+        return None
+    if operation == "add":
+        rounded = a + b
+        direction = math.inf
+    elif operation == "sub":
+        rounded = a - b
+        direction = -math.inf
+    elif operation == "div":
+        if a < 0.0 or b <= 0.0:
+            return None
+        rounded = a / b
+        direction = math.inf
+    else:
+        raise AssertionError(operation)
+    if not math.isfinite(rounded):
+        return None
+    endpoint = math.nextafter(rounded, direction)
+    return endpoint if math.isfinite(endpoint) else None
+
+
+def test_shared_primitive_vectors_match_exact_rational_oracle():
+    fixture_path = ROOT / "vectors/binary64-primitive-vectors.json"
+    fixture = json.loads(fixture_path.read_text())
+    assert fixture["schema"] == "cal-binary64-primitive-v1"
+
+    for case in fixture["cases"]:
+        a = _from_bits(int(case["a_bits"], 16))
+        b = _from_bits(int(case["b_bits"], 16))
+        actual = _primitive_candidate(case["op"], a, b)
+        expected_bits = case["expected_bits"]
+        if expected_bits is None:
+            assert actual is None, case["id"]
+            continue
+
+        assert actual is not None, case["id"]
+        actual_bits = struct.unpack(">Q", struct.pack(">d", actual))[0]
+        assert actual_bits == int(expected_bits, 16), case["id"]
+
+        exact_a, exact_b = exact(a), exact(b)
+        if case["op"] == "add":
+            target = exact_a + exact_b
+            assert exact(actual) >= target, case["id"]
+        elif case["op"] == "sub":
+            target = exact_a - exact_b
+            assert exact(actual) <= target, case["id"]
+        else:
+            target = exact_a / exact_b
+            assert exact(actual) >= target, case["id"]
