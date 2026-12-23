@@ -1,0 +1,19 @@
+{
+  "schema": "cal-binary64-interval-primitive-v1",
+  "cases": [
+    {"id":"mul-down-zero","op":"mul_down","a_bits":"0000000000000000","b_bits":"3ff0000000000000","expected_bits":"8000000000000001"},
+    {"id":"mul-up-zero","op":"mul_up","a_bits":"0000000000000000","b_bits":"3ff0000000000000","expected_bits":"0000000000000001"},
+    {"id":"mul-down-negative","op":"mul_down","a_bits":"bff8000000000000","b_bits":"4000000000000000","expected_bits":"c008000000000001"},
+    {"id":"mul-up-negative","op":"mul_up","a_bits":"bff8000000000000","b_bits":"4000000000000000","expected_bits":"c007ffffffffffff"},
+    {"id":"mul-down-positive","op":"mul_down","a_bits":"3ff4000000000000","b_bits":"4000000000000000","expected_bits":"4003ffffffffffff"},
+    {"id":"mul-up-positive","op":"mul_up","a_bits":"3ff4000000000000","b_bits":"4000000000000000","expected_bits":"4004000000000001"},
+    {"id":"mul-down-underflow","op":"mul_down","a_bits":"0000000000000001","b_bits":"3fe0000000000000","expected_bits":"8000000000000001"},
+    {"id":"mul-up-underflow","op":"mul_up","a_bits":"0000000000000001","b_bits":"3fe0000000000000","expected_bits":"0000000000000001"},
+    {"id":"mul-down-overflow","op":"mul_down","a_bits":"7fefffffffffffff","b_bits":"4000000000000000","expected_bits":null},
+    {"id":"add-down-cancellation","op":"add_down","a_bits":"3ff0000000000000","b_bits":"bff0000000000000","expected_bits":"8000000000000001"},
+    {"id":"add-down-positive","op":"add_down","a_bits":"3ff0000000000000","b_bits":"4000000000000000","expected_bits":"4007ffffffffffff"},
+    {"id":"div-down-quarter","op":"div_down","a_bits":"3ff0000000000000","b_bits":"4010000000000000","expected_bits":"3fcfffffffffffff"},
+    {"id":"div-down-subnormal","op":"div_down","a_bits":"0000000000000001","b_bits":"4000000000000000","expected_bits":"8000000000000001"},
+    {"id":"div-down-invalid-zero","op":"div_down","a_bits":"3ff0000000000000","b_bits":"0000000000000000","expected_bits":null}
+  ]
+}
