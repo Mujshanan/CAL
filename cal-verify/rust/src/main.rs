@@ -222,6 +222,14 @@ mod tests {
             ..base
         };
         assert_ne!(matrix_bytes(&base), matrix_bytes(&negative_zero));
+        assert_eq!(
+            matrix_digest(&base),
+            "8b6c6a6e89adddeb1537c068dd979d8aaeef8f593686c218be39d45f1699c357"
+        );
+        assert_eq!(
+            matrix_digest(&negative_zero),
+            "86fe9d7124eec9df7bfb3ca22eda3c6c1ccfd88ddedb5241389088130c9c8399"
+        );
         assert_eq!(u64::MAX.to_le_bytes(), [0xff; 8]);
     }
 
