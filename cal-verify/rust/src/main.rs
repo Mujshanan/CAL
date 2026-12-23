@@ -109,7 +109,6 @@ fn verify(case: &Value) -> Value {
     let Some(cert_lower) = cert.get("lambda_min_lower_bound").and_then(number) else { return abstain(); };
     let Some(cert_upper) = cert.get("lambda_max_upper_bound").and_then(number) else { return abstain(); };
     let Some(cert_cond) = cert.get("condition_number_upper_bound").and_then(number) else { return abstain(); };
-    let computed_cond = upper / lower;
     if cert_lower <= 0.0 || cert_lower > lower || cert_upper < upper { return result("ABSTAIN", "NUMERICAL_PREDICATE_NOT_CERTIFIED", json!({})); }
     if cert_cond < cert_upper / cert_lower { return result("ABSTAIN", "NUMERICAL_PREDICATE_NOT_CERTIFIED", json!({})); }
 
