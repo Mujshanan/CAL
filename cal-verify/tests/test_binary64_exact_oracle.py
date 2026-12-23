@@ -214,3 +214,87 @@ def test_gershgorin_accumulation_expands_after_each_addition():
         candidate = next_candidate
     assert exact(candidate) >= exact_radius
     _assert_row_enclosure(1.0, values)
+
+
+def _candidate_global_bounds(
+    rows: list[tuple[float, list[float]]],
+) -> tuple[float, float] | None:
+    enclosed_rows = [
+        _candidate_gershgorin_row(diagonal, off_diagonal)
+        for diagonal, off_diagonal in rows
+    ]
+    if not enclosed_rows or any(row is None for row in enclosed_rows):
+        return None
+    valid_rows = [row for row in enclosed_rows if row is not None]
+    return min(row[0] for row in valid_rows), max(row[1] for row in valid_rows)
+
+
+def _candidate_condition_upper(lower: float, upper: float) -> float | None:
+    if not (math.isfinite(lower) and math.isfinite(upper) and lower > 0.0):
+        return None
+    rounded = upper / lower
+    if not math.isfinite(rounded):
+        return None
+    result = math.nextafter(rounded, math.inf)
+    return result if math.isfinite(result) else None
+
+
+def _assert_global_bounds_and_condition(
+    rows: list[tuple[float, list[float]]],
+) -> None:
+    exact_rows = []
+    for diagonal, off_diagonal in rows:
+        radius = sum((exact(abs(x)) for x in off_diagonal), Fraction(0))
+        exact_rows.append((exact(diagonal) - radius, exact(diagonal) + radius))
+    exact_lower = min(lower for lower, _ in exact_rows)
+    exact_upper = max(upper for _, upper in exact_rows)
+
+    candidate = _candidate_global_bounds(rows)
+    if candidate is None:
+        return
+    lower, upper = candidate
+    assert exact(lower) <= exact_lower
+    assert exact(upper) >= exact_upper
+
+    if exact_lower <= 0:
+        # A nonpositive certified lower endpoint cannot establish SPD.
+        return
+    condition_upper = _candidate_condition_upper(lower, upper)
+    if condition_upper is None:
+        return
+    exact_condition = exact_upper / exact_lower
+    assert exact(condition_upper) >= exact_condition
+
+
+def test_global_gershgorin_bounds_and_condition_enclose_exact_values():
+    matrices = [
+        [(4.0, [0.5]), (3.0, [0.25])],
+        [(2.0, [0.125, 0.125]), (3.0, [0.25])],
+        [(1.0, []), (2.0, []), (4.0, [])],
+        [(1.0, [math.ulp(1.0)] * 8), (1.5, [math.ulp(1.0)] * 4)],
+        [(8.0, [1.0, 0.5]), (7.0, [0.25, 0.25])],
+    ]
+    for rows in matrices:
+        _assert_global_bounds_and_condition(rows)
+
+
+def test_global_gershgorin_randomized_exact_condition_oracle():
+    rng = random.Random(0xC0D1710)
+    checked = 0
+    while checked < 1200:
+        rows = []
+        for _ in range(rng.randrange(1, 9)):
+            diagonal = rng.uniform(1.0, 1.0e6)
+            off_diagonal = [
+                rng.uniform(-0.01, 0.01) for _ in range(rng.randrange(0, 8))
+            ]
+            rows.append((diagonal, off_diagonal))
+        _assert_global_bounds_and_condition(rows)
+        checked += 1
+
+
+def test_condition_upper_bound_abstains_when_division_overflows():
+    largest = float.fromhex("0x1.fffffffffffffp+1023")
+    assert _candidate_condition_upper(math.ulp(0.0), largest) is None
+    assert _candidate_condition_upper(0.0, 1.0) is None
+    assert _candidate_condition_upper(-1.0, 1.0) is None
