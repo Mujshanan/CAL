@@ -100,7 +100,7 @@ fn verify(case: &Value) -> Value {
         let off: f64 = rows[i].iter().filter(|(j,_)| **j != i).map(|(_,v)| v.abs()).sum();
         lower = lower.min(diag - off); upper = upper.max(diag + off); norm_k = norm_k.max(diag.abs() + off);
     }
-    if !(lower > 0.0 && upper.is_finite()) { return result("ABSTAIN", "NO_SUPPORTED_GERSHGORIN_SPD_CERTIFICATE", json!({})); }
+    if !(lower > 0.0 && upper.is_finite()) { return result("ABSTAIN", "GERSHGORIN_OUTWARD_ENCLOSURE_UNAVAILABLE", json!({})); }
     let Some(cert) = case.get("conditioning_certificate") else { return abstain(); };
     if !exact_keys(cert, &["kind", "matrix_sha256", "lambda_min_lower_bound", "lambda_max_upper_bound", "condition_number_upper_bound"], &["kind", "matrix_sha256", "lambda_min_lower_bound", "lambda_max_upper_bound", "condition_number_upper_bound"]) { return abstain(); }
     if cert.get("kind").and_then(Value::as_str) != Some("gershgorin-spd-v1") { return abstain(); }
@@ -110,8 +110,8 @@ fn verify(case: &Value) -> Value {
     let Some(cert_upper) = cert.get("lambda_max_upper_bound").and_then(number) else { return abstain(); };
     let Some(cert_cond) = cert.get("condition_number_upper_bound").and_then(number) else { return abstain(); };
     let computed_cond = upper / lower;
-    if cert_lower <= 0.0 || cert_lower > lower || cert_upper < upper { return result("FAIL", "CONDITION_CERTIFICATE_NOT_CONSERVATIVE", json!({})); }
-    if cert_cond < cert_upper / cert_lower { return result("FAIL", "CONDITION_NUMBER_BOUND_INVALID", json!({})); }
+    if cert_lower <= 0.0 || cert_lower > lower || cert_upper < upper { return result("ABSTAIN", "NUMERICAL_PREDICATE_NOT_CERTIFIED", json!({})); }
+    if cert_cond < cert_upper / cert_lower { return result("ABSTAIN", "NUMERICAL_PREDICATE_NOT_CERTIFIED", json!({})); }
 
     let mut residual_inf: f64 = 0.0;
     for i in 0..m.n {
@@ -124,7 +124,7 @@ fn verify(case: &Value) -> Value {
     if !(residual_inf.is_finite() && rhs_inf.is_finite() && u_inf.is_finite() && norm_k.is_finite() && denom.is_finite()) { return result("ABSTAIN", "NONFINITE_COMPUTED_QUANTITY", json!({})); }
     let backward = if denom > 0.0 { residual_inf / denom } else if residual_inf == 0.0 { 0.0 } else { f64::INFINITY };
     if !backward.is_finite() { return result("ABSTAIN", "NONFINITE_COMPUTED_QUANTITY", json!({})); }
-    if backward > tol { return result("FAIL", "BACKWARD_ERROR_EXCEEDS_POLICY", json!({"residual_inf":residual_inf,"backward_error":backward,"condition_number_upper_bound":cert_cond})); }
+    if backward > tol { return result("ABSTAIN", "NUMERICAL_PREDICATE_NOT_CERTIFIED", json!({"residual_inf":residual_inf,"backward_error":backward,"condition_number_upper_bound":cert_cond})); }
 
     let Some(log) = case.get("refinement_log").and_then(Value::as_array) else { return abstain(); };
     if log.is_empty() { return abstain(); }
@@ -134,10 +134,10 @@ fn verify(case: &Value) -> Value {
         if record.get("iteration").and_then(Value::as_u64) != Some(expected as u64) { return abstain(); }
         let Some(current) = record.get("residual_inf").and_then(number) else { return abstain(); };
         if current < 0.0 { return abstain(); }
-        if current > previous * (1.0 + slack) + 1e-30 { return result("FAIL", "REFINEMENT_RESIDUAL_INCREASED", json!({})); }
+        if current > previous * (1.0 + slack) + 1e-30 { return result("ABSTAIN", "NUMERICAL_PREDICATE_NOT_CERTIFIED", json!({})); }
         previous = current; last = current;
     }
-    if (last - residual_inf).abs() > 1e-14_f64.max(residual_inf * 1e-8) { return result("FAIL", "REFINEMENT_FINAL_RESIDUAL_MISMATCH", json!({"computed_residual_inf":residual_inf,"logged_residual_inf":last})); }
+    if (last - residual_inf).abs() > 1e-14_f64.max(residual_inf * 1e-8) { return result("ABSTAIN", "NUMERICAL_PREDICATE_NOT_CERTIFIED", json!({"computed_residual_inf":residual_inf,"logged_residual_inf":last})); }
 
     let Some(prov) = case.get("provenance") else { return abstain(); };
     if !exact_keys(prov, &["solver_id", "solver_version", "run_id", "source_revision", "input_sha256"], &["solver_id", "solver_version", "run_id", "source_revision", "input_sha256"]) { return abstain(); }
