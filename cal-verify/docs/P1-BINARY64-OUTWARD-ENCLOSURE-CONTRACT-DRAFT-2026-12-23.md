@@ -133,3 +133,12 @@ This closes the toolchain/lockfile setup item in Section 8 only. It does not est
 The shared 20-case fixture `cal-verify/vectors/binary64-primitive-vectors.json` now exercises candidate upward addition, downward subtraction, and upward division. Python validates one-sided enclosure against exact rational arithmetic for the fixture and 2,500 deterministic random operand pairs. Rust test-only candidate helpers consume the same fixture and must produce the same endpoint bit patterns. The Rust helper module is compiled only in tests; it is not wired into `verify`.
 
 CI on commit `248f87ae673b2ebcba64312f887434276a1b1798` passed: CAL-VERIFY-001 run `51412621101` and general CI run `51412621038`. This is a primitive conformance prototype only. Production outward-enclosure implementation, full residual/backward-error/refinement interval semantics, and independent numerical review remain required before numerical PASS can be considered.
+
+
+## 12. Primitive implementation status — 2026-12-23
+
+The candidate helpers now reside in source modules `cal-verify/python/binary64_outward.py` and `cal-verify/rust/src/binary64_outward.rs`. The Python exact-rational tests and Rust fixture tests call these modules directly. The shared fixture contains 27 cases and Python additionally checks 2,500 deterministic random finite operand pairs.
+
+Validation on commit `6240eaa2a7397cc96df40a0af1a33cc34f3b95aa`: CAL-VERIFY-001 run `51413196061` and general CI run `51413196615` passed.
+
+These helpers are **not yet called by `verify`**. They are primitive building blocks only; the Gershgorin row path, global spectral/condition calculations, and all residual/backward-error/refinement verdict predicates still require conservative enclosures. This change does not authorize numerical PASS.
