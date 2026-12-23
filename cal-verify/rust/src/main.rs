@@ -264,3 +264,7 @@ mod tests {
         assert!(!is_exactly_symmetric(&rows));
     }
 }
+
+
+#[cfg(test)]
+mod outward_candidate;
