@@ -1,0 +1,93 @@
+# P1 numerical contract review — 2026-12-23
+
+**Branch:** `integration/selective-port-2026-12`  
+**Scope:** mathematical and source-level review of `P1-BINARY64-OUTWARD-ENCLOSURE-CONTRACT-DRAFT-2026-12-23.md`  
+**Status:** internal review findings only; not an independent external sign-off, not a proof certificate, and not authorization to restore PASS.
+
+## 1. Core enclosure argument
+
+The proposed one-neighbour expansion is mathematically sound under its stated assumptions.
+
+Let (x\circ y) be an exact real basic operation and let (r=\operatorname{RN}(x\circ y)) be its correctly rounded binary64 result under round-to-nearest, ties-to-even. If (r) is finite, then:
+[
+\operatorname{nextDown}(r)\le x\circ y\le\operatorname{nextUp}(r).
+]
+This is conservative even when the operation is exact; in that case it is unnecessarily wide by one representable neighbour on each side. It also encloses correctly rounded subnormal results, provided gradual underflow is active.
+
+For a row, if (s_i\) is accumulated using upward enclosures, then (s_i\ge\sum_{j\ne i}|a_{ij}|). Applying a downward enclosure to (a_{ii}-s_i) yields a valid lower Gershgorin endpoint; applying an upward enclosure to (a_{ii}+s_i) yields a valid upper endpoint. Taking the minimum lower endpoint and maximum upper endpoint preserves enclosure. With exact represented symmetry and (L>0), the resulting SPD and spectral condition-number implications are valid.
+
+This review validates the mathematical implication conditional on the arithmetic and input assumptions. It does not establish that the production runtimes satisfy those assumptions.
+
+## 2. Conditions that must be made executable
+
+The contract must not rely on an undocumented assumption that the compiler/runtime always behaves as intended. Before implementation approval, make the following explicit:
+
+- Python and Rust operations must use separate, correctly rounded binary64 basic operations; no fast-math, reassociation, contraction, or flush-to-zero/denormals-are-zero behavior in the certified path.
+- Rust toolchain, target triple, target features, and build flags must be pinned and recorded. CI must inspect the actual release build configuration.
+- Use a specified, tested next-representable implementation. Python can use `math.nextafter`; Rust should use a pinned stable `next_up`/equivalent or a separately reviewed bit-level implementation. Test both directions around positive/negative zero, subnormals, normal boundaries, and largest finite values.
+- If the primitive result or the required adjacent endpoint is infinite/NaN, abstain. This conservative rule may reject some cases whose one-sided bound could otherwise be finite, but it does not create a false enclosure.
+- The independent oracle must decode the binary64 operands to exact rationals and evaluate the exact operation. It must not share production rounding helpers.
+
+## 3. Directed-operation audit
+
+The proposed helpers have the correct direction for their stated uses:
+
+- Upward addition for nonnegative row-sum accumulation.
+- Downward subtraction for Gershgorin lower endpoints.
+- Upward addition for Gershgorin upper endpoints.
+- Upward division for a positive condition-number ratio.
+
+The helper definitions should nevertheless state their input domains and reject nonfinite operands, not just nonfinite results. `div_up` must require finite (a\ge0) and finite (b>0). The Gershgorin construction must establish finite diagonal and row-sum inputs before each operation. Explicit stored zero off-diagonal entries may be skipped as an exact optimization; if retained, expanding zero additions remains conservative but can unnecessarily widen the row sum.
+
+The certificate comparison (c_K\ge\operatorname{divUp}(c_U,c_L)) is directionally correct when (c_U\ge U>0) and (0<c_L\le L). All three certificate fields must be finite and their comparisons must be made as exact comparisons between represented binary64 values.
+
+## 4. Blocking source-level issue: numerical FAIL paths remain active
+
+The current Python and Rust implementations still calculate ordinary rounded Gershgorin bounds, residuals, backward error, and refinement comparisons before their final unconditional ABSTAIN.
+
+Consequently, the verifier can still emit numerical FAIL outcomes such as:
+
+- `NO_SUPPORTED_GERSHGORIN_SPD_CERTIFICATE`;
+- `CONDITION_CERTIFICATE_NOT_CONSERVATIVE`;
+- `CONDITION_NUMBER_BOUND_INVALID`;
+- `BACKWARD_ERROR_EXCEEDS_POLICY`;
+- `REFINEMENT_RESIDUAL_INCREASED`;
+- `REFINEMENT_FINAL_RESIDUAL_MISMATCH`.
+
+These are not all sound merely because the final PASS path is disabled. The ordinary floating-point calculations do not prove the corresponding exact-real predicate. For example, a rounded residual can cross a threshold in either direction; an ordinary Gershgorin lower bound can be rounded upward.
+
+**Required interim correction:** before further numerical arithmetic, ensure that no unsupported floating-point comparison can return a numerical FAIL. Preserve sound structural failures such as malformed CSR, exact-symmetry mismatch, unsupported schema, certificate-to-matrix digest mismatch, and provenance digest mismatch. For numerical predicates not yet enclosed, return ABSTAIN. An alternative is to keep them explicitly diagnostic but prevent them from influencing the verdict. Python and Rust must implement the same decision ordering and frozen vectors must be updated accordingly.
+
+This is a distinct remediation from the eventual outward-enclosure implementation and should be completed before treating the current interim state as fully fail-closed.
+
+## 5. Other open consistency items
+
+- The current Python source declares `_U64_MAX` twice; remove the duplicate during a reviewed cleanup.
+- The current Rust source contains a `computed_cond` value that is no longer used after the final ABSTAIN gate. Remove dead calculations rather than leaving misleading ordinary estimates.
+- `cal-verify/rust/Cargo.toml` is the manifest path. No `cal-verify/rust/Cargo.lock` was found on the branch at review time.
+- The workflow uses `dtolnay/rust-toolchain@stable`; pin an exact toolchain after the arithmetic implementation is selected.
+- Rust `cargo test` currently has no unit tests according to the existing implementation review. Add unit tests for primitive enclosures as well as language-neutral frozen vectors.
+- JSON number parsing and canonical binary64 hashing must be tested for equivalent Python/Rust interpretations, especially integers outside the exactly representable binary64 integer range and signed zero.
+
+## 6. Acceptance status
+
+| Gate | Status |
+|---|---|
+| Mathematical direction of one-neighbour enclosure | Conditional pass |
+| IEEE/runtime/build assumptions verified on target | Open |
+| Primitive exact-rational oracle | Open |
+| Gershgorin enclosure implementation | Not implemented |
+| Residual/backward-error interval contract | Open |
+| Numerical FAIL paths made fail-closed | Open |
+| Python/Rust primitive unit tests | Open |
+| Independent external numerical review | Open |
+| PASS restoration | Prohibited |
+
+## 7. Recommendation
+
+Proceed in two separate changes:
+
+1. **Immediate containment:** eliminate unsupported numerical FAIL decisions while retaining sound structural validation and the current ABSTAIN boundary.
+2. **Numerical certification:** implement the directed arithmetic contract, independent exact-rational oracle, adversarial test corpus, and fully enclosed residual/backward-error/refinement predicates. Obtain independent external review before any PASS path is enabled.
+
+Issue #55 must remain open and P1 blocked until both changes and all acceptance gates are complete.
