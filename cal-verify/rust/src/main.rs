@@ -145,13 +145,6 @@ fn verify(case: &Value) -> Value {
     let Some(expected_digest) = input_digest(case, &m, &rhs, &u, tol, sym, slack) else { return abstain(); };
     if prov.get("input_sha256").and_then(Value::as_str) != Some(expected_digest.as_str()) { return result("FAIL", "PROVENANCE_INPUT_DIGEST_MISMATCH", json!({})); }
     return result("ABSTAIN", "GERSHGORIN_OUTWARD_ENCLOSURE_UNAVAILABLE", json!({}));
-    #[allow(unreachable_code)]
-    result("PASS", "ALL_CHECKS_PASSED", json!({
-        "matrix_sha256":md,"input_sha256":expected_digest,"residual_inf":residual_inf,
-        "backward_error":backward,"gershgorin_lambda_min_lower":lower,
-        "gershgorin_lambda_max_upper":upper,"computed_condition_number_upper_bound":computed_cond,
-        "declared_condition_number_upper_bound":cert_cond
-    }))
 }
 
 fn main() {
