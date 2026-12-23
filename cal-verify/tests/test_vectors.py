@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
-from cal_verify import _f64, _parse_csr, _u64, input_digest, matrix_digest, verify  # noqa: E402
+from cal_verify import _u64, _parse_csr, input_digest, matrix_digest, verify  # noqa: E402
 
 
 def test_frozen_python_vectors_match_expected():
@@ -193,8 +193,16 @@ def test_production_parser_rejects_nonfinite_matrix_values():
         raise AssertionError("non-finite matrix value was accepted")
 
 
-def test_digest_primitives_preserve_signed_zero_and_u64_boundaries():
-    assert _f64(0.0) != _f64(-0.0)
+def test_matrix_digest_preserves_signed_zero_with_cross_language_golden_values():
+    positive_zero = {
+        "n": 1, "indptr": [0, 1], "indices": [0], "data": [0.0]
+    }
+    negative_zero = {
+        "n": 1, "indptr": [0, 1], "indices": [0], "data": [-0.0]
+    }
+    assert matrix_digest(positive_zero) == "8b6c6a6e89adddeb1537c068dd979d8aaeef8f593686c218be39d45f1699c357"
+    assert matrix_digest(negative_zero) == "86fe9d7124eec9df7bfb3ca22eda3c6c1ccfd88ddedb5241389088130c9c8399"
+    assert matrix_digest(positive_zero) != matrix_digest(negative_zero)
     assert _u64(0) == bytes(8)
     assert _u64(2**64 - 1) == b"\\xff" * 8
     try:
