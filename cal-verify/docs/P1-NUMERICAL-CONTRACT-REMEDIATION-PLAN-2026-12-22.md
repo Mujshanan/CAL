@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-22  
 **Tracking:** [CAL issue #55](https://github.com/Mujshanan/CAL/issues/55)  
-**Status:** Design proposal only. No verifier implementation changed.
+**Status:** Interim fail-closed mitigation implemented on `integration/selective-port-2026-12`; rigorous numerical enclosure remains unimplemented and P1 remains BLOCKED.
 
 ## Confirmed defect
 
@@ -14,6 +14,17 @@ Evidence:
 - Symmetric-part minimum eigenvalue: approximately `-1.60533520e-13`.
 
 A passing parity workflow confirms the defect is shared and reproducible. It does not validate the verdict.
+
+## Interim mitigation (2026-12-23)
+
+Commit `1e9d7a7d00d3af94f2e2ca3440975c2a1a148af8` implements the temporary gate in Python and Rust:
+
+- Require exact equality of each represented matrix entry and its mirrored entry (an omitted entry is interpreted as zero).
+- Reject mismatches with `FAIL / MATRIX_NOT_SYMMETRIC`.
+- After the existing validation, return `ABSTAIN / GERSHGORIN_OUTWARD_ENCLOSURE_UNAVAILABLE` for the `gershgorin-spd-v1` path. No PASS is issued from the current ordinary floating-point Gershgorin calculations.
+- Update the ordinary SPD fixture to ABSTAIN and the reproduced approximate-symmetry counterexample to FAIL.
+
+The updated `CAL-VERIFY-001` run [51378791049](https://github.com/Mujshanan/CAL/actions/runs/51378791049) completed successfully: Python tests, Rust tests, release build, and frozen cross-language vectors all passed. This verifies implementation parity and the interim gate, not the soundness of an outward-rounded numerical certificate.
 
 ## Preferred correction: exact symmetric input plus conservative bounds
 
@@ -62,4 +73,4 @@ Do not use the original matrix's Gershgorin bounds as if they were a proof for (
 
 P1 stays BLOCKED until the corrected verifier cannot PASS the reproduced case, all existing and new vectors pass with Python/Rust parity, the numerical enclosure is justified, exact Rust reproducibility is established, and independent review accepts the contract.
 
-No code changes, schema changes, or production verdict changes are made by this plan.
+No schema change is made by this mitigation. The production certificate capability is intentionally reduced: `gershgorin-spd-v1` cannot currently produce PASS. P1 remains BLOCKED until the rigorous enclosure and independent review requirements below are met.
