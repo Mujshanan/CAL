@@ -3,6 +3,8 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::io::{self, Read};
 
+pub mod binary64_outward;
+
 const SCHEMA_VERSION: &str = "cal-verify/1";
 
 #[derive(Clone, Debug)]
