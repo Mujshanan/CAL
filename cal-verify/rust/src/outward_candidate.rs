@@ -1,49 +1,8 @@
-//! Test-only candidate implementations for the proposed outward primitives.
-//!
-//! These functions are not called by the verifier. The shared fixture is
-//! checked against an independent exact-rational oracle in Python; this Rust
-//! test checks that the pinned Rust build produces identical endpoint bits.
-
-fn next_up_finite(value: f64) -> Option<f64> {
-    if !value.is_finite() {
-        return None;
-    }
-    let endpoint = value.next_up();
-    endpoint.is_finite().then_some(endpoint)
-}
-
-fn next_down_finite(value: f64) -> Option<f64> {
-    if !value.is_finite() {
-        return None;
-    }
-    let endpoint = value.next_down();
-    endpoint.is_finite().then_some(endpoint)
-}
-
-fn add_up(a: f64, b: f64) -> Option<f64> {
-    if !(a.is_finite() && b.is_finite()) {
-        return None;
-    }
-    next_up_finite(a + b)
-}
-
-fn sub_down(a: f64, b: f64) -> Option<f64> {
-    if !(a.is_finite() && b.is_finite()) {
-        return None;
-    }
-    next_down_finite(a - b)
-}
-
-fn div_up(a: f64, b: f64) -> Option<f64> {
-    if !(a.is_finite() && b.is_finite() && a >= 0.0 && b > 0.0) {
-        return None;
-    }
-    next_up_finite(a / b)
-}
+//! Shared-fixture tests for the production binary64 enclosure primitives.
 
 #[cfg(test)]
 mod tests {
-    use super::{add_up, div_up, sub_down};
+    use crate::binary64_outward::{add_up, div_up, sub_down};
     use serde_json::Value;
 
     #[test]
