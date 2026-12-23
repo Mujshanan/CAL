@@ -37,15 +37,24 @@ def _contained(a: float, b: float, operation: str) -> bool:
     x, y = exact(a), exact(b)
     if operation == "add":
         target = x + y
-        op = lambda p, q: p + q
+
+        def op(p: float, q: float) -> float:
+            return p + q
+
     elif operation == "sub":
         target = x - y
-        op = lambda p, q: p - q
+
+        def op(p: float, q: float) -> float:
+            return p - q
+
     elif operation == "div":
         if y == 0:
             return True  # Production contract must abstain on zero denominator.
         target = x / y
-        op = lambda p, q: p / q
+
+        def op(p: float, q: float) -> float:
+            return p / q
+
     else:
         raise AssertionError(operation)
 
