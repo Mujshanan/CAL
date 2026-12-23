@@ -8,7 +8,6 @@ from typing import Any
 
 SCHEMA_VERSION = "cal-verify/1"
 _U64_MAX = (1 << 64) - 1
-_U64_MAX = (1 << 64) - 1
 
 
 class ContractError(ValueError):
