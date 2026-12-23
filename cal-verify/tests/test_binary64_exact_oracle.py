@@ -364,3 +364,53 @@ def test_sparse_symmetry_randomized_exact_mirror_construction():
                 perturbed = list(entries)
                 perturbed[-1] = (row, col, math.nextafter(value, math.inf))
                 assert not _exact_sparse_symmetry(n, perturbed)
+
+
+
+def test_sparse_symmetry_is_order_independent_and_zero_canonical():
+    entries = [
+        (0, 0, 4.0),
+        (1, 1, 5.0),
+        (2, 2, 6.0),
+        (0, 1, math.ulp(0.0)),
+        (1, 0, math.ulp(0.0)),
+        (1, 2, -0.0),
+    ]
+    assert _exact_sparse_symmetry(3, entries)
+    assert _exact_sparse_symmetry(3, list(reversed(entries)))
+    assert _exact_sparse_symmetry(
+        3,
+        [
+            (2, 2, 6.0),
+            (1, 2, 0.0),
+            (1, 1, 5.0),
+            (0, 1, math.ulp(0.0)),
+            (0, 0, 4.0),
+            (1, 0, math.ulp(0.0)),
+        ],
+    )
+
+
+def test_sparse_symmetry_rejects_nonfinite_values_even_when_mirrored():
+    for invalid in (math.nan, math.inf, -math.inf):
+        try:
+            _exact_sparse_symmetry(
+                2, [(0, 0, 1.0), (1, 1, 1.0), (0, 1, invalid), (1, 0, invalid)]
+            )
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"non-finite sparse value was accepted: {invalid}")
+
+
+def test_sparse_symmetry_detects_one_ulp_mirror_perturbation_at_extreme_scales():
+    for value in (
+        math.ulp(0.0),
+        1.0,
+        2.0**500,
+        float.fromhex("0x1.fffffffffffffp+1023") / 2.0,
+    ):
+        perturbed = math.nextafter(value, math.inf)
+        assert not _exact_sparse_symmetry(
+            2, [(0, 0, 2.0), (1, 1, 3.0), (0, 1, value), (1, 0, perturbed)]
+        )
