@@ -146,7 +146,7 @@ def verify(case: dict[str, Any]) -> dict[str, Any]:
             rows.append({indices[k]: data[k] for k in range(indptr[row], indptr[row + 1])})
         for i in range(n):
             for j, value in rows[i].items():
-                if abs(value - rows[j].get(i, 0.0)) > symmetry_tol:
+                if value != rows[j].get(i, 0.0):
                     return _result("FAIL", "MATRIX_NOT_SYMMETRIC", None)
 
         lower = math.inf
@@ -238,15 +238,6 @@ def verify(case: dict[str, Any]) -> dict[str, Any]:
         if provenance.get("input_sha256") != input_digest(case):
             return _result("FAIL", "PROVENANCE_INPUT_DIGEST_MISMATCH", None)
 
-        return _result("PASS", "ALL_CHECKS_PASSED", {
-            "matrix_sha256": actual_matrix_digest,
-            "input_sha256": provenance["input_sha256"],
-            "residual_inf": residual_inf,
-            "backward_error": backward_error,
-            "gershgorin_lambda_min_lower": lower,
-            "gershgorin_lambda_max_upper": upper,
-            "computed_condition_number_upper_bound": computed_condition_bound,
-            "declared_condition_number_upper_bound": cert_condition,
-        })
+        return _result("ABSTAIN", "GERSHGORIN_OUTWARD_ENCLOSURE_UNAVAILABLE", None)
     except (ContractError, KeyError, TypeError, ValueError, OverflowError) as exc:
         return _result("ABSTAIN", "INVALID_OR_INCOMPLETE_EVIDENCE", {"detail": str(exc)})
