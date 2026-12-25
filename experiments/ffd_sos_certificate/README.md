@@ -86,3 +86,18 @@ for the h-refinement and subsequent parameterization sweeps. Its
 `numerator identity` check is sampled floating-point evidence; the exact
 majorant argument still requires the stated polynomial and positivity
 assumptions to be discharged independently.
+
+
+### Family B regression diagnosis
+
+The first CI attempt initially failed the 4x2 compliance regression: the
+reconstructed `Prob.omega` assembled `k/det(J)`. This is inconsistent with
+the supplied `PropF.quad`, whose second return is already
+`k = B.T @ D @ B * det(J)`, i.e. the Jacobian-weighted Q4 contribution.
+The physical quadrature assembly must add `k` directly. Dividing by
+`det(J)` removes the integration measure; on the 4x2 reference mesh it
+produced 15.0700462 instead of 120.5604. The implementation now assembles
+`k` directly. The numerator in `build` remains `N = k * det(J)`, as
+required by the reciprocal-determinant representation. This correction is
+driven by the mechanics contract and reference regression, not parameter
+fitting.
