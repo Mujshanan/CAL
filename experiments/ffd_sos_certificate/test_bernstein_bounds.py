@@ -4,6 +4,7 @@ import pytest
 
 from bernstein_bounds import (
     bernstein_lower_bound,
+    bernstein_upper_bound,
     coefficient_l1_error_bound,
     power_to_bernstein,
     subdivided_bernstein_bound,
@@ -65,3 +66,12 @@ def test_coefficient_radii_give_valid_uniform_error_bound():
     assert error == F(3, 100)
     p = {(0,): F(3), (1,): F(1), (2,): F(2)}
     assert bernstein_lower_bound(p, box, error) == F(-153, 100)
+
+
+
+def test_bernstein_upper_bound_and_coefficient_error():
+    p = {(0,): F(2), (1,): F(3), (2,): F(1)}
+    box = ((F(-1), F(2)),)
+    # p is 2 + 3x + x^2; Bernstein upper bound on [-1,2] is 12.
+    assert bernstein_upper_bound(p, box) == F(12)
+    assert bernstein_upper_bound(p, box, F(1, 100)) == F(1201, 100)
