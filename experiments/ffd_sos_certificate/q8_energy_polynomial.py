@@ -66,17 +66,31 @@ def _dot_jacobian(nx, ny, m, amplitude, element_x, element_y, xi, eta):
             (ix+1, iy), (ix+2, iy+1), (ix+1, iy+2), (ix, iy+1))
     nodes = tuple(ids[p] for p in grid)
 
-    coords_by_axis = []
-    for k in range(dim+1):
-        if k == 0:
-            coords_by_axis.append(coords0)
-        else:
-            direction = [F(0)]*m
-            direction[k-1] = F(1)
-            direction[-1] = -coeff[k-1]/coeff[-1]
-            coords_by_axis.append(exact_coordinates(
-                nx, ny, m, amplitude, tuple(direction)
-            ))
+    def coordinates_unchecked(controls):
+        # Nullspace basis directions need not themselves lie in the physical box.
+        out = []
+        for ix_node in range(2*nx+1):
+            for iy_node in range(2*ny+1):
+                if ix_node % 2 and iy_node % 2:
+                    continue
+                t = F(ix_node, 2*nx)
+                eta_node = F(iy_node, 2*ny) - F(1, 2)
+                h0 = F(7, 5) - F(3, 5)*t
+                spacing = F(1, m+1)
+                phi = tuple(max(F(0), 1-abs(t-F(j+1, m+1))/spacing)
+                            for j in range(m))
+                height = h0*(1+amplitude*sum(
+                    (p*v for p, v in zip(phi, controls)), F(0)
+                ))
+                out.append((F(8)*t, eta_node*height))
+        return tuple(out)
+
+    coords_by_axis = [coords0]
+    for k in range(dim):
+        direction = [F(0)]*m
+        direction[k] = F(1)
+        direction[-1] = -coeff[k]/coeff[-1]
+        coords_by_axis.append(coordinates_unchecked(tuple(direction)))
 
     jac = [[{} for _ in range(2)] for _ in range(2)]
     for r in range(2):
@@ -139,8 +153,8 @@ def interval_width_report(polynomial, decimal_places=24):
     radii = []
     for coefficient in polynomial.values():
         lo, hi = enclose_q15(coefficient, decimal_places)
-        radii.append(max(coefficient.a + coefficient.b*F(0) - lo,
-                         hi - coefficient.a - coefficient.b*F(0)))
+        midpoint = (lo + hi) / 2
+        radii.append(max(midpoint-lo, hi-midpoint))
     return {
         "coefficient_count": len(radii),
         "max_coefficient_radius": max(radii, default=F(0)),
