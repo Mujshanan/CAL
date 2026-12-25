@@ -357,6 +357,8 @@ def main():
     parser.add_argument("--skip-sos", action="store_true")
     parser.add_argument("--exact-gram", action="store_true",
                         help="discharge the numerical SOS result with exact rational LDL")
+    parser.add_argument("--interval-upper", action="store_true",
+                        help="enclose compliance at the selected feasible grid point")
     args = parser.parse_args()
     for item in args.meshes:
         nx, ny = map(int, item.lower().split("x"))
@@ -370,6 +372,9 @@ def main():
         print(f"{args.family} {item}: theta={theta:.9g} "
               f"grid_UB_candidate={upper:.10f} argmin={argmin}")
         model.grid_upper_candidate = upper
+        if args.interval_upper:
+            enclosure = interval_compliance(model, argmin)
+            print(f"  interval compliance enclosure at feasible point: {enclosure}")
         if not args.skip_sos:
             candidates = ([('grid', args.degree)] if args.vector_method == 'grid'
                           else [(args.vector_method, m) for m in args.m_values])
