@@ -890,3 +890,57 @@ coordinate. The interval coefficient enclosure and exact rational Gram
 discharge remain necessary to certify the scalar SOS lower bound; the
 algebra above establishes the structural identities and pointwise
 matrix order, not those numerical certificate steps.
+
+
+## Multi-parameter tapered-beam scaling gate (preflight only)
+
+A new geometry preflight is provided in `tapered_beam_scaling.py`, with
+regressions in `test_tapered_beam_scaling.py`. It uses a linearly tapered
+cantilever-like Q4 domain,
+
+`x=L t`, `y=eta H0(t)(1+a sum_j z_j phi_j(t))`,
+
+where `H0(t)=1.4-0.6t`, `eta in [-1/2,1/2]`, `z in [-1,1]^m`,
+`a=0.20`, and the `phi_j` are nonnegative local hat functions with
+bounded overlap and `sum_j phi_j(t) <= 1`. This is a four-, six-, or
+eight-parameter geometry test, not yet a completed structural compliance
+benchmark.
+
+For this vertical-column mapping, the Q4 quadrature determinant is affine
+in the FFD parameters. Its normalized coefficient l1 bound satisfies
+`theta <= a = 0.20`: the determinant's parameter weights are nonnegative
+interpolants of the hat values, whose sum is at most one. Thus
+`det J(z) >= 0.8 det J(0) > 0` throughout the normalized box. The absolute
+determinant lower bound decreases under h-refinement, as expected; the
+mesh-independent statement is the normalized ratio bound, not an
+absolute mesh-independent Jacobian bound.
+
+The numerical preflight checked the affine determinant identity and found
+the following values for `NY=2`, meshes `NX=16,32,64,128`, and
+`m=4,6,8`:
+
+| Parameters m | NX | theta | reciprocal order for remainder <= 1% |
+|---:|---:|---:|---:|
+| 4 | 16, 32, 64, 128 | 0.200000000000 | 3 |
+| 6 | 16, 32, 64, 128 | 0.200000000000 | 3 |
+| 8 | 16, 32, 64, 128 | 0.200000000000 | 3 |
+
+Here the scalar reciprocal remainder is
+`theta^s/(1-theta)`; at `theta=0.2`, order `s=3` gives 1%.
+This is a mesh- and parameter-count-independent reciprocal approximation
+order for this deliberately structured local-hat geometry class.
+
+**Critical limitation:** this is only the geometry/`theta` gate. It does
+not assemble or solve the tapered-beam elasticity problem, construct a
+four- to eight-variable polynomial compliance lower bound, discharge a
+multivariate SOS certificate, or compare end-to-end certification cost
+against subdivision. The current `interval_coefficients.py` and
+`exact_sos.py` pipeline is bivariate and cannot certify this model as-is.
+Accordingly, no sub-1% compliance gap and no engineering PASS are claimed.
+The next blocker is a multivariate coefficient-enclosed certificate (or a
+rigorous Bernstein/subdivision lower-bound backend) coupled to an actual
+Q4 compliance solve and measured subdivision baseline.
+
+The preflight is intentionally fail-closed on `theta >= 1` or a
+non-positive determinant lower bound. Its output status is
+`GEOMETRY_AND_THETA_PREFLIGHT_PASSED`, never a compliance certificate.
