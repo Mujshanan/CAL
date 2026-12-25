@@ -260,6 +260,16 @@ class Q8TaperedBeamFE:
         z = self.independent_coordinates(y)
         return all(-1 <= value <= 1 for value in z)
 
+    def feasible_affine_slab(self):
+        """Exact slab for the dependent physical control to remain in [-1,1].
+
+        The independent coordinates already lie in [-1,1]^(m-1). The
+        remaining physical constraint is -c_m <= sum(c_j*y_j) <= c_m.
+        This tuple can be passed directly to subdivided_bernstein_slab_bound.
+        """
+        coefficients = self.volume_coefficients
+        return (coefficients[:-1], -coefficients[-1], coefficients[-1])
+
 
 def fit_cubic_trial_field(model: Q8TaperedBeamFE, power: int = 8,
                           seed: int = 20261226, decimals: int = 10,
