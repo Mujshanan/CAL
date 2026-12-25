@@ -142,6 +142,27 @@ def model_q8_derivatives(xi, eta):
     return q8_shape_derivatives(xi, eta)
 
 
+def project_feasible(model, y):
+    """Project numerical optimizer probes onto the box intersected with slab."""
+    y = np.clip(np.asarray(y, dtype=float), -1.0, 1.0)
+    coeffs, lower, upper = model.feasible_affine_slab()
+    a = np.asarray([float(v) for v in coeffs])
+    lower, upper = float(lower), float(upper)
+    # Cyclic projection is sufficient for this single affine slab plus box.
+    for _ in range(20):
+        value = float(a @ y)
+        if lower <= value <= upper:
+            break
+        target = lower if value < lower else upper
+        denom = float(a @ a)
+        if denom == 0:
+            break
+        y = np.clip(y + ((target-value)/denom)*a, -1.0, 1.0)
+    if not model.feasible(y):
+        raise ValueError("could not project optimizer probe onto feasible slab")
+    return y
+
+
 def slab_corners(model):
     """Vertices of [-1,1]^d intersected with the exact affine slab, numerically."""
     coeffs, lo, hi = model.feasible_affine_slab()
@@ -232,12 +253,18 @@ def main():
             {"type": "ineq", "fun": lambda y: a @ y-float(lower)},
         ]
         for x0 in starts[:args.starts_per_field]:
-            result = minimize(lambda y: g_at(field, y), x0=np.asarray(x0),
-                              method="SLSQP", bounds=[(-1, 1)]*(args.parameters-1),
-                              constraints=constraints,
-                              options={"maxiter": 80, "ftol": 1e-9})
-            if model.feasible(result.x):
-                optimized.append(float(result.fun))
+            # SLSQP finite-difference probes can step a few ulps outside the
+            # dependent-control slab. Evaluate the objective only at a
+            # projected feasible point, preserving the original box constraints.
+            result = minimize(
+                lambda y: g_at(field, project_feasible(model, y)),
+                x0=project_feasible(model, x0), method="SLSQP",
+                bounds=[(-1, 1)]*(args.parameters-1),
+                constraints=constraints,
+                options={"maxiter": 80, "ftol": 1e-9},
+            )
+            candidate = project_feasible(model, result.x)
+            optimized.append(float(g_at(field, candidate)))
         empirical_min = min([float(np.min(sample_g))] + optimized)
         reports[name] = {
             "sample_min_g": float(np.min(sample_g)),
