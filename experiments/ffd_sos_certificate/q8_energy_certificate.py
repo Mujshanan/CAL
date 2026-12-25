@@ -1,8 +1,8 @@
-"""Assemble a Q8 cubic-field compliance lower polynomial (m=4 first).
+"""Certify a Q8 m4 compliance bracket for the quadrature-discretized model.
 
-Uses exact Q(sqrt(15)) geometry/numerators, rationalized trial coefficients,
-rational interval Chebyshev majorants, and exact slab Bernstein subdivision.
-Returns a lower bound only; no feasible compliance upper bound is inferred.
+The global lower bound uses a fixed rational cubic field, rational interval
+Chebyshev majorants, and exact slab Bernstein subdivision. The feasible upper
+bound is independently enclosed at the reference design y=0.
 """
 from fractions import Fraction as F
 from time import perf_counter
