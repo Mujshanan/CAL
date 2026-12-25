@@ -8,7 +8,7 @@ from fractions import Fraction as F
 
 from q8_exact_quadrature import GAUSS_POINTS, GAUSS_WEIGHTS
 from q8_volume_cubic import Q8TaperedBeamFE
-from q8_energy_polynomial import contract_numerator_with_trial_field, quadrature_polynomial
+from q8_energy_polynomial import contract_cofactor_with_trial_field, quadrature_polynomial
 from q8_chebyshev_majorant import (
     affine_theta_bound, chebyshev_reciprocal_interval_polynomial,
     polynomial_interval_product, det0_inverse_interval,
@@ -63,16 +63,17 @@ def build_q8_energy_lower_polynomial(
         ]
         for qx, xi in enumerate(GAUSS_POINTS):
             for qy, eta in enumerate(GAUSS_POINTS):
-                det, _W, N = quadrature_polynomial(
-                    nx, ny, m, amplitude, ex, ey, xi, eta
+                det, W, _N = quadrature_polynomial(
+                    nx, ny, m, amplitude, ex, ey, xi, eta,
+                    build_numerator=False,
                 )
                 t_poly, det0 = q15_affine_ratio(det)
                 theta = affine_theta_bound(t_poly, geometry_precision)
                 p_interval, _tail_upper = chebyshev_reciprocal_interval_polynomial(
                     t_poly, theta, reciprocal_order, majorant_precision
                 )
-                numerator = contract_numerator_with_trial_field(
-                    N, exponents, coefficients, local_free
+                numerator = contract_cofactor_with_trial_field(
+                    W, exponents, coefficients, local_free
                 )
                 product_interval = polynomial_interval_product(
                     numerator, p_interval, geometry_precision
