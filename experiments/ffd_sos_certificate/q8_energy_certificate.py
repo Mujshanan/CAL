@@ -6,6 +6,8 @@ bound is independently enclosed at the reference design y=0.
 """
 from fractions import Fraction as F
 from time import perf_counter
+import hashlib
+import json
 
 from q8_exact_quadrature import (
     GAUSS_POINTS, GAUSS_WEIGHTS, exact_element_stiffness, enclose_q15,
@@ -33,11 +35,67 @@ def _rational_trial_field(exponents, coefficients):
     return exponents, coefficients, nfree
 
 
+def _checkpoint_config(exponents, coefficients, nx, ny, m, amplitude,
+                       reciprocal_order, geometry_precision, majorant_precision):
+    payload = {
+        "version": 1, "exponents": [list(a) for a in exponents],
+        "coefficients": [[str(v) for v in row] for row in coefficients],
+        "nx": nx, "ny": ny, "m": m, "amplitude": str(F(amplitude)),
+        "reciprocal_order": reciprocal_order,
+        "geometry_precision": geometry_precision,
+        "majorant_precision": majorant_precision,
+    }
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def _write_energy_checkpoint(path, config_hash, next_element, energy_interval,
+                             theta_values, point_count):
+    from pathlib import Path
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "version": 1, "config_sha256": config_hash,
+        "next_element": next_element, "point_count": point_count,
+        "theta_values": [str(v) for v in theta_values],
+        "energy_interval": [
+            [list(alpha), str(bounds[0]), str(bounds[1])]
+            for alpha, bounds in sorted(energy_interval.items())
+        ],
+    }
+    temporary = target.with_name(target.name + ".tmp")
+    temporary.write_text(json.dumps(payload, sort_keys=True) + "\\n")
+    temporary.replace(target)
+
+
+def _read_energy_checkpoint(path, config_hash, total_elements):
+    from pathlib import Path
+    import json
+    source = json.loads(Path(path).read_text())
+    if source.get("version") != 1 or source.get("config_sha256") != config_hash:
+        raise ValueError("checkpoint does not match this exact Q8 assembly configuration")
+    next_element = source.get("next_element")
+    if not isinstance(next_element, int) or not 0 <= next_element <= total_elements:
+        raise ValueError("checkpoint next_element is outside the mesh")
+    interval = {}
+    for alpha, lo, hi in source.get("energy_interval", []):
+        key = tuple(int(v) for v in alpha)
+        bounds = (F(lo), F(hi))
+        if bounds[0] > bounds[1] or key in interval:
+            raise ValueError("checkpoint contains invalid interval coefficients")
+        interval[key] = bounds
+    theta = [F(v) for v in source.get("theta_values", [])]
+    point_count = source.get("point_count")
+    if point_count != next_element * 9 or len(theta) != point_count:
+        raise ValueError("checkpoint progress counters are inconsistent")
+    return next_element, interval, theta, point_count
+
+
 def build_q8_energy_lower_polynomial(
         trial_exponents, trial_coefficients, nx=5, ny=2, m=4,
         amplitude=F(3, 10), reciprocal_order=5,
         geometry_precision=24, majorant_precision=30,
-        element_limit=None):
+        element_limit=None, checkpoint_path=None):
     """Return rational G with G(y)<=2 f^T v(y)-v^T K(y)v(y).
 
     element_limit is for tests/diagnostics only. A global certificate requires
@@ -58,11 +116,23 @@ def build_q8_energy_lower_polynomial(
     feasible_slab = (slab_coefficients, slab_lower, slab_upper)
 
     assembly_started = perf_counter()
-    energy_interval = {}
-    theta_values = []
-    point_count = 0
-    elements_used = len(model.elements) if element_limit is None else element_limit
-    for element_index, nodes in enumerate(model.elements[:elements_used]):
+    total_elements = len(model.elements)
+    elements_to_process = total_elements if element_limit is None else element_limit
+    config_hash = _checkpoint_config(
+        exponents, coefficients, nx, ny, m, amplitude, reciprocal_order,
+        geometry_precision, majorant_precision,
+    )
+    energy_interval, theta_values, point_count = {}, [], 0
+    start_element = 0
+    if checkpoint_path and __import__("pathlib").Path(checkpoint_path).exists():
+        start_element, energy_interval, theta_values, point_count = _read_energy_checkpoint(
+            checkpoint_path, config_hash, total_elements
+        )
+    stop_element = min(elements_to_process, total_elements)
+    if start_element > stop_element:
+        raise ValueError("checkpoint is beyond requested element limit")
+    for element_index in range(start_element, stop_element):
+        nodes = model.elements[element_index]
         ex, ey = divmod(element_index, ny)
         local_free = [
             model.free_index.get(int(dof))
@@ -98,7 +168,10 @@ def build_q8_energy_lower_polynomial(
         # Emit durable per-element timing so CI logs distinguish assembly cost
         # from the later Bernstein subdivision stage.
         elapsed = perf_counter() - assembly_started
-        print(f"Q8 assembly progress: element={element_index + 1}/{elements_used} "
+        if checkpoint_path:
+            _write_energy_checkpoint(checkpoint_path, config_hash, element_index + 1,
+                                     energy_interval, theta_values, point_count)
+        print(f"Q8 assembly progress: element={element_index + 1}/{total_elements} "
               f"quadrature_points={point_count} elapsed_seconds={elapsed:.3f} "
               f"interval_coefficients={len(energy_interval)}", flush=True)
 
@@ -132,8 +205,8 @@ def build_q8_energy_lower_polynomial(
         "energy_interval_coefficient_count": len(energy_interval),
         "assembly_seconds": assembly_seconds,
         "quadrature_points_used": point_count,
-        "elements_used": elements_used,
-        "global_complete_assembly": element_limit is None,
+        "elements_used": point_count // 9,
+        "global_complete_assembly": point_count == total_elements * 9,
         "theta_min": min(theta_values) if theta_values else F(0),
         "theta_max": max(theta_values) if theta_values else F(0),
         "maximum_total_degree": max(map(sum, lower), default=0),
@@ -316,6 +389,8 @@ def main():
     parser.add_argument("--max-depth", type=int, default=4)
     parser.add_argument("--target", default="0",
                         help="Bernstein target as an exact rational string")
+    parser.add_argument("--checkpoint", default=None,
+                        help="optional exact per-element assembly checkpoint JSON")
     args = parser.parse_args()
 
     source = json.loads(Path(args.input).read_text())
@@ -340,7 +415,7 @@ def main():
     built = build_q8_energy_lower_polynomial(
         exponents, coefficients, nx=5, ny=2, m=4, amplitude=F(3, 10),
         reciprocal_order=5, geometry_precision=24, majorant_precision=30,
-        element_limit=None,
+        element_limit=None, checkpoint_path=args.checkpoint,
     )
     if not built["global_complete_assembly"] or built["quadrature_points_used"] != 90:
         raise ArithmeticError("full Q8 assembly must contain all 10x9 quadrature points")
