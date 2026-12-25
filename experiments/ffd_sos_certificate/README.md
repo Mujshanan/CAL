@@ -27,7 +27,7 @@ The script uses CVXPY for polynomial-vector selection and the SOS SDP, plus SciP
 ## Interpretation and fail-closed status
 
 - `theta >= 1`, invalid element Jacobian, failed Cholesky, or failed SDP: ABSTAIN.
-- The dense-grid minimum is a numerical candidate upper bound, not a proof of the global maximum of compliance.
+- The minimum over the evaluated parameter grid is a discrete feasible-point upper bound for that grid's minimum. A verified feasible point also upper-bounds the continuous-box minimum; rigorous interval evaluation of the selected point is still required to make that upper value certified.
 - The inverse-determinant Taylor remainder is bounded elementwise by `rho_e = theta_e**order / ((1-theta_e)*d0_e)`. At each quadrature point, the polynomial numerator `N_e(z)=det(J_e(z))**2 * B_e(z).T @ D @ B_e(z)` is pointwise positive semidefinite when `D` is positive semidefinite and `det(J_e(z))` is positive. The code adds `rho_e*N_e(z)` to the truncated reciprocal-times-numerator polynomial. Since the scalar reciprocal remainder satisfies `R_e(z) <= rho_e`, the difference is `(rho_e-R_e(z))*N_e(z)`, which is pointwise positive semidefinite. This is the tight PSD-numerator correction; the older `rho_e*B_e*I_e` norm correction is not used. The analytical argument depends on exact degree-2 numerator interpolation and the positivity assumptions; numerical interpolation residuals are diagnostics, not exact proofs.
 - The sampled `grid_min(g)` and sampled minimum eigenvalue of `K_s-K_exact` are diagnostics, not proofs. The analytical elementwise remainder argument establishes the majorant; the grid check is intended to catch implementation errors.
 - Gram eigenvalues and the SOS coefficient identity residual are numerical diagnostics with explicit fail-closed tolerances. A floating-point SDP output is not an exact rational certificate.
@@ -303,7 +303,19 @@ independent rigorous enclosures or exact derivations. In particular, the
 41x41 grid compliance value remains a candidate upper value, not a global
 upper certificate.
 
-### Boundary-weighted Sobol negative result (CI run 51810390063)
+### Frozen-rule high-order exact discharge gate
+
+The 8x2 exact-discharge workflow is being advanced from order 3 to the
+frozen-rule reciprocal order 9. The order-9 numerical SOS lower estimate is
+172.2406855800 against grid feasible value 172.2415486636, an observed gap
+of 0.000501%. The purpose of the high-order exact run is to report, at this
+same order, the rational diagonal shift, exact coefficient-residual
+allowance, total correction, correction relative to the feasible upper
+value, and Gram dimensions. No high-order exact result is claimed until that
+CI step completes. Follow with the same order-9 discharge at 16x2 and 32x2
+to measure relative correction scaling at fixed degree-1 Gram dimensions.
+
+### Boundary-weighted Sobol: positive but masked result (CI run 51810390063)
 
 At Family B 8x2, degree 3, 256 fit points, seed 20261225, Gaussian weights
 centered at z=(0,1) with scale 0.35 produced:
