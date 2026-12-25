@@ -102,28 +102,23 @@ def test_trial_field_contraction_is_exact_and_reports_post_contraction_width():
         N, exponents, coefficients, local_free_dofs
     )
     y = (F(1, 10), F(-1, 5), F(3, 20))
-    value = sum((coefficient * Q15.coerce(
-        F(2, 3) + F(1, 5)*y[0]
-    )**2 for exponent, coefficient in []), Q15())
     # Independent direct contraction at the same rational point.
     direct = Q15()
     local_v = [Q15() for _ in range(16)]
     local_v[active] = Q15(F(2, 3) + F(1, 5)*y[0])
+    def evaluate(poly):
+        result = Q15()
+        for alpha, coefficient in poly.items():
+            monomial = F(1)
+            for coordinate, power in zip(y, alpha):
+                monomial *= coordinate**power
+            result += coefficient*monomial
+        return result
+
     for i in range(16):
         for j in range(16):
-            nij = sum((c * Q15.coerce(
-                __import__("functools").reduce(
-                    lambda a, pair: a * pair[1]**pair[0],
-                    zip(alpha, y), F(1)
-                )
-            ) for alpha, c in N[i][j].items()), Q15())
-            direct = direct + local_v[i]*nij*local_v[j]
-    evaluated = sum((c * Q15.coerce(
-        __import__("functools").reduce(
-            lambda a, pair: a * pair[1]**pair[0],
-            zip(alpha, y), F(1)
-        )
-    ) for alpha, c in energy.items()), Q15())
+            direct = direct + local_v[i]*evaluate(N[i][j])*local_v[j]
+    evaluated = evaluate(energy)
     assert evaluated == direct
     report = contracted_numerator_width_report(
         N, exponents, coefficients, local_free_dofs, decimal_places=24
