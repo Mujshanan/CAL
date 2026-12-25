@@ -430,7 +430,7 @@ rationals. In particular, the material matrix is exactly
 `[[100/91,30/91,0],[30/91,100/91,0],[0,0,35/91]]`, consistent with
 `E=1` and `nu=0.3`. The Gauss coordinate is enclosed by mpmath interval
 arithmetic. The interval path checks positive lower bounds for every reference
-determinant, checks the determinant's z0-independence identity, and obtains a
+determinant, checks interval consistency with the analytically established determinant z0-independence identity, and obtains a
 certified upper bound for each reciprocal parameter `theta_q`; it abstains
 if any `theta_q >= 1`.
 
