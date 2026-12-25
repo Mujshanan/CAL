@@ -11,6 +11,7 @@ import argparse
 from types import SimpleNamespace
 
 import numpy as np
+from scipy.stats import qmc
 import ffd_sos as _ffd
 
 # Compatibility constants for the supplied PropF/Prob call contract.
@@ -168,6 +169,27 @@ def taylor_vector(model, degree):
     Y = np.vstack([vectors[monomial] for monomial in basis])
     return basis, Y, residual
 
+def sobol_vector(model, degree, sample_power=7, validation_power=6, seed=20261225):
+    """Fit K_s(z)^(-1)p in a total-degree polynomial basis using Sobol points.
+
+    The fitted polynomial is only a trial vector. Its approximation error
+    affects tightness, not validity of the subsequent SOS lower bound.
+    """
+    if degree < 0 or sample_power < 1 or validation_power < 1:
+        raise ValueError("degree and Sobol powers must be nonnegative/positive")
+    basis = _ffd.monomials_u(degree)
+    sampler = qmc.Sobol(d=2, scramble=True, seed=seed)
+    points = 2.0 * sampler.random_base2(m=sample_power) - 1.0
+    V = np.array([[x**a * y**b for a, b in basis] for x, y in points])
+    U = np.vstack([np.linalg.solve(model.Ks(z), model.p) for z in points])
+    Y, *_ = np.linalg.lstsq(V, U, rcond=None)
+    validation_sampler = qmc.Sobol(d=2, scramble=True, seed=seed + 1)
+    validation = 2.0 * validation_sampler.random_base2(m=validation_power) - 1.0
+    Vv = np.array([[x**a * y**b for a, b in basis] for x, y in validation])
+    Uv = np.vstack([np.linalg.solve(model.Ks(z), model.p) for z in validation])
+    relative_error = float(np.linalg.norm(Vv @ Y - Uv) / max(np.linalg.norm(Uv), 1e-300))
+    return basis, Y, relative_error
+
 def grid_minimum(model, grid_n=41):
     grid = np.linspace(-1.0, 1.0, grid_n)
     best = (float("inf"), None)
@@ -188,8 +210,11 @@ def main():
     parser.add_argument("--order", type=int, default=3)
     parser.add_argument("--grid-n", type=int, default=41)
     parser.add_argument("--degree", type=int, default=1)
-    parser.add_argument("--vector-method", choices=("grid", "taylor"), default="grid")
+    parser.add_argument("--vector-method", choices=("grid", "taylor", "sobol"), default="grid")
     parser.add_argument("--m-values", nargs="+", type=int, default=[0, 1, 2, 3])
+    parser.add_argument("--sobol-power", type=int, default=7)
+    parser.add_argument("--validation-power", type=int, default=6)
+    parser.add_argument("--seed", type=int, default=20261225)
     parser.add_argument("--skip-sos", action="store_true")
     args = parser.parse_args()
     for item in args.meshes:
@@ -206,13 +231,17 @@ def main():
         model.grid_upper_candidate = upper
         if not args.skip_sos:
             candidates = ([('grid', args.degree)] if args.vector_method == 'grid'
-                          else [('taylor', m) for m in args.m_values])
+                          else [(args.vector_method, m) for m in args.m_values])
             for method, degree in candidates:
                 if method == 'grid':
                     basis, Y = _ffd.choose_u(model, degree)
                     taylor_residual = None
-                else:
+                elif method == "taylor":
                     basis, Y, taylor_residual = taylor_vector(model, degree)
+                else:
+                    basis, Y, taylor_residual = sobol_vector(
+                        model, degree, args.sobol_power, args.validation_power, args.seed
+                    )
                 g = _ffd.polynomial_g(model, basis, Y)
                 lower, status, grams = _ffd.sos_lower_bound(g)
                 grid = np.linspace(-1.0, 1.0, args.grid_n)
@@ -225,7 +254,8 @@ def main():
                 print(f"    sampled gap split: UB-grid_min(g)={vector_part:.8g}; grid_min(g)-SOS={sos_part:.8g}; sum={vector_part+sos_part:.8g}")
                 print(f"    SOS identity residual={identity:.3e}; Gram min eigenvalue={gram_min:.3e}")
                 if taylor_residual is not None:
-                    print(f"    Taylor recurrence residual={taylor_residual:.3e}")
+                    metric = "Taylor recurrence residual" if method == "taylor" else "Sobol validation relative error"
+                    print(f"    {metric}={taylor_residual:.3e}")
 
 
 if __name__ == "__main__":
