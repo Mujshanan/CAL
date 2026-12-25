@@ -241,3 +241,32 @@ sensitivity checks only. A boundary-weighted fit centered at the observed
 grid candidate is not yet implemented. Exact/rational Gram PSD discharge
 and a rigorous global upper bound remain open before any formal optimality
 claim.
+
+
+### 32x2 refinement and larger Sobol fits (CI run 51809804430)
+
+The degree-1 grid-selector refinement extends the Family B `camber+thick`
+case to 32x2:
+
+| Mesh | theta | Grid candidate upper | SOS lower estimate | Candidate gap |
+|---|---:|---:|---:|---:|
+| 4x2 | 0.26830127 | 121.9502312523 | 120.1085734775 | 1.510172% |
+| 8x2 | 0.28415064 | 172.2415486636 | 169.6292162291 | 1.516668% |
+| 16x2 | 0.29207532 | 183.0813085047 | 180.3676358402 | 1.482223% |
+| 32x2 | 0.29603766 | 186.1343447565 | 183.3929837911 | 1.472786% |
+
+The reciprocal parameter remains below 0.30 and its incremental growth
+decreases over this sequence. The candidate gap remains near 1.5%; this is
+evidence of stable numerical behavior, not a mesh-independent theorem.
+
+At 8x2, degree-3 Sobol fitting with 256 and 512 points returned lower
+estimates 169.0563567230 and 169.0579394445, respectively, corresponding
+to candidate gaps 1.849259% and 1.848340%. These are only small improvements
+over neither the 128-point Sobol result (1.855611%) nor the grid selector
+(1.516668%). Validation relative energy errors were about 4.50% for both
+larger sample counts. Uniform sample-count growth is therefore not an
+effective fix for the observed vector-fit gap in this experiment.
+
+The boundary-weighted Sobol experiment is tracked separately; it is not
+included in these conclusions until its CLI path and CI run pass. All SOS
+lower estimates remain numerical pending rigorous Gram PSD discharge.
