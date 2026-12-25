@@ -143,7 +143,11 @@ def model_q8_derivatives(xi, eta):
 
 
 def project_feasible(model, y):
-    """Euclidean projection onto the box intersected with the affine slab."""
+    """Project optimizer probes into a slightly shrunken feasible slab.
+
+    The interior margin avoids roundoff placing the reconstructed dependent
+    physical control just outside [-1,1] after box clipping.
+    """
     from scipy.optimize import LinearConstraint
 
     target = np.asarray(y, dtype=float)
@@ -151,27 +155,26 @@ def project_feasible(model, y):
     coeffs, lower, upper = model.feasible_affine_slab()
     a = np.asarray([float(v) for v in coeffs])
     lower, upper = float(lower), float(upper)
+    margin = min(1e-9, 0.01*(upper-lower))
     result = minimize(
         lambda x: 0.5 * float((x-target) @ (x-target)),
         x0=np.zeros(d),
         jac=lambda x: x-target,
         method="SLSQP",
         bounds=[(-1.0, 1.0)]*d,
-        constraints=[LinearConstraint(a.reshape(1, -1), lower, upper)],
-        options={"maxiter": 200, "ftol": 1e-12},
+        constraints=[LinearConstraint(a.reshape(1, -1),
+                                       lower+margin, upper-margin)],
+        options={"maxiter": 300, "ftol": 1e-13},
     )
-    candidate = np.clip(result.x, -1.0, 1.0)
-    affine_value = float(a @ candidate)
-    if (not result.success and
-        (affine_value < lower-1e-9 or affine_value > upper+1e-9)):
+    if not result.success:
         raise ValueError(f"box-slab projection failed: {result.message}")
-    if affine_value < lower:
-        candidate = candidate + ((lower-affine_value)/float(a@a))*a
-    elif affine_value > upper:
-        candidate = candidate + ((upper-affine_value)/float(a@a))*a
-    candidate = np.clip(candidate, -1.0, 1.0)
+    candidate = np.clip(result.x, -1.0, 1.0)
     if not model.feasible(candidate):
-        raise ValueError("projected optimizer probe is not feasible")
+        affine_value = float(a @ candidate)
+        raise ValueError(
+            "projected probe violates reconstructed physical bounds: "
+            f"affine={affine_value:.17g}, slab=[{lower:.17g},{upper:.17g}]"
+        )
     return candidate
 
 def slab_corners(model):
