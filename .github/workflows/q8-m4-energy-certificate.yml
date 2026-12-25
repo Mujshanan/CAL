@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          python -u experiments/ffd_sos_certificate/q8_energy_certificate.py --input q8-m4-frozen-field.json --output q8-m4-energy-certificate.json --max-depth 4 --target 0 2>&1 | tee q8-m4-certificate.log
+          python -u experiments/ffd_sos_certificate/q8_energy_certificate.py --input q8-m4-frozen-field.json --output q8-m4-energy-certificate.json --max-depth 4 --target 0 --checkpoint q8-m4-assembly-checkpoint.json 2>&1 | tee q8-m4-certificate.log
       - name: Upload certificate and diagnostics (including failed or timed-out assembly)
         if: always()
         uses: actions/upload-artifact@v4
@@ -37,4 +37,5 @@ jobs:
             q8-m4-frozen-field.json
             q8-m4-energy-certificate.json
             q8-m4-certificate.log
+            q8-m4-assembly-checkpoint.json
           if-no-files-found: warn
