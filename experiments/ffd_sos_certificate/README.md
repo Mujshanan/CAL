@@ -732,7 +732,7 @@ one infinitesimal rotation). Conversely, every such rigid displacement
 has zero strain. Hence the local 8x8 Q4 stiffness matrix has kernel
 dimension exactly three and rank exactly five for every element in this
 geometry class. The proof uses the four full-integration Gauss points
-and the nonvanishing factor c+d xi; it is not an inference from
+and the nonvanishing factor c+r xi; it is not an inference from
 numerical matrix ranks.
 
 ### 3. Assembly and clamped-boundary kernel
@@ -835,7 +835,7 @@ F_q(z):=\Delta_q(z)\mathcal B_q(z)
 \]
 where \(\mathcal E\) denotes that fixed linear assembly map. Since
 \[
-\operatorname{adj}(J)=
+\operatorname{adj}(J_q)=
 \begin{pmatrix}
 c(z_1)&-\beta_q(z_0,z_1)\\
 0&a
@@ -867,7 +867,7 @@ P_{s,q}(t_q)-\frac1{1+t_q}
 -\frac{(-t_q)^s}{1+t_q}\ge0.
 \]
 The inequality follows from \(|t_q|\le\theta_q<1\) and
-\(1+t\ge1-\theta\). Therefore, at this quadrature point,
+\(1+t_q\ge1-\theta_q\). Therefore, at this quadrature point,
 \[
 K_{s,q}(z)-K_q(z)
 =\frac{1}{\Delta_{0,q}}
