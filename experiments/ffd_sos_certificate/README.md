@@ -672,9 +672,9 @@ The camber term mu0 sin(pi t) is independent of e, so it does not enter
 this factor. Since |mu1|<=0.3,
 
 \[
-c+d\xi\ge\frac{0.7H}{2N_y}>0,
+c+r\xi\ge\frac{0.7H}{2N_y}>0,
 \qquad
-\det J=a(c+d\xi)
+\det J=a(c+r\xi)
 \ge\frac{0.7LH}{4N_xN_y}>0.
 \]
 
@@ -701,10 +701,10 @@ For the geometry above,
 
 \[
 \partial_x=\frac1a\left(
-\partial_\xi-\frac{b+r\eta}{c+d\xi}\partial_\eta
+\partial_\xi-\frac{b+r\eta}{c+r\xi}\partial_\eta
 \right),
 \qquad
-\partial_y=\frac1{c+d\xi}\partial_\eta.
+\partial_y=\frac1{c+r\xi}\partial_\eta.
 \]
 
 At the four Gauss points (xi,eta)=(+/-1/sqrt(3),+/-1/sqrt(3)),
@@ -713,7 +713,7 @@ v2+v3 xi=0 at both distinct xi-coordinates, hence v2=v3=0.
 Zero engineering shear gamma_xy=u_y+v_x then gives
 
 \[
-u_2+u_3\xi+(c+d\xi)\frac{v_1}{a}=0
+u_2+u_3\xi+(c+r\xi)\frac{v_1}{a}=0
 \quad\text{at }\xi=\pm1/\sqrt3,
 \]
 
@@ -803,12 +803,13 @@ has
 \[
 J=
 \begin{pmatrix}
-a & b(z_0,z_1)\\
+a & \beta_q(z_0,z_1)\\
 0 & c(z_1)
 \end{pmatrix},
 \qquad a>0.
 \]
-Here \(a=L/(2N_x)\) is parameter-independent. The upper-right entry
+Here \(a=L/(2N_x)\) is parameter-independent. At the fixed quadrature ordinate, the upper-right entry
+\(\beta_q(z_0,z_1)=b(z_0,z_1)+r(z_0,z_1)\eta_q\)
 contains both camber and thickness contributions and is affine in
 \((z_0,z_1)\). The lower-right entry is the vertical derivative. The
 camber displacement \(\mu_0\sin(\pi t)\) is identical at the two vertical
@@ -836,19 +837,19 @@ where \(\mathcal E\) denotes that fixed linear assembly map. Since
 \[
 \operatorname{adj}(J)=
 \begin{pmatrix}
-c(z_1)&-b(z_0,z_1)\\
+c(z_1)&-\beta_q(z_0,z_1)\\
 0&a
 \end{pmatrix},
 \]
-\(F(z)\) is affine in \((z_0,z_1)\). With the fixed positive-definite
+\(F_q(z)\) is affine in \((z_0,z_1)\). With the fixed positive-definite
 plane-stress matrix \(D\), define
 \[
 N_q(z):=\Delta_q(z)^2\mathcal B_q(z)^TD\mathcal B_q(z)=F_q(z)^TDF_q(z).
 \]
 Thus \(N(z)\) is a matrix polynomial of total degree at most two and
-\(N(z)\succeq0\) pointwise, because
+\(N_q(z)\succeq0\) pointwise, because
 \[
-w^TN(z)w=(F(z)w)^TD(F(z)w)\ge0
+w^TN_q(z)w=(F_q(z)w)^TD(F_q(z)w)\ge0
 \quad\text{for every vector }w.
 \]
 The degree-two coefficient construction in the implementation is exactly
