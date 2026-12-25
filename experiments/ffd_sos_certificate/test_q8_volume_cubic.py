@@ -70,6 +70,7 @@ def test_q8_quadrature_support_and_degree_profile_m4():
     last_support = [item for item in profile if item["element_x"] == 4]
     assert first[0]["physical_control_support"] == (0,)
     assert first[0]["independent_geometry_support"] == (0,)
+    assert first[0]["energy_parameter_support"] == (0, 1, 2)
     assert first[0]["energy_tensor_degree_ceiling"] == (12, 6, 6)
     assert middle[0]["physical_control_support"] == (1, 2)
     assert middle[0]["independent_geometry_support"] == (1, 2)
