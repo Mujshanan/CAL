@@ -71,3 +71,14 @@ def test_camber_thick_polynomial_stiffness_majorizes_exact_stiffness_on_grid():
             delta = model.Ks((x, y)) - model.exact_stiffness((x, y))
             eigmin = np.linalg.eigvalsh((delta + delta.T) / 2).min()
             assert eigmin >= -1e-7
+
+
+def test_taylor_vector_coefficients_satisfy_truncated_recurrence():
+    family_b.C.NY = 2
+    model = family_b.PropF(2, (1.5, 0.3), "camber+thick")
+    _, theta = model.build(order=3)
+    assert theta < 1
+    basis, Y, residual = family_b.taylor_vector(model, degree=2)
+    assert basis == ffd.monomials_u(2)
+    assert Y.shape == (len(basis), len(model.p))
+    assert residual < 1e-9
