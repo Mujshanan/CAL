@@ -114,11 +114,13 @@ class FFDPlate:
     def build_upper_surrogate(self, order):
         """Build a polynomial matrix majorant using an elementwise remainder bound.
 
-        For each quadrature contribution, N(z)=det(J) K_q(z) is polynomial.
+        For each quadrature contribution, N(z)=det(J) K_q(z)
+        = det(J)^2 B(z)^T D B(z) is polynomial and PSD whenever det(J)>0.
         The inverse-determinant Taylor remainder obeys |R(z)| <= rho.
-        Since ||N(z)||_2 <= sum_t ||N_t||_2 = B, adding rho*B*I
-        gives a pointwise Loewner upper bound. The bound is analytical;
-        sampled checks below are diagnostics only.
+        Therefore (rho-R(z))*N(z) is PSD, and adding rho*N(z) to the
+        truncated reciprocal series gives a pointwise Loewner upper bound.
+        The bound is analytical under the stated polynomial and positivity
+        assumptions; sampled checks below are diagnostics only.
         """
         if order < 1:
             raise ValueError("order must be >= 1")
@@ -177,18 +179,20 @@ class FFDPlate:
                         * alpha**i * beta**(k-i) / d0
                     )
             for (mx,my), matrix in zip(monomials,nc):
+                # Truncated reciprocal times the numerator polynomial.
                 for (i,j), value in series.items():
                     key = (mx+i,my+j)
                     if key not in coeff:
                         coeff[key] = np.zeros((self.ndof,self.ndof))
                     coeff[key][np.ix_(dofs,dofs)] += matrix*value
 
-            # R(z)N(z) <= rho_e*B_e*I in Loewner order.
-            if (0,0) not in coeff:
-                coeff[(0,0)] = np.zeros((self.ndof,self.ndof))
-            coeff[(0,0)][np.ix_(dofs,dofs)] += (
-                rho_e*B_e*np.eye(len(dofs))
-            )
+                # Add rho_e*N(z), not rho_e*B_e*I.  Since N(z) is PSD
+                # pointwise and R(z) <= rho_e, this is the tighter valid
+                # Loewner correction for this quadrature contribution.
+                key = (mx,my)
+                if key not in coeff:
+                    coeff[key] = np.zeros((self.ndof,self.ndof))
+                coeff[key][np.ix_(dofs,dofs)] += rho_e*matrix
 
         self.keys = sorted(coeff)
         self.kcoeff = np.array([
