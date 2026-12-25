@@ -1063,3 +1063,27 @@ implemented.
 established for this restricted tapered vertical-column map; physical FE
 candidate search is exercised in CI; certified sub-1% compliance gap and
 runtime comparison against subdivision remain open.
+
+
+## Exact multivariate Bernstein lower-bound primitive
+
+`bernstein_bounds.py` adds a standalone exact-rational lower-bound verifier for
+sparse multivariate polynomials. It maps an arbitrary rational box to the unit
+cube, converts the polynomial to tensor-product Bernstein form, and uses the
+minimum Bernstein coefficient as a rigorous lower bound. If that bound does
+not reach a requested target, longest-side bisection recursively subdivides
+the box. Every terminal leaf is retained in the returned certificate record;
+the result is marked certified only when every leaf reaches the target.
+
+The test suite covers exact affine box mapping, a nonnegative polynomial
+whose initial Bernstein coefficients are inconclusive, a multivariate
+sum-of-squares example, coefficient-error subtraction, and depth exhaustion.
+
+**Scope boundary:** this primitive certifies the exact rational polynomial
+provided as input. Exact arithmetic does not retroactively validate
+floating-point finite-element assembly or polynomial fitting. To use it for
+those data, the upstream construction must supply a rigorous uniform bound
+on the coefficient-induced function error; the verifier subtracts the
+caller-supplied bound from each leaf lower bound. No current tapered-beam
+compliance certificate is claimed, and this primitive is not yet connected
+to the FE solver or a multivariate trial-vector construction.
