@@ -34,7 +34,7 @@ D = YOUNG / (1.0 - POISSON**2) * np.array(
 class FFDPlate:
     nx: int
     ny: int = 2
-    box: tuple[float, float] = (1.5, 0.3)
+    box: tuple[float, float] = (0.2, 0.1)
 
     def __post_init__(self):
         if self.nx < 1 or self.ny < 1:
@@ -364,7 +364,7 @@ def main():
     parser.add_argument("--meshes", nargs="+", default=["4x2","8x4","8x2","16x2"])
     parser.add_argument("--order", type=int, default=6)
     parser.add_argument("--degree", type=int, default=2)
-    parser.add_argument("--box", nargs=2,type=float,default=(1.5,0.3))
+    parser.add_argument("--box", nargs=2,type=float,default=(0.2,0.1))
     args = parser.parse_args()
     for item in args.meshes:
         nx,ny = map(int,item.lower().split("x"))
