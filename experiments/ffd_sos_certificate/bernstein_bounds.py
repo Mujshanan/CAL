@@ -158,3 +158,31 @@ def bernstein_upper_bound(poly, box, coefficient_error=Fraction(0)):
     if error < 0:
         raise ValueError("coefficient_error must be nonnegative")
     return max(power_to_bernstein(poly, box).values()) + error
+
+
+def subdivided_bernstein_upper_bound(poly, box, target, max_depth=8,
+                                     coefficient_error=Fraction(0)):
+    """Certify a global polynomial upper bound by adaptive box subdivision.
+
+    The result is certified iff every terminal leaf has Bernstein upper bound
+    at most target. The maximum leaf bound is always a valid global upper
+    bound, including when the depth limit is reached.
+    """
+    target = q(target)
+    if max_depth < 0:
+        raise ValueError("max_depth must be nonnegative")
+    leaves = []
+
+    def visit(cell, depth):
+        upper = bernstein_upper_bound(poly, cell, coefficient_error)
+        if upper <= target or depth == max_depth:
+            leaves.append(LeafCertificate(cell, upper, depth))
+        else:
+            left, right = _bisect(cell)
+            visit(left, depth+1)
+            visit(right, depth+1)
+
+    visit(tuple((q(a), q(b)) for a, b in box), 0)
+    upper = max(leaf.lower_bound for leaf in leaves)
+    return SubdivisionResult(upper, all(leaf.lower_bound <= target for leaf in leaves),
+                             tuple(leaves), target)
