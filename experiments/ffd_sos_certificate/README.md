@@ -22,15 +22,16 @@ python -m pip install -r experiments/ffd_sos_certificate/requirements.txt
 python experiments/ffd_sos_certificate/ffd_sos.py --meshes 4x2 8x4 8x2 16x2
 ```
 
-The script uses CVXPY/CLARABEL for the grid-based polynomial-vector selection and SOS SDP, plus SciPy sparse coefficient transformations for branch-and-bound.
+The script uses CVXPY/CLARABEL for polynomial-vector selection and the SOS SDP, plus SciPy sparse coefficient transformations for branch-and-bound. Unexpected exceptions now terminate the command with a nonzero exit code; `theta >= 1` is an explicit, expected abstention.
 
 ## Interpretation and fail-closed status
 
 - `theta >= 1`, invalid element Jacobian, failed Cholesky, or failed SDP: ABSTAIN.
 - The dense-grid minimum is a numerical candidate upper bound, not a proof of the global maximum of compliance.
-- The sampled `grid_min(g)` is only a diagnostic, not an SOS certificate.
-- Gram eigenvalues are numerical diagnostics. A research-grade certificate additionally requires checking the polynomial coefficient identity residual, PSD residuals with a declared tolerance, and the direction/validity of the stiffness majorant `K(z) <= K_s(z)` over the full box.
-- BnB currently reports subdivision/cap status; its lower-bound validity depends on the surrogate and interval arithmetic assumptions. Do not label the output a rigorous proof until those assumptions are independently discharged.
+- The inverse-determinant Taylor remainder is bounded elementwise by `rho_e = theta_e**order / ((1-theta_e)*d0_e)`. For the symmetric polynomial numerator `N_e(z)=sum_t N_{e,t} z^t`, the code uses `B_e=sum_t ||N_{e,t}||_2`, so `||N_e(z)||_2 <= B_e` on the box. It adds `rho_e*B_e*I_e` to the local constant stiffness coefficient. Thus `K_s(z)-K(z)` is positive semidefinite for every point in the box, subject to the stated polynomial interpolation and symmetry assumptions.
+- The sampled `grid_min(g)` and sampled minimum eigenvalue of `K_s-K_exact` are diagnostics, not proofs. The analytical elementwise remainder argument establishes the majorant; the grid check is intended to catch implementation errors.
+- Gram eigenvalues and the SOS coefficient identity residual are numerical diagnostics with explicit fail-closed tolerances. A floating-point SDP output is not an exact rational certificate.
+- BnB reports subdivision/cap status. A `CAP` result means the requested gap was not closed. Do not describe the output as a completed global certificate unless all numerical and mathematical obligations have been independently discharged.
 - Output status is deliberately `NUMERICAL_DIAGNOSTIC_ONLY`, never engineering PASS.
 
 ## Scope
