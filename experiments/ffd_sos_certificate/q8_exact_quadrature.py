@@ -59,6 +59,20 @@ class Q15:
     def __rtruediv__(self, other):
         return self.coerce(other) / self
 
+    def sign(self):
+        """Exact sign in the ordered real embedding sqrt(15)>0."""
+        if self.b == 0:
+            return (self.a > 0) - (self.a < 0)
+        if self.a == 0:
+            return (self.b > 0) - (self.b < 0)
+        if (self.a > 0 and self.b > 0) or (self.a < 0 and self.b < 0):
+            return 1 if self.a > 0 else -1
+        comparison = self.a*self.a - 15*self.b*self.b
+        if self.a > 0:  # a - |b|sqrt(15)
+            return (comparison > 0) - (comparison < 0)
+        # -|a| + b*sqrt(15), with b>0
+        return -(comparison > 0) + (comparison < 0)
+
     def __float__(self):
         return float(self.a) + float(self.b)*(15.0**0.5)
 
@@ -177,7 +191,7 @@ def element_quadrature_data(nx: int, ny: int, m: int, amplitude: F,
                 sum((dshape[a][n]*xe[n][b] for n in range(8)), ZERO)
                 for b in range(2)) for a in range(2))
             det = _det2(jac)
-            if det.a <= 0 and det.b == 0:
+            if det.sign() <= 0:
                 raise ArithmeticError("non-positive exact Q8 Jacobian")
             inv = ((jac[1][1]/det, -jac[0][1]/det),
                    (-jac[1][0]/det, jac[0][0]/det))
