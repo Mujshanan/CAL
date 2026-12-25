@@ -59,3 +59,23 @@ def test_model_exposes_exact_feasible_affine_slab():
     assert lower == -model.volume_coefficients[-1]
     assert upper == model.volume_coefficients[-1]
     assert model.feasible([0, 0, 0])
+
+
+def test_q8_quadrature_support_and_degree_profile_m4():
+    model = Q8TaperedBeamFE(nx=5, ny=1, m=4, amplitude=0.30)
+    profile = model.quadrature_degree_support_profile(reciprocal_order=5)
+    assert len(profile) == model.nx * 9
+    first = [item for item in profile if item["element_x"] == 0]
+    middle = [item for item in profile if item["element_x"] == 2]
+    last_support = [item for item in profile if item["element_x"] == 4]
+    assert first[0]["physical_control_support"] == (0,)
+    assert first[0]["independent_geometry_support"] == (0,)
+    assert first[0]["energy_tensor_degree_ceiling"] == (12, 6, 6)
+    assert middle[0]["physical_control_support"] == (1, 2)
+    assert middle[0]["independent_geometry_support"] == (1, 2)
+    assert middle[0]["energy_tensor_degree_ceiling"] == (6, 12, 12)
+    # The final physical control is eliminated and its hat is active here,
+    # so its dependence on all free variables makes the geometry dense.
+    assert last_support[0]["physical_control_support"] == (3,)
+    assert last_support[0]["independent_geometry_support"] == (0, 1, 2)
+    assert last_support[0]["energy_tensor_degree_ceiling"] == (12, 12, 12)
