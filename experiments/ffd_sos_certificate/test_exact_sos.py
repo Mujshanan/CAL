@@ -65,3 +65,16 @@ def test_exact_rational_discharge_rejects_negative_coefficient_radius():
     import pytest
     with pytest.raises(ValueError, match="nonnegative"):
         certify_sos_lower_bound(g, 1.0, grams, coefficient_error_l1=-1e-8)
+
+
+def test_reported_float_lower_bound_is_rounded_down():
+    grams = [
+        np.zeros((6, 6)),
+        np.zeros((3, 3)),
+        np.zeros((3, 3)),
+        np.zeros((1, 1)),
+    ]
+    g = {(0, 0): 1.0, (4, 0): 0.0}
+    result = certify_sos_lower_bound(g, 1.0, grams)
+    from fractions import Fraction
+    assert Fraction.from_float(result["certified_lower_float"]) <= result["certified_lower"]
