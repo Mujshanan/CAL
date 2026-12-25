@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from fractions import Fraction as F
+from math import isqrt
 
 
 @dataclass(frozen=True)
@@ -75,6 +76,27 @@ class Q15:
 
     def __float__(self):
         return float(self.a) + float(self.b)*(15.0**0.5)
+
+
+def sqrt15_bounds(decimal_places: int = 30):
+    """Rational enclosure l < sqrt(15) < u, proved by integer squares."""
+    if not isinstance(decimal_places, int) or decimal_places < 1:
+        raise ValueError("decimal_places must be a positive integer")
+    scale = 10**decimal_places
+    numerator = isqrt(15*scale*scale)
+    lower, upper = F(numerator, scale), F(numerator+1, scale)
+    assert lower*lower < 15 < upper*upper
+    return lower, upper
+
+
+def enclose_q15(value: Q15, decimal_places: int = 30):
+    """Rigorous rational interval containing an algebraic Q(sqrt(15)) value."""
+    lower_root, upper_root = sqrt15_bounds(decimal_places)
+    if value.b >= 0:
+        return (value.a + value.b*lower_root,
+                value.a + value.b*upper_root)
+    return (value.a + value.b*upper_root,
+            value.a + value.b*lower_root)
 
 
 ZERO = Q15()
