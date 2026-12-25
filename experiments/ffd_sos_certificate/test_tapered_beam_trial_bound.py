@@ -6,6 +6,7 @@ from tapered_beam_fe import TaperedBeamFE
 from tapered_beam_trial_bound import (
     certify_compliance_lower_bound,
     interval_gauss_root,
+    isigned,
 )
 
 
@@ -13,6 +14,9 @@ def test_gauss_coordinate_interval_is_a_proved_enclosure():
     lo, hi = interval_gauss_root()
     assert lo < hi
     assert 3 * lo * lo < 1 < 3 * hi * hi
+    neg_lo, neg_hi = isigned((lo, hi), -1)
+    assert neg_lo == -hi and neg_hi == -lo
+    assert neg_lo < neg_hi
 
 
 def test_small_tapered_beam_variational_bound_is_exact_rational_data():
