@@ -32,3 +32,36 @@ def test_exact_rational_discharge_repairs_small_negative_gram_eigenvalue():
     assert result["diagonal_shift"] > 1e-7
     assert result["exact_ldlt_positive_definite"] is True
     assert result["certified_lower_float"] < 1.0
+
+
+
+def test_exact_rational_discharge_subtracts_external_coefficient_radius():
+    grams = [
+        np.zeros((6, 6)),
+        np.zeros((3, 3)),
+        np.zeros((3, 3)),
+        np.zeros((1, 1)),
+    ]
+    g = {(0, 0): 1.0, (4, 0): 0.0}
+    baseline = certify_sos_lower_bound(g, 1.0, grams)
+    radius = 1e-6
+    enclosed = certify_sos_lower_bound(
+        g, 1.0, grams, coefficient_error_l1=radius
+    )
+    assert enclosed["coefficient_error_l1"] == __import__("fractions").Fraction("1e-06")
+    assert baseline["certified_lower"] - enclosed["certified_lower"] == (
+        enclosed["coefficient_error_l1"]
+    )
+
+
+def test_exact_rational_discharge_rejects_negative_coefficient_radius():
+    grams = [
+        np.zeros((6, 6)),
+        np.zeros((3, 3)),
+        np.zeros((3, 3)),
+        np.zeros((1, 1)),
+    ]
+    g = {(0, 0): 1.0, (4, 0): 0.0}
+    import pytest
+    with pytest.raises(ValueError, match="nonnegative"):
+        certify_sos_lower_bound(g, 1.0, grams, coefficient_error_l1=-1e-8)
