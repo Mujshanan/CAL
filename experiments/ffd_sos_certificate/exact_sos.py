@@ -55,7 +55,10 @@ def _multipliers(d: int):
     ]
 
 
-def certify_sos_lower_bound(g, t: float, grams, denominator: int = 10**9):
+def certify_sos_lower_bound(
+    g, t: float, grams, denominator: int = 10**9,
+    coefficient_error_l1: float | Fraction = 0,
+):
     """Return an exact-rational lower bound on the box [-1,1]^2.
 
     If Ghat denotes the rationalized numerical Gram matrices and delta I is
@@ -63,10 +66,20 @@ def certify_sos_lower_bound(g, t: float, grams, denominator: int = 10**9):
         epsilon = ||r||_1 + delta * sum_i dim(G_i).
     On the box every localizer lies in [0,1] and every monomial has magnitude
     at most one, so the added diagonal polynomial is bounded above by the
-    second term. Consequently g - (t-epsilon) is pointwise nonnegative.
+    second term. coefficient_error_l1 is an externally established bound on
+    the l1 sum of coefficient radii between the intended polynomial and g;
+    it is subtracted separately. Without it, only the supplied polynomial is
+    certified.
     """
     if not g:
         raise ValueError("empty polynomial")
+    coefficient_error = (
+        coefficient_error_l1
+        if isinstance(coefficient_error_l1, Fraction)
+        else Fraction(str(coefficient_error_l1))
+    )
+    if coefficient_error < 0:
+        raise ValueError("coefficient_error_l1 must be nonnegative")
     degree = max(a + b for a, b in g)
     d = math.ceil(degree / 2)
     if d < 2 or len(grams) != 4:
@@ -125,7 +138,7 @@ def certify_sos_lower_bound(g, t: float, grams, denominator: int = 10**9):
         residual[key] = residual.get(key, Fraction(0)) - value
     residual_l1 = sum((abs(value) for value in residual.values()), Fraction(0))
     shift_allowance = shift * sum(len(basis) for basis in bases)
-    epsilon = residual_l1 + shift_allowance
+    epsilon = residual_l1 + shift_allowance + coefficient_error
     certified_lower = tq - epsilon
     return {
         "certified_lower": certified_lower,
@@ -133,6 +146,7 @@ def certify_sos_lower_bound(g, t: float, grams, denominator: int = 10**9):
         "diagonal_shift": shift,
         "identity_residual_l1": residual_l1,
         "shift_allowance": shift_allowance,
+        "coefficient_error_l1": coefficient_error,
         "epsilon": epsilon,
         "original_min_eigenvalues": min_eigs,
         "gram_dimensions": [len(basis) for basis in bases],
