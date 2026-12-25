@@ -50,3 +50,12 @@ def test_cubic_trial_fit_returns_rational_coefficients():
     assert field.sample_count >= len(field.exponents)
     assert np.isfinite(field.fit_relative_residual)
     assert field.fit_relative_residual >= 0
+
+
+def test_model_exposes_exact_feasible_affine_slab():
+    model = Q8TaperedBeamFE(nx=5, ny=1, m=4, amplitude=0.30)
+    coefficients, lower, upper = model.feasible_affine_slab()
+    assert coefficients == model.volume_coefficients[:-1]
+    assert lower == -model.volume_coefficients[-1]
+    assert upper == model.volume_coefficients[-1]
+    assert model.feasible([0, 0, 0])
