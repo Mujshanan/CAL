@@ -132,3 +132,33 @@ def test_interval_compliance_dispatches_all_family_b_geometries():
         # the proof of enclosure; allow its ordinary double-rounding error.
         assert lower - 1e-9 <= reference <= upper + 1e-9
         assert upper - lower < 1e-20
+
+
+
+def test_interval_polynomial_coefficients_enclose_family_b_g():
+    from interval_coefficients import interval_polynomial_g
+
+    family_b.C.NY = 2
+    rng = np.random.default_rng(20261225)
+    basis = ffd_sos.monomials_u(2)
+    for family in ("camber+thick", "camber+camber2", "camber+thick2"):
+        model = family_b.PropF(2, (0.4, 0.2), family)
+        _, theta = model.build(order=3)
+        assert theta < 1
+        Y = rng.normal(scale=0.01, size=(len(basis), len(model.p)))
+        enclosed_g, radius, info = interval_polynomial_g(
+            model, basis, Y, order=3, dps=60
+        )
+        float_g = ffd_sos.polynomial_g(model, basis, Y)
+        assert info["theta_upper"] < 1
+        assert info["d0_lower"] > 0
+        assert info["quadrature_points"] == 4 * model.NX * family_b.C.NY
+        assert radius >= 0
+        assert np.isfinite(float(radius))
+        assert float(radius) < 1e-7
+        for z in ((-1.0, -1.0), (0.0, 0.0), (0.37, -0.61), (1.0, 1.0)):
+            difference = abs(
+                ffd_sos.evaluate_poly(enclosed_g, z)
+                - ffd_sos.evaluate_poly(float_g, z)
+            )
+            assert difference <= float(radius) + 1e-7
