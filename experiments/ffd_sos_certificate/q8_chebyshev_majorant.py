@@ -1,6 +1,7 @@
 """Rigorous rational-interval Chebyshev reciprocal majorants for Q8 polynomials."""
 from fractions import Fraction as F
 from math import isqrt
+from itertools import product
 from q8_exact_quadrature import Q15, enclose_q15
 
 
@@ -77,7 +78,7 @@ def _affine_slab_vertices(coefficients, slab_lower, slab_upper):
         raise ValueError("invalid affine slab")
     vertices = set()
     # Cube vertices.
-    for signs in __import__("itertools").product((-1, 1), repeat=dim):
+    for signs in product((-1, 1), repeat=dim):
         value = sum((c*y for c, y in zip(coefficients, signs)), F(0))
         if lower <= value <= upper:
             vertices.add(tuple(F(y) for y in signs))
@@ -108,7 +109,12 @@ def affine_theta_bound(t_poly, decimal_places=24, slab=None):
     at a vertex. Vertices are enumerated exactly; coefficient intervals are
     evaluated at each vertex and the largest absolute endpoint is returned.
     """
-    dimension = len(next(iter(t_poly)))
+    if t_poly:
+        dimension = len(next(iter(t_poly)))
+    elif slab is not None:
+        dimension = len(slab[0])
+    else:
+        raise ValueError("dimension is required for an empty affine polynomial")
     for alpha in t_poly:
         if len(alpha) != dimension or sum(alpha) > 1:
             raise ValueError("t must be affine")
