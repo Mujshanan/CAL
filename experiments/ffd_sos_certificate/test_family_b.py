@@ -82,3 +82,21 @@ def test_taylor_vector_coefficients_satisfy_truncated_recurrence():
     assert basis == ffd_sos.monomials_u(2)
     assert Y.shape == (len(basis), len(model.p))
     assert residual < 1e-9
+
+
+def test_sobol_vector_fit_is_deterministic_and_well_shaped():
+    family_b.C.NY = 2
+    model = family_b.PropF(2, (1.5, 0.3), "camber+thick")
+    _, theta = model.build(order=3)
+    assert theta < 1
+    basis1, Y1, error1 = family_b.sobol_vector(
+        model, degree=1, sample_power=5, validation_power=4, seed=17
+    )
+    basis2, Y2, error2 = family_b.sobol_vector(
+        model, degree=1, sample_power=5, validation_power=4, seed=17
+    )
+    assert basis1 == ffd_sos.monomials_u(1)
+    assert Y1.shape == (len(basis1), len(model.p))
+    assert np.isfinite(error1) and np.isfinite(error2)
+    assert np.allclose(Y1, Y2, rtol=1e-12, atol=1e-12)
+    assert abs(error1 - error2) < 1e-12
