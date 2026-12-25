@@ -111,8 +111,12 @@ def _dot_jacobian(nx, ny, m, amplitude, element_x, element_y, xi, eta):
 
 
 def quadrature_polynomial(nx, ny, m, amplitude, element_x, element_y,
-                          xi, eta):
-    """Return exact determinant, W=det(J)B, and N=W^T D W polynomials."""
+                          xi, eta, build_numerator=True):
+    """Return exact det(J), W=det(J)B, and optionally N=W^T D W.
+
+    Set build_numerator=False when contracting a fixed trial field; this avoids
+    constructing the 16x16 polynomial matrix only to contract it immediately.
+    """
     J, dshape = _dot_jacobian(nx, ny, m, amplitude, element_x, element_y,
                               xi, eta)
     det = _sub(_mul(J[0][0], J[1][1]), _mul(J[0][1], J[1][0]))
@@ -133,6 +137,9 @@ def quadrature_polynomial(nx, ny, m, amplitude, element_x, element_y,
         W[1][2*a+1] = Fgrad[1][a]
         W[2][2*a] = Fgrad[1][a]
         W[2][2*a+1] = Fgrad[0][a]
+
+    if not build_numerator:
+        return det, W, None
 
     N = [[{} for _ in range(16)] for _ in range(16)]
     for i, j in product(range(16), repeat=2):
@@ -266,6 +273,62 @@ def contract_numerator_with_trial_field(N, field_exponents,
                 continue
             term = _mul(N[i][j], _mul(displacement[i], displacement[j]))
             energy = _add(energy, term)
+    return energy
+
+
+
+def contract_cofactor_with_trial_field(W, field_exponents,
+                                       field_coefficients,
+                                       local_free_dofs):
+    """Compute v^T W^T D W v as (Wv)^T D (Wv), without forming N.
+
+    This is algebraically identical to contract_numerator_with_trial_field,
+    but avoids constructing and multiplying all 256 entries of N.
+    """
+    if len(W) != 3 or any(len(row) != 16 for row in W):
+        raise ValueError("W must be a 3x16 polynomial matrix")
+    if len(local_free_dofs) != 16:
+        raise ValueError("local_free_dofs must contain 16 entries")
+    if len(field_exponents) != len(field_coefficients) or not field_exponents:
+        raise ValueError("invalid trial field dimensions")
+    dimension = len(field_exponents[0])
+    if any(len(alpha) != dimension for alpha in field_exponents):
+        raise ValueError("inconsistent trial exponent dimensions")
+    nfree = len(field_coefficients[0])
+    if any(len(row) != nfree for row in field_coefficients):
+        raise ValueError("inconsistent trial coefficient dimensions")
+    if any(index is not None and (index < 0 or index >= nfree)
+           for index in local_free_dofs):
+        raise ValueError("local free-DOF index outside trial coefficient matrix")
+
+    displacement = [{} for _ in range(16)]
+    for local_index, global_index in enumerate(local_free_dofs):
+        if global_index is None:
+            continue
+        poly = {}
+        for alpha, row in zip(field_exponents, field_coefficients):
+            value = F(row[global_index])
+            if value:
+                poly[tuple(alpha)] = Q15.coerce(value)
+        displacement[local_index] = poly
+
+    strain_numerator = []
+    for r in range(3):
+        component = {}
+        for i in range(16):
+            if W[r][i] and displacement[i]:
+                component = _add(component, _mul(W[r][i], displacement[i]))
+        strain_numerator.append(component)
+
+    energy = {}
+    for r in range(3):
+        for s in range(3):
+            if strain_numerator[r] and strain_numerator[s] and D_EXACT[r][s]:
+                energy = _add(
+                    energy,
+                    _scale(_mul(strain_numerator[r], strain_numerator[s]),
+                           D_EXACT[r][s])
+                )
     return energy
 
 
