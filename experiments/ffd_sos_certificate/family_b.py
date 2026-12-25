@@ -169,7 +169,8 @@ def taylor_vector(model, degree):
     Y = np.vstack([vectors[monomial] for monomial in basis])
     return basis, Y, residual
 
-def sobol_vector(model, degree, sample_power=7, validation_power=6, seed=20261225,\n                 fit_center=None, fit_scale=0.35):
+def sobol_vector(model, degree, sample_power=7, validation_power=6, seed=20261225,
+                 fit_center=None, fit_scale=0.35):
     """Fit K_s(z)^(-1)p by minimizing sampled stiffness-energy error.
 
     The normal equations minimize sum_j (u_m(z_j)-u*(z_j))^T
