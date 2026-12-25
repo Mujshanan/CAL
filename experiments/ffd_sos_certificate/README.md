@@ -979,3 +979,42 @@ Q4 compliance solve and measured subdivision baseline.
 The preflight is intentionally fail-closed on `theta >= 1` or a
 non-positive determinant lower bound. Its output status is
 `GEOMETRY_AND_THETA_PREFLIGHT_PASSED`, never a compliance certificate.
+
+
+## Tapered-beam Q4 compliance model (numerical candidate stage)
+
+The new tapered_beam_fe.py module assembles and solves the actual
+plane-stress Q4 cantilever problem for the multi-parameter tapered geometry.
+It uses the same 2x2 Gauss rule, plane-stress constitutive matrix, full left
+clamp, and unit downward load at the middle node of the right edge. The
+model reports compliance values at deterministic scrambled-Sobol feasible
+parameter points for 4, 6, or 8 local FFD controls and multiple mesh
+resolutions.
+
+Run:
+
+~~~bash
+python experiments/ffd_sos_certificate/tapered_beam_fe.py \
+  --meshes 4 8 16 --parameters 4 --sobol-power 6
+~~~
+
+The selected point is a numerical feasible candidate, not a certified
+minimizer. The compliance evaluations use floating-point assembly and
+linear solves. They do not supply a rigorous interval upper bound, a
+box-wide lower bound, a multivariate SOS certificate, or a subdivision
+comparison. The Q4 stiffness regression checks symmetry, positive
+definiteness, finite positive compliance, parameter dependence, and
+deterministic feasible-point selection. CI runs this stage alongside the
+geometry preflight.
+
+The research gate is therefore now split cleanly:
+1. geometry/reciprocal theorem: analytically established for the specified
+   vertical-column local-hat Q4 class;
+2. physical compliance model: implemented, with floating-point regression
+   tests;
+3. certified optimization gap and comparison with subdivision: still open.
+
+Do not label the tapered-beam result certified until interval coefficient
+enclosures, multivariate positivity/SOS (or a rigorous alternative),
+independent certificate verification, and a rigorous feasible-point
+compliance enclosure are implemented and pass.
