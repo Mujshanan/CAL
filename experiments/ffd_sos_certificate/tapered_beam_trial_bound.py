@@ -1,0 +1,351 @@
+"""Validated polynomial lower bound for tapered-beam FE compliance.
+
+The construction uses a rationalized fixed trial displacement and exact
+rational interval arithmetic around the algebraic 2x2 Gauss coordinates.
+It certifies a lower bound on the minimum compliance; a certified feasible
+upper bound is still required to report a relative gap.
+"""
+from __future__ import annotations
+
+import argparse
+from fractions import Fraction as F
+from itertools import product
+import numpy as np
+
+from bernstein_bounds import (
+    bernstein_upper_bound,
+    coefficient_l1_error_bound,
+    subdivided_bernstein_upper_bound,
+)
+from tapered_beam_fe import TaperedBeamFE
+
+
+Interval = tuple[F, F]
+Exponent = tuple[int, ...]
+IPoly = dict[Exponent, Interval]
+
+
+def q(x):
+    return x if isinstance(x, F) else F(x)
+
+
+def iv(x) -> Interval:
+    x = q(x)
+    return x, x
+
+
+def iadd(x: Interval, y: Interval) -> Interval:
+    return x[0] + y[0], x[1] + y[1]
+
+
+def ineg(x: Interval) -> Interval:
+    return -x[1], -x[0]
+
+
+def isub(x: Interval, y: Interval) -> Interval:
+    return iadd(x, ineg(y))
+
+
+def imul(x: Interval, y: Interval) -> Interval:
+    values = (x[0]*y[0], x[0]*y[1], x[1]*y[0], x[1]*y[1])
+    return min(values), max(values)
+
+
+def idiv(x: Interval, y: Interval) -> Interval:
+    if y[0] <= 0 <= y[1]:
+        raise ZeroDivisionError("interval divisor contains zero")
+    reciprocal = (1/y[1], 1/y[0]) if y[0] > 0 else (1/y[1], 1/y[0])
+    return imul(x, reciprocal)
+
+
+def iabsmax(x: Interval) -> F:
+    return max(abs(x[0]), abs(x[1]))
+
+
+def ipoly_add(p: IPoly, r: IPoly) -> IPoly:
+    out = dict(p)
+    for alpha, value in r.items():
+        out[alpha] = iadd(out.get(alpha, iv(0)), value)
+    return {a: c for a, c in out.items() if c != (0, 0)}
+
+
+def ipoly_scale(p: IPoly, scalar: Interval) -> IPoly:
+    return {a: imul(c, scalar) for a, c in p.items()}
+
+
+def ipoly_mul(p: IPoly, r: IPoly, dim: int) -> IPoly:
+    out: IPoly = {}
+    for a, x in p.items():
+        for b, y in r.items():
+            beta = tuple(a[i] + b[i] for i in range(dim))
+            out[beta] = iadd(out.get(beta, iv(0)), imul(x, y))
+    return {a: c for a, c in out.items() if c != (0, 0)}
+
+
+def ipoly_constant(value: Interval, dim: int) -> IPoly:
+    return {tuple(0 for _ in range(dim)): value}
+
+
+def ipoly_power(p: IPoly, exponent: int, dim: int) -> IPoly:
+    result = ipoly_constant(iv(1), dim)
+    base = p
+    n = exponent
+    while n:
+        if n & 1:
+            result = ipoly_mul(result, base, dim)
+        n >>= 1
+        if n:
+            base = ipoly_mul(base, base, dim)
+    return result
+
+
+def interval_gauss_root() -> Interval:
+    # Exact rational enclosure of 1/sqrt(3), verified by squaring.
+    lo = F(5773502691896257645, 10**19)
+    hi = F(5773502691896257646, 10**19)
+    assert 3*lo*lo < 1 < 3*hi*hi
+    return lo, hi
+
+
+def shape_derivatives_interval(xi: Interval, eta: Interval):
+    one = iv(1)
+    quarter = iv(F(1, 4))
+    one_minus_eta = isub(one, eta)
+    one_plus_eta = iadd(one, eta)
+    one_minus_xi = isub(one, xi)
+    one_plus_xi = iadd(one, xi)
+    dxi = [
+        ineg(imul(quarter, one_minus_eta)),
+        imul(quarter, one_minus_eta),
+        imul(quarter, one_plus_eta),
+        ineg(imul(quarter, one_plus_eta)),
+    ]
+    deta = [
+        ineg(imul(quarter, one_minus_xi)),
+        ineg(imul(quarter, one_plus_xi)),
+        imul(quarter, one_plus_xi),
+        imul(quarter, one_minus_xi),
+    ]
+    return dxi, deta
+
+
+def node_height_coefficients(nx: int, m: int, column: int, eta_node: F):
+    t = F(column, nx)
+    h0 = F(7, 5) - F(3, 5)*t
+    spacing = F(1, m+1)
+    coefficients = [eta_node*h0]
+    for k in range(m):
+        center = F(k+1, m+1)
+        phi = max(F(0), 1-abs(t-center)/spacing)
+        coefficients.append(eta_node*h0*F(1, 5)*phi)
+    return coefficients
+
+
+def interval_polynomial_center_radius(poly: IPoly):
+    centers = {}
+    radii = {}
+    for alpha, (lo, hi) in poly.items():
+        center = (lo+hi)/2
+        radius = (hi-lo)/2
+        if center:
+            centers[alpha] = center
+        if radius:
+            radii[alpha] = radius
+    return centers, radii
+
+
+def build_trial_energy_majorant(model: TaperedBeamFE, trial, order: int):
+    if order < 1:
+        raise ValueError("order must be positive")
+    nx, ny, m = model.nx, model.ny, model.m
+    dim = m
+    zero = tuple(0 for _ in range(dim))
+    global_trial = [F(0) for _ in range(model.ndof)]
+    for dof, value in zip(model.free, trial):
+        global_trial[int(dof)] = q(value)
+
+    gauss_root = interval_gauss_root()
+    gauss = [(-1, -1), (-1, 1), (1, -1), (1, 1)]
+    D = (
+        (F(100, 91), F(30, 91), F(0)),
+        (F(30, 91), F(100, 91), F(0)),
+        (F(0), F(0), F(35, 91)),
+    )
+    total: IPoly = {}
+    theta_max = F(0)
+    nq = 0
+
+    for i in range(nx):
+        a = F(4, nx)
+        for j in range(ny):
+            nodes = (
+                i*(ny+1)+j,
+                (i+1)*(ny+1)+j,
+                (i+1)*(ny+1)+j+1,
+                i*(ny+1)+j+1,
+            )
+            node_columns = (i, i+1, i+1, i)
+            node_etas = (
+                F(j, ny)-F(1, 2),
+                F(j, ny)-F(1, 2),
+                F(j+1, ny)-F(1, 2),
+                F(j+1, ny)-F(1, 2),
+            )
+            y_coeffs = [
+                node_height_coefficients(nx, m, col, eta_node)
+                for col, eta_node in zip(node_columns, node_etas)
+            ]
+            local_trial = []
+            for node in nodes:
+                local_trial.extend((global_trial[2*node], global_trial[2*node+1]))
+
+            for sx, sy in gauss:
+                xi = (gauss_root[0]*sx, gauss_root[1]*sx)
+                eta = (gauss_root[0]*sy, gauss_root[1]*sy)
+                dxi, deta = shape_derivatives_interval(xi, eta)
+
+                # h(z) = dy/deta and b(z) = dy/dxi, both affine in z.
+                h_coeff = []
+                b_coeff = []
+                for k in range(m+1):
+                    h_value = iv(0)
+                    b_value = iv(0)
+                    for n in range(4):
+                        h_value = iadd(h_value, imul(deta[n], iv(y_coeffs[n][k])))
+                        b_value = iadd(b_value, imul(dxi[n], iv(y_coeffs[n][k])))
+                    h_coeff.append(h_value)
+                    b_coeff.append(b_value)
+                h0 = h_coeff[0]
+                if h0[0] <= 0:
+                    raise ArithmeticError("Gauss-point reference height is not positive")
+                theta = sum((iabsmax(h_coeff[k+1])/h0[0] for k in range(m)), F(0))
+                if theta >= 1:
+                    raise ArithmeticError(f"reciprocal majorant fails: theta={theta}")
+                theta_max = max(theta_max, theta)
+
+                # Reference derivatives of the fixed trial displacement.
+                ux_xi = iv(0); ux_eta = iv(0)
+                uy_xi = iv(0); uy_eta = iv(0)
+                for n in range(4):
+                    ux = local_trial[2*n]
+                    uy = local_trial[2*n+1]
+                    ux_xi = iadd(ux_xi, imul(dxi[n], iv(ux)))
+                    ux_eta = iadd(ux_eta, imul(deta[n], iv(ux)))
+                    uy_xi = iadd(uy_xi, imul(dxi[n], iv(uy)))
+                    uy_eta = iadd(uy_eta, imul(deta[n], iv(uy)))
+
+                h_poly = {zero: h0}
+                b_poly = {zero: b_coeff[0]}
+                for k in range(m):
+                    exponent = tuple(1 if t == k else 0 for t in range(m))
+                    h_poly[exponent] = h_coeff[k+1]
+                    b_poly[exponent] = b_coeff[k+1]
+
+                w0 = ipoly_add(
+                    ipoly_scale(h_poly, ux_xi),
+                    ipoly_scale(b_poly, ineg(ux_eta)),
+                )
+                w1 = ipoly_constant(imul(iv(a), uy_eta), dim)
+                w2 = ipoly_add(
+                    ipoly_add(ipoly_constant(imul(iv(a), ux_eta), dim),
+                              ipoly_scale(h_poly, uy_xi)),
+                    ipoly_scale(b_poly, ineg(uy_eta)),
+                )
+                W = (w0, w1, w2)
+
+                numerator: IPoly = {}
+                for r in range(3):
+                    for c in range(3):
+                        if D[r][c]:
+                            term = ipoly_scale(
+                                ipoly_mul(W[r], W[c], dim), iv(D[r][c])
+                            )
+                            numerator = ipoly_add(numerator, term)
+
+                # t(z) = (h(z)-h(0))/h(0).
+                inv_h0 = idiv(iv(1), h0)
+                t_poly: IPoly = {}
+                for k in range(m):
+                    exponent = tuple(1 if t == k else 0 for t in range(m))
+                    t_poly[exponent] = imul(h_coeff[k+1], inv_h0)
+
+                # P_s(t) = sum_{k=0}^{s-1}(-t)^k + theta^s/(1-theta).
+                reciprocal: IPoly = ipoly_constant(
+                    iv(1 + theta**order/(1-theta)), dim
+                )
+                for k in range(1, order):
+                    power = ipoly_power(t_poly, k, dim)
+                    if k % 2:
+                        power = ipoly_scale(power, iv(-1))
+                    reciprocal = ipoly_add(reciprocal, power)
+
+                contribution = ipoly_mul(numerator, reciprocal, dim)
+                contribution = ipoly_scale(
+                    contribution, idiv(iv(1), imul(iv(a), h0))
+                )
+                total = ipoly_add(total, contribution)
+                nq += 1
+
+    return total, theta_max, nq
+
+
+def rational_trial_from_reference(model: TaperedBeamFE, decimals: int = 10):
+    # The floating solve only selects a trial vector. Rational rounding makes
+    # the subsequent variational inequality exact for that fixed vector.
+    u = np.linalg.solve(model.stiffness(np.zeros(model.m)), model.load)
+    scale = 10**decimals
+    return tuple(F(int(round(float(x)*scale)), scale) for x in u)
+
+
+def certify_compliance_lower_bound(nx=2, ny=2, m=1, order=3, decimals=10,
+                                   depth=0):
+    model = TaperedBeamFE(nx=nx, ny=ny, m=m)
+    trial = rational_trial_from_reference(model, decimals)
+    polynomial, theta, nq = build_trial_energy_majorant(model, trial, order)
+    center, radii = interval_polynomial_center_radius(polynomial)
+    box = tuple((F(-1), F(1)) for _ in range(m))
+    coefficient_error = coefficient_l1_error_bound(radii, box)
+    if depth:
+        upper_result = subdivided_bernstein_upper_bound(
+            center, box, target=F(10**30), max_depth=depth,
+            coefficient_error=coefficient_error,
+        )
+        energy_upper = upper_result.upper_bound
+    else:
+        energy_upper = bernstein_upper_bound(center, box, coefficient_error)
+    load_work = sum((q(f)*v for f, v in zip(model.load, trial)), F(0))
+    compliance_lower = 2*load_work-energy_upper
+    return {
+        "compliance_lower": compliance_lower,
+        "trial_load_work": load_work,
+        "trial_energy_upper": energy_upper,
+        "coefficient_error": coefficient_error,
+        "theta_max": theta,
+        "quadrature_points": nq,
+        "polynomial_terms": len(center),
+        "order": order,
+        "trial": trial,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--nx", type=int, default=2)
+    parser.add_argument("--ny", type=int, default=2)
+    parser.add_argument("--parameters", type=int, default=1)
+    parser.add_argument("--order", type=int, default=3)
+    parser.add_argument("--decimals", type=int, default=10)
+    args = parser.parse_args()
+    result = certify_compliance_lower_bound(
+        args.nx, args.ny, args.parameters, args.order, args.decimals
+    )
+    print("VALIDATED_VARIATIONAL_COMPLIANCE_LOWER_BOUND")
+    for key in ("compliance_lower", "trial_load_work", "trial_energy_upper",
+                "coefficient_error", "theta_max", "quadrature_points",
+                "polynomial_terms", "order"):
+        print(f"{key}={result[key]}")
+    print("FEASIBLE_UPPER_BOUND=NOT_COMPUTED; CERTIFIED_RELATIVE_GAP=NOT_CLAIMED")
+
+
+if __name__ == "__main__":
+    main()
