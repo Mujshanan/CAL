@@ -143,25 +143,36 @@ def model_q8_derivatives(xi, eta):
 
 
 def project_feasible(model, y):
-    """Project numerical optimizer probes onto the box intersected with slab."""
-    y = np.clip(np.asarray(y, dtype=float), -1.0, 1.0)
+    """Euclidean projection onto the box intersected with the affine slab."""
+    from scipy.optimize import LinearConstraint
+
+    target = np.asarray(y, dtype=float)
+    d = model.m - 1
     coeffs, lower, upper = model.feasible_affine_slab()
     a = np.asarray([float(v) for v in coeffs])
     lower, upper = float(lower), float(upper)
-    # Cyclic projection is sufficient for this single affine slab plus box.
-    for _ in range(20):
-        value = float(a @ y)
-        if lower <= value <= upper:
-            break
-        target = lower if value < lower else upper
-        denom = float(a @ a)
-        if denom == 0:
-            break
-        y = np.clip(y + ((target-value)/denom)*a, -1.0, 1.0)
-    if not model.feasible(y):
-        raise ValueError("could not project optimizer probe onto feasible slab")
-    return y
-
+    result = minimize(
+        lambda x: 0.5 * float((x-target) @ (x-target)),
+        x0=np.zeros(d),
+        jac=lambda x: x-target,
+        method="SLSQP",
+        bounds=[(-1.0, 1.0)]*d,
+        constraints=[LinearConstraint(a.reshape(1, -1), lower, upper)],
+        options={"maxiter": 200, "ftol": 1e-12},
+    )
+    candidate = np.clip(result.x, -1.0, 1.0)
+    affine_value = float(a @ candidate)
+    if (not result.success and
+        (affine_value < lower-1e-9 or affine_value > upper+1e-9)):
+        raise ValueError(f"box-slab projection failed: {result.message}")
+    if affine_value < lower:
+        candidate = candidate + ((lower-affine_value)/float(a@a))*a
+    elif affine_value > upper:
+        candidate = candidate + ((upper-affine_value)/float(a@a))*a
+    candidate = np.clip(candidate, -1.0, 1.0)
+    if not model.feasible(candidate):
+        raise ValueError("projected optimizer probe is not feasible")
+    return candidate
 
 def slab_corners(model):
     """Vertices of [-1,1]^d intersected with the exact affine slab, numerically."""
