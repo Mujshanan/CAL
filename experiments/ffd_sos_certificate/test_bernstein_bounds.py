@@ -8,6 +8,7 @@ from bernstein_bounds import (
     coefficient_l1_error_bound,
     power_to_bernstein,
     subdivided_bernstein_bound,
+    subdivided_bernstein_upper_bound,
 )
 
 
@@ -75,3 +76,17 @@ def test_bernstein_upper_bound_and_coefficient_error():
     # p is 2 + 3x + x^2; Bernstein upper bound on [-1,2] is 12.
     assert bernstein_upper_bound(p, box) == F(12)
     assert bernstein_upper_bound(p, box, F(1, 100)) == F(1201, 100)
+
+
+
+def test_subdivision_tightens_global_upper_bound():
+    # x(1-x) has maximum 1/4; its unsplit degree-2 Bernstein upper
+    # coefficient on [0,1] is 1/2.
+    p = {(1,): F(1), (2,): F(-1)}
+    assert bernstein_upper_bound(p, ((F(0), F(1)),)) == F(1, 2)
+    result = subdivided_bernstein_upper_bound(
+        p, ((F(0), F(1)),), target=F(1, 4), max_depth=1
+    )
+    assert result.certified
+    assert result.upper_bound == F(1, 4)
+    assert len(result.leaves) == 2
