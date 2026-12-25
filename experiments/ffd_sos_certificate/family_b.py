@@ -65,29 +65,49 @@ class Prob:
         """
         if order < 1:
             raise ValueError("order must be >= 1")
-        V = np.array([[z[0]**a*z[1]**b for a,b in BASIS2] for z in NODES2], float)
-        Vi = np.linalg.inv(V)
-        Q = [s.quad(s.b*np.array(z, float)) for z in NODES2]
+        # Build N(z)=(d(z)B(z)).T D (d(z)B(z)) directly.
+        # For these geometry families dB is affine in z, so three evaluations
+        # determine its two directional coefficients without six-point
+        # interpolation of the quadratic numerator.
+        Q0 = s.quad(np.zeros(2), include_factor=True)
+        Qx = s.quad(s.b*np.array([1.0, 0.0]), include_factor=True)
+        Qy = s.quad(s.b*np.array([0.0, 1.0]), include_factor=True)
         rng = np.random.default_rng(0)
         Kc, theta = {}, 0.0
         for qi in range(len(s.ELQ)):
-            dof = Q[0][qi][0]
-            Ns = [Q[k][qi][1]*Q[k][qi][2] for k in range(6)]
-            ds = np.array([Q[k][qi][2] for k in range(6)])
-            Nc = [sum(Vi[a,k]*Ns[k] for k in range(6)) for a in range(6)]
-            dc = Vi @ ds
-            assert dc[0] > 0, "d0 <= 0"
-            assert abs(dc[3])+abs(dc[4])+abs(dc[5]) <= 1e-9*abs(dc[0]), "det not affine"
-            alpha = dc[1:3]/dc[0]
+            dof = Q0[qi][0]
+            d0 = float(Q0[qi][2])
+            assert d0 > 0, "d0 <= 0"
+            dx, dy = float(Qx[qi][2]), float(Qy[qi][2])
+            # All implemented families have determinant independent of z0
+            # and affine in z1. Check the first structural identity.
+            assert abs(dx-d0) <= 1e-11*max(1.0, abs(d0)), "det depends on z0"
+            alpha = np.array([0.0, (dy-d0)/d0])
             th_q = float(np.abs(alpha).sum())
             theta = max(theta, th_q)
+
+            F0 = Q0[qi][3]
+            F1 = Qx[qi][3] - F0
+            F2 = Qy[qi][3] - F0
+            Ncoeff = {
+                (0,0): F0.T @ D @ F0,
+                (1,0): F0.T @ D @ F1 + F1.T @ D @ F0,
+                (0,1): F0.T @ D @ F2 + F2.T @ D @ F0,
+                (2,0): F1.T @ D @ F1,
+                (1,1): F1.T @ D @ F2 + F2.T @ D @ F1,
+                (0,2): F2.T @ D @ F2,
+            }
+
             if th_q >= 1:
                 continue
-            for z in rng.uniform(-1, 1, (4,2)):          # numerator identity
-                Nint = sum(Nc[a]*z[0]**BASIS2[a][0]*z[1]**BASIS2[a][1] for a in range(6))
+            for z in rng.uniform(-1, 1, (4,2)):
+                factor = F0 + z[0]*F1 + z[1]*F2
+                Ndirect = factor.T @ D @ factor
                 _, kq, dq = s.quad(s.b*z)[qi]
-                assert np.abs(Nint-kq*dq).max() <= 1e-8*max(1.0, np.abs(kq*dq).max()), \
-                    "numerator not quadratic"
+                assert np.abs(Ndirect-kq*dq).max() <= 1e-8*max(
+                    1.0, np.abs(kq*dq).max()
+                ), "direct dB numerator identity failed"
+
             series = {(0,0): th_q**order/(1-th_q)}
             term = {(0,0): 1.0}
             for _ in range(order):
@@ -98,11 +118,11 @@ class Prob:
                     nxt[(a+1,b)] = nxt.get((a+1,b), 0.0) - c*alpha[0]
                     nxt[(a,b+1)] = nxt.get((a,b+1), 0.0) - c*alpha[1]
                 term = nxt
-            for a, Na in enumerate(Nc):
+            for (na, nb), Na in Ncoeff.items():
                 for (c1,c2), pc in series.items():
-                    m = (BASIS2[a][0]+c1, BASIS2[a][1]+c2)
+                    m = (na+c1, nb+c2)
                     Kc.setdefault(m, np.zeros((s.NDOF, s.NDOF)))
-                    Kc[m][np.ix_(dof,dof)] += Na*pc/dc[0]
+                    Kc[m][np.ix_(dof,dof)] += Na*pc/d0
         s.theta = theta
         if theta >= 1:
             s.Kc = None
@@ -126,7 +146,7 @@ class Prob:
 
 class PropF(Prob):
     def __init__(s,NX,b,fam): super().__init__(NX,b); s.fam=FAM[fam]
-    def quad(s,mu):
+    def quad(s,mu, include_factor=False):
         NX=s.NX; X=np.zeros((s.NDOF//2,2))
         for i in range(NX+1):
             t=i/NX
@@ -137,7 +157,10 @@ class PropF(Prob):
             dN=.25*np.array([[-(1-et),1-et,1+et,-(1+et)],[-(1-xi),-(1+xi),1+xi,1-xi]])
             J=dN@X[n]; d=np.linalg.det(J); assert d>0,"inverted"
             G=np.linalg.solve(J,dN); B=np.zeros((3,8)); B[0,0::2]=G[0];B[1,1::2]=G[1];B[2,0::2]=G[1];B[2,1::2]=G[0]
-            out.append((dof,B.T@D@B*d,d))
+            item=(dof,B.T@D@B*d,d)
+            if include_factor:
+                item = item + (d*B,)
+            out.append(item)
         return out
 
 
