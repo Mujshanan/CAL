@@ -162,3 +162,60 @@ def test_interval_polynomial_coefficients_enclose_family_b_g():
                 - ffd_sos.evaluate_poly(float_g, z)
             )
             assert difference <= float(radius) + 1e-7
+
+
+
+def test_camber_thick_determinant_and_scaled_strain_matrix_are_affine():
+    """Regression-check the analytic d(z) and F(z)=det(J) B(z) identities.
+
+    This is a floating-point implementation test, not the proof of the
+    identities or a replacement for interval coefficient enclosure.
+    """
+    family_b.C.NY = 2
+    model = family_b.PropF(4, (1.5, 0.3), "camber+thick")
+    q0 = model.quad(np.zeros(2), include_factor=True)
+    qx = model.quad(model.b * np.array([1.0, 0.0]), include_factor=True)
+    qy = model.quad(model.b * np.array([0.0, 1.0]), include_factor=True)
+    rng = np.random.default_rng(20261226)
+
+    for z in rng.uniform(-1.0, 1.0, size=(12, 2)):
+        data = model.quad(model.b * z, include_factor=True)
+        assert len(data) == len(q0)
+        for k, (dof, stiffness, det, scaled_B) in enumerate(data):
+            d_ref = q0[k][2]
+            alpha = (qy[k][2] - d_ref) / d_ref
+            expected_det = d_ref * (1.0 + alpha * z[1])
+            expected_F = (
+                q0[k][3]
+                + z[0] * (qx[k][3] - q0[k][3])
+                + z[1] * (qy[k][3] - q0[k][3])
+            )
+            scale = max(1.0, abs(det), np.max(np.abs(scaled_B)))
+            assert abs(det - expected_det) <= 2e-12 * scale
+            assert np.max(np.abs(scaled_B - expected_F)) <= 2e-12 * scale
+
+            numerator_from_stiffness = det * stiffness
+            numerator_from_factor = scaled_B.T @ family_b.D @ scaled_B
+            assert np.max(np.abs(
+                numerator_from_stiffness - numerator_from_factor
+            )) <= 5e-12 * max(
+                1.0, np.max(np.abs(numerator_from_factor))
+            )
+            eigmin = np.linalg.eigvalsh(
+                (numerator_from_factor + numerator_from_factor.T) / 2
+            ).min()
+            assert eigmin >= -2e-10 * max(
+                1.0, np.linalg.norm(numerator_from_factor, ord=2)
+            )
+
+
+def test_camber_thick_determinant_is_independent_of_camber_parameter():
+    """Check z0-independence at fixed z1 for every quadrature point."""
+    family_b.C.NY = 2
+    model = family_b.PropF(4, (1.5, 0.3), "camber+thick")
+    for z1 in np.linspace(-1.0, 1.0, 7):
+        reference = model.quad(model.b * np.array([0.0, z1]))
+        for z0 in (-1.0, -0.37, 0.41, 1.0):
+            shifted = model.quad(model.b * np.array([z0, z1]))
+            for (_, _, d0), (_, _, d1) in zip(reference, shifted):
+                assert abs(d1 - d0) <= 2e-12 * max(1.0, abs(d0))
