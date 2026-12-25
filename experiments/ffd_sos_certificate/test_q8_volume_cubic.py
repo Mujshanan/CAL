@@ -28,8 +28,9 @@ def test_volume_nullspace_map_satisfies_equality_exactly():
 
 
 def test_cubic_basis_has_expected_term_count():
-    assert len(total_degree_exponents(3, 3)) == 20
-    assert len(total_degree_exponents(7, 3)) == 120
+    assert len(total_degree_exponents(3, 3)) == 20  # m=4, d=3
+    assert len(total_degree_exponents(5, 3)) == 56  # m=6, d=5
+    assert len(total_degree_exponents(7, 3)) == 120  # m=8, d=7
 
 
 def test_q8_model_has_positive_compliance_on_volume_surface():
