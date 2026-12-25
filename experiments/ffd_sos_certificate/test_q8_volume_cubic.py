@@ -64,7 +64,7 @@ def test_model_exposes_exact_feasible_affine_slab():
 def test_q8_quadrature_support_and_degree_profile_m4():
     model = Q8TaperedBeamFE(nx=5, ny=1, m=4, amplitude=0.30)
     profile = model.quadrature_degree_support_profile(reciprocal_order=5)
-    assert len(profile) == model.nx * 9
+    assert len(profile) == model.nx * model.ny * 9
     first = [item for item in profile if item["element_x"] == 0]
     middle = [item for item in profile if item["element_x"] == 2]
     last_support = [item for item in profile if item["element_x"] == 4]
