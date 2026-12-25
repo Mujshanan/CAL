@@ -64,3 +64,8 @@ def test_elementwise_remainder_majorant_on_diagnostic_grid():
         for y in np.linspace(-1, 1, 5):
             delta = model.Ks((x, y)) - model.exact_stiffness((x, y))
             assert np.linalg.eigvalsh((delta + delta.T) / 2).min() >= -1e-8
+
+
+def test_constant_and_linear_vector_bases():
+    assert ffd.monomials_u(0) == [(0, 0)]
+    assert ffd.monomials_u(1) == [(0, 0), (0, 1), (1, 0)]
