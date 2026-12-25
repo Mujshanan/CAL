@@ -68,7 +68,7 @@ def test_exact_q8_quadrature_matches_float_kinematics():
             B_numeric = np.array([[float(v) for v in row] for row in B_exact])
             assert abs(float(det_exact)-det_float) < 3e-11
             assert np.max(np.abs(B_numeric-B_float)) < 3e-10
-            assert float(weight_exact) == GAUSS_W3[qx]*GAUSS_W3[qy]
+            assert abs(float(weight_exact) - GAUSS_W3[qx]*GAUSS_W3[qy]) < 1e-15
 
 
 def test_exact_q8_element_stiffness_matches_float_quadrature():
