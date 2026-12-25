@@ -321,14 +321,27 @@ def certify_compliance_lower_bound(nx=2, ny=2, m=1, order=3, decimals=10,
         energy_upper = initial_upper
     load_work = sum((q(f)*v for f, v in zip(model.load, trial)), F(0))
     compliance_lower = 2*load_work-energy_upper
+    feasible_upper = certified_compliance_upper_at_zero(model, trial)
+    compliance_upper = feasible_upper["compliance_upper"]
+    if compliance_lower > compliance_upper:
+        raise ArithmeticError("global lower bound exceeds certified feasible upper bound")
+    relative_gap = (
+        (compliance_upper-compliance_lower)/compliance_lower
+        if compliance_lower > 0 else None
+    )
     return {
         "compliance_lower": compliance_lower,
+        "compliance_upper": compliance_upper,
+        "relative_gap_over_lower": relative_gap,
         "trial_load_work": load_work,
         "trial_energy_upper": energy_upper,
         "coefficient_error": coefficient_error,
         "theta_max": theta,
         "quadrature_points": nq,
         "polynomial_terms": len(center),
+        "inverse_residual_norm_upper": feasible_upper["inverse_residual_norm_upper"],
+        "inverse_norm_upper": feasible_upper["inverse_norm_upper"],
+        "residual_norm_sq_upper": feasible_upper["residual_norm_sq_upper"],
         "order": order,
         "trial": trial,
     }
@@ -347,11 +360,13 @@ def main():
         args.nx, args.ny, args.parameters, args.order, args.decimals, args.depth
     )
     print("VALIDATED_VARIATIONAL_COMPLIANCE_LOWER_BOUND")
-    for key in ("compliance_lower", "trial_load_work", "trial_energy_upper",
+    for key in ("compliance_lower", "compliance_upper",
+                "relative_gap_over_lower", "trial_load_work", "trial_energy_upper",
                 "coefficient_error", "theta_max", "quadrature_points",
-                "polynomial_terms", "order"):
+                "polynomial_terms", "inverse_residual_norm_upper",
+                "inverse_norm_upper", "residual_norm_sq_upper", "order"):
         print(f"{key}={result[key]}")
-    print("FEASIBLE_UPPER_BOUND=NOT_COMPUTED; CERTIFIED_RELATIVE_GAP=NOT_CLAIMED")
+    print("BOUNDS_ARE_EXACT_RATIONAL_CERTIFICATES; GAP_IS_REPORTED_ONLY_IF_LOWER_POSITIVE")
 
 
 if __name__ == "__main__":
