@@ -108,7 +108,7 @@ fitting.
 Run configuration: `camber+thick`, `B=(1.5,0.3)`, reciprocal order 3,
 degree-1 polynomial vector, CLARABEL settings inherited from
 `ffd_sos.py`, and a 41x41 grid for the compliance candidate upper value.
-The same grid is used to sample `g) for the diagnostic split.
+The same grid is used to sample `g` for the diagnostic split.
 
 | Mesh | `theta` | Grid UB candidate | Argmin z | SOS lower estimate | Candidate gap |
 |---:|---:|---:|---:|---:|---:|
@@ -146,27 +146,25 @@ and the complete workflow passed in CI run
 The h-refinement run validates the reconstructed Family B contract against
 the supplied baseline and provides a first degree-1 SOS diagnostic. It does
 not validate the historical `Prob` implementation or establish exact SOS
-certificates. Before the `m)-sweep, replace grid-based vector selection with
+certificates. Before the `m`-sweep, replace grid-based vector selection with
 a reproducible Taylor or Sobol vector construction, retain the same
 Jacobian-weighted mechanics, and report a certified/numerical gap split
 without calling sampled extrema global bounds.
 
 
-### Sobol vector (m)-sweep (energy-weighted fit)
+### Sobol vector m-sweep (energy-weighted fit)
 
-The Taylor expansion about (z=0) was rejected as a useful global trial vector:
-for (m=0,ldots,3), it produced very negative SOS lower estimates on all
+The Taylor expansion about `z=0` was rejected as a useful global trial vector:
+for `m=0,...,3`, it produced very negative SOS lower estimates on all
 three meshes despite Taylor recurrence residuals around 1e-13. This is a
 failure of global approximation quality, not of the coefficient recurrence.
 
 The replacement uses deterministic scrambled Sobol points (128 fit points,
-64 independent validation points, seed 20261225). For each degree (m), the
-polynomial vector minimizes the sampled stiffness-energy error
-[
-  sum_j (u_m(z_j)-K_s(z_j)^{-1}p)^T
-          K_s(z_j)(u_m(z_j)-K_s(z_j)^{-1}p).
-]
-The normal equations use (K_s(z_j)u_*(z_j)=p), so the fit does not require
+64 independent validation points, seed 20261225). For each degree `m`, the polynomial vector minimizes the sampled stiffness-energy error:
+
+`sum_j (u_m(z_j)-K_s(z_j)^(-1)p)^T K_s(z_j)(u_m(z_j)-K_s(z_j)^(-1)p)`.
+
+The normal equations use `K_s(z_j)u_*(z_j)=p`, so the fit does not require
 forming the exact inverse solution at the training points. The resulting
 polynomial remains only a trial vector; SOS is still responsible for the
 lower-bound construction.
@@ -177,11 +175,11 @@ lower-bound construction.
 | 8x2 | -0.9989 (100.58%) | 132.3811 (23.14%) | 169.3472 (1.68%) | 169.0454 (1.86%) |
 | 16x2 | -0.7024 (100.38%) | 113.6141 (37.94%) | 179.4396 (1.99%) | 180.0787 (1.64%) |
 
-For (m=3), validation relative energy errors were 5.255%, 4.499%, and
-6.181% for 4x2, 8x2, and 16x2. The (m=2) lower estimate is slightly better
-than (m=3) on 8x2, so the degree sweep is not monotonically improving on
+For `m=3`, validation relative energy errors were 5.255%, 4.499%, and
+6.181% for 4x2, 8x2, and 16x2. The `m=2` lower estimate is slightly better
+than `m=3` on 8x2, so the degree sweep is not monotonically improving on
 every mesh. Compared with the degree-1 grid-SDP vector from the preceding
-section, the Sobol (m=3) lower estimates are slightly weaker on all three
+section, the Sobol `m=3` lower estimates are slightly weaker on all three
 meshes. Sobol is therefore a reproducible non-grid alternative, not yet a
 performance improvement over the grid-SDP selector.
 
@@ -191,9 +189,9 @@ again suggests that vector approximation, not the SOS relaxation, is the
 dominant numerical limitation. The split is diagnostic only because neither
 grid extremum is a certified global extremum.
 
-All (m=3) SOS statuses were `optimal`, and coefficient identity residuals
+All `m=3` SOS statuses were `optimal`, and coefficient identity residuals
 were between 5.68e-14 and 8.53e-14. Minimum Gram eigenvalues were
 -5.80e-8, -3.05e-7, and -3.14e-8. The numerical SDP outputs are not exact
-PSD certificates. The full test, h-refinement, Sobol (m)-sweep, and FFD
+PSD certificates. The full test, h-refinement, Sobol `m`-sweep, and FFD
 smoke workflow passed in CI run
 [51808825967](https://github.com/Mujshanan/CAL/actions/runs/51808825967).
