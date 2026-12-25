@@ -395,7 +395,8 @@ def run_experiment(nx,ny=2,box=(0.2,0.1),order=6,degree=2,
     return {
         "nx":nx,"ny":ny,"theta":theta,"grid_upper_candidate":upper,
         "sos_lower":lower,"relative_gap":gap,"grid_g_min":grid_gmin,
-        "gram_min_eigenvalues":psd_eigs,"identity_residual":identity_residual,\n        "majorant_grid_min_eigenvalue":majorant_min,"bnb":bnb_results,
+        "gram_min_eigenvalues":psd_eigs,"identity_residual":identity_residual,
+        "majorant_grid_min_eigenvalue":majorant_min,"bnb":bnb_results,
         "status":"NUMERICAL_DIAGNOSTIC_ONLY",
     }
 
