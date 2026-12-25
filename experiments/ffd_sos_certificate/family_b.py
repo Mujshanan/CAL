@@ -270,7 +270,7 @@ def main():
                 print(f"    sampled gap split: UB-grid_min(g)={vector_part:.8g}; grid_min(g)-SOS={sos_part:.8g}; sum={vector_part+sos_part:.8g}")
                 print(f"    SOS identity residual={identity:.3e}; Gram min eigenvalue={gram_min:.3e}")
                 if taylor_residual is not None:
-                    metric = "Taylor recurrence residual" if method == "taylor" else "Sobol validation relative error"
+                    metric = "Taylor recurrence residual" if method == "taylor" else "Sobol validation relative energy error"
                     print(f"    {metric}={taylor_residual:.3e}")
 
 
