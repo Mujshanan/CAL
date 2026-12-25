@@ -34,6 +34,19 @@ The script uses CVXPY for polynomial-vector selection and the SOS SDP, plus SciP
 - BnB reports subdivision/cap status. A `CAP` result means the requested gap was not closed. Do not describe the output as a completed global certificate unless all numerical and mathematical obligations have been independently discharged.
 - Output status is deliberately `NUMERICAL_DIAGNOSTIC_ONLY`, never engineering PASS.
 
+## Constant-versus-polynomial vector diagnostic
+
+Pinned CLARABEL run, 2x2 mesh, reciprocal order 3, half-widths (0.2, 0.1), with BnB skipped:
+
+| Vector degree | SOS lower estimate | Grid candidate upper | Diagnostic gap | Gram dimensions |
+|---:|---:|---:|---:|---|
+| 0 (constant) | 77.9409535 | 83.0413273 | 6.14197% | 6, 3, 3, 1 |
+| 1 (affine) | 81.7425526 | 83.0413273 | 1.56401% | 10, 6, 6, 3 |
+
+Allowing an affine polynomial vector raises the numerical SOS lower estimate by about 3.80160 and reduces the observed grid-to-SOS gap by about 4.58 percentage points. This is evidence that vector selection is a material source of conservatism; a constant vector is inadequate for this benchmark. It does not establish that the remaining 1.56401% is solely an SOS-relaxation gap, because the grid value is only a candidate upper bound, not a rigorous global upper bound.
+
+Both SOS solutions report optimal under CLARABEL. The smallest Gram eigenvalues are approximately -1.47e-7 (degree 0) and -4.60e-8 (degree 1), within the current numerical acceptance tolerance but not exact PSD proofs. The coefficient-identity residuals are 1.90e-12 and 7.11e-15, respectively; the degree-2 numerator interpolation relative residual is 1.74e-16. These are numerical diagnostics, not exact certificates.
+
 ## Scope
 
 This code is an independent experimental scaffold based on the supplied prototype. It is not a reproduction of Li (2026), and it does not establish an engineering design certificate.
