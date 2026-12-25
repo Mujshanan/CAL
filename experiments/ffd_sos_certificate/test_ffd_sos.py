@@ -1,4 +1,5 @@
 import importlib.util
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -6,6 +7,7 @@ import numpy as np
 MODULE_PATH = Path(__file__).with_name("ffd_sos.py")
 SPEC = importlib.util.spec_from_file_location("ffd_sos", MODULE_PATH)
 ffd = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = ffd
 SPEC.loader.exec_module(ffd)
 
 
