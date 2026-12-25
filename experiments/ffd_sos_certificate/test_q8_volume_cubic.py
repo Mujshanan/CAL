@@ -3,6 +3,7 @@ from fractions import Fraction as F
 import numpy as np
 
 from q8_volume_cubic import (
+    GAUSS_3,
     Q8TaperedBeamFE,
     fit_cubic_trial_field,
     q8_shape,
@@ -80,3 +81,29 @@ def test_q8_quadrature_support_and_degree_profile_m4():
     assert last_support[0]["physical_control_support"] == (3,)
     assert last_support[0]["independent_geometry_support"] == (0, 1, 2)
     assert last_support[0]["energy_tensor_degree_ceiling"] == (12, 12, 12)
+
+
+
+def test_q8_jacobian_matches_exact_tapered_height_map():
+    """The Q8 isoparametric map must reproduce the piecewise-quadratic height."""
+    model = Q8TaperedBeamFE(nx=5, ny=2, m=4, amplitude=0.30)
+    y = (F(1, 10), F(-1, 5), F(3, 20))
+    z = model.independent_coordinates(y)
+    assert all(-1 <= value <= 1 for value in z)
+    coords = model.coordinates([float(value) for value in z])
+
+    for i in range(model.nx):
+        for j in range(model.ny):
+            nodes = model.elements[i * model.ny + j]
+            xe = coords[list(nodes)]
+            for xi in GAUSS_3:
+                t = (i + (xi + 1.0) / 2.0) / model.nx
+                h0 = 1.4 - 0.6 * t
+                height = h0 * (
+                    1.0 + model.amplitude
+                    * (model.phi(t) @ np.asarray([float(value) for value in z]))
+                )
+                expected_det = 2.0 * height / (model.nx * model.ny)
+                for eta in GAUSS_3:
+                    jacobian = q8_shape_derivatives(xi, eta) @ xe
+                    assert abs(np.linalg.det(jacobian) - expected_det) < 2e-11
