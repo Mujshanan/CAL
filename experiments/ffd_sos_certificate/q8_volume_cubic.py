@@ -270,6 +270,54 @@ class Q8TaperedBeamFE:
         coefficients = self.volume_coefficients
         return (coefficients[:-1], -coefficients[-1], coefficients[-1])
 
+    def quadrature_degree_support_profile(self, reciprocal_order: int = 5):
+        """Structural per-quadrature-point support and tensor-degree ceiling.
+
+        The profile assumes a total-degree-3 global trial field and a
+        degree-(order-1) reciprocal majorant applied to an affine Jacobian
+        thickness factor. The numerator is quadratic in (geometry * strain),
+        giving degree <= 8 in a geometry-active variable; the reciprocal
+        polynomial adds at most order-1. Variables absent from local geometry
+        still enter through the global cubic field, giving degree <= 6.
+
+        Supports are exact from hat/element interval overlap. If the
+        eliminated final physical control is active, its nullspace expression
+        couples every independent variable. This is a structural ceiling,
+        not a claim that every coefficient attains the bound.
+        """
+        if not isinstance(reciprocal_order, int) or reciprocal_order < 1:
+            raise ValueError("reciprocal_order must be a positive integer")
+        d = self.m - 1
+        spacing = F(1, self.m + 1)
+        profile = []
+        for ex in range(self.nx):
+            left, right = F(ex, self.nx), F(ex + 1, self.nx)
+            physical_support = []
+            for j in range(self.m):
+                center = F(j + 1, self.m + 1)
+                support_left, support_right = center - spacing, center + spacing
+                if max(left, support_left) < min(right, support_right):
+                    physical_support.append(j)
+            independent_support = set(j for j in physical_support if j < d)
+            if self.m - 1 in physical_support:
+                independent_support.update(range(d))
+            degree = tuple(
+                2 * (3 + 1) + reciprocal_order - 1
+                if j in independent_support else 2 * 3
+                for j in range(d)
+            )
+            for qx in range(3):
+                for qy in range(3):
+                    profile.append({
+                        "element_x": ex,
+                        "gauss_x": qx,
+                        "gauss_y": qy,
+                        "physical_control_support": tuple(physical_support),
+                        "independent_geometry_support": tuple(sorted(independent_support)),
+                        "energy_tensor_degree_ceiling": degree,
+                    })
+        return tuple(profile)
+
 
 def fit_cubic_trial_field(model: Q8TaperedBeamFE, power: int = 8,
                           seed: int = 20261226, decimals: int = 10,
