@@ -321,16 +321,21 @@ def certify_compliance_lower_bound(nx=2, ny=2, m=1, order=3, decimals=10,
     center, radii = interval_polynomial_center_radius(polynomial)
     box = tuple((F(-1), F(1)) for _ in range(m))
     coefficient_error = coefficient_l1_error_bound(radii, box)
-    initial_upper = bernstein_upper_bound(center, box, coefficient_error)
+    bernstein_upper = bernstein_upper_bound(center, box, F(0))
+    initial_upper = bernstein_upper + coefficient_error
+    subdivision_upper = initial_upper
+    subdivision_leaves = 1
     if depth:
+        # The maximum leaf bound remains rigorous even if the target is not
+        # reached before max_depth.
         epsilon = max(F(1, 10**30), abs(initial_upper)/10**12)
         upper_result = subdivided_bernstein_upper_bound(
             center, box, target=initial_upper-epsilon, max_depth=depth,
             coefficient_error=coefficient_error,
         )
-        energy_upper = upper_result.upper_bound
-    else:
-        energy_upper = initial_upper
+        subdivision_upper = upper_result.upper_bound
+        subdivision_leaves = len(upper_result.leaves)
+    energy_upper = subdivision_upper
     load_work = sum((q(f)*v for f, v in zip(model.load, trial)), F(0))
     compliance_lower = 2*load_work-energy_upper
     feasible_upper = certified_compliance_upper_at_zero(model, trial)
@@ -347,7 +352,15 @@ def certify_compliance_lower_bound(nx=2, ny=2, m=1, order=3, decimals=10,
         "relative_gap_over_lower": relative_gap,
         "trial_load_work": load_work,
         "trial_energy_upper": energy_upper,
+        "bernstein_upper_without_coefficient_error": bernstein_upper,
         "coefficient_error": coefficient_error,
+        "coefficient_uncertainty_fraction_of_energy_upper": (
+            coefficient_error/energy_upper if energy_upper > 0 else None
+        ),
+        "unsplit_energy_upper": initial_upper,
+        "subdivision_energy_upper": subdivision_upper,
+        "bernstein_subdivision_reduction": initial_upper-subdivision_upper,
+        "bernstein_subdivision_leaves": subdivision_leaves,
         "theta_max": theta,
         "quadrature_points": nq,
         "polynomial_terms": len(center),
@@ -365,20 +378,40 @@ def main():
     parser.add_argument("--ny", type=int, default=2)
     parser.add_argument("--parameters", type=int, default=1)
     parser.add_argument("--order", type=int, default=3)
-    parser.add_argument("--decimals", type=int, default=10)
-    parser.add_argument("--depth", type=int, default=0)
-    args = parser.parse_args()
-    result = certify_compliance_lower_bound(
-        args.nx, args.ny, args.parameters, args.order, args.decimals, args.depth
+    parser.add_argument(
+        "--orders", type=int, nargs="+", default=None,
+        help="optional order sweep; each order uses the same deterministic FE trial",
     )
-    print("VALIDATED_VARIATIONAL_COMPLIANCE_LOWER_BOUND")
-    for key in ("compliance_lower", "compliance_upper",
-                "relative_gap_over_lower", "trial_load_work", "trial_energy_upper",
-                "coefficient_error", "theta_max", "quadrature_points",
-                "polynomial_terms", "inverse_residual_norm_upper",
-                "inverse_norm_upper", "residual_norm_sq_upper", "order"):
-        print(f"{key}={result[key]}")
-    print("BOUNDS_ARE_EXACT_RATIONAL_CERTIFICATES; GAP_IS_REPORTED_ONLY_IF_LOWER_POSITIVE")
+    parser.add_argument("--decimals", type=int, default=10)
+    parser.add_argument("--depth", type=int, default=0,
+                        help="maximum Bernstein subdivision depth for the energy upper bound")
+    args = parser.parse_args()
+    orders = args.orders if args.orders is not None else [args.order]
+    if any(order < 1 for order in orders):
+        parser.error("all polynomial orders must be positive")
+    print("TAPERED_BEAM_CERTIFICATE_DIAGNOSTICS")
+    print(f"mesh={args.nx}x{args.ny}; parameters={args.parameters}; "
+          f"orders={','.join(map(str, orders))}; bernstein_depth={args.depth}")
+    keys = (
+        "compliance_lower", "compliance_upper", "relative_gap_over_lower",
+        "trial_load_work", "trial_energy_upper",
+        "bernstein_upper_without_coefficient_error", "coefficient_error",
+        "coefficient_uncertainty_fraction_of_energy_upper",
+        "unsplit_energy_upper", "subdivision_energy_upper",
+        "bernstein_subdivision_reduction", "bernstein_subdivision_leaves",
+        "theta_max", "quadrature_points", "polynomial_terms",
+        "inverse_residual_norm_upper", "inverse_norm_upper",
+        "residual_norm_sq_upper", "order",
+    )
+    for order in orders:
+        result = certify_compliance_lower_bound(
+            args.nx, args.ny, args.parameters, order, args.decimals, args.depth
+        )
+        print(f"ORDER_RESULT order={order}")
+        for key in keys:
+            print(f"{key}={result[key]}")
+        print("ORDER_RESULT_END")
+    print("ALL_COMPLIANCE_BOUNDS_ARE_EXACT_RATIONAL_CERTIFICATES")
 
 
 
