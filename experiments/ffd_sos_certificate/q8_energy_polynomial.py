@@ -206,3 +206,79 @@ def quadrature_polynomial_profile(nx=5, ny=2, m=4, amplitude=F(3, 10),
         "quadrature_points": len(rows),
         "rows": rows,
     }
+
+
+def _poly_add(a, b):
+    return _add(a, b)
+
+
+def _poly_mul(a, b):
+    return _mul(a, b)
+
+
+def contract_numerator_with_trial_field(N, field_exponents,
+                                        field_coefficients,
+                                        local_free_dofs):
+    """Contract N=W^T D W with an exact rational polynomial trial field.
+
+    field_coefficients is [monomial][free displacement DOF], with entries
+    accepted by Fraction. local_free_dofs maps each of the 16 element DOFs
+    to a global free-DOF index, or None for a fixed DOF (whose trial value is
+    exactly zero). The result is the exact Q(sqrt(15))[y] numerator
+    v_e(y)^T N(y) v_e(y), before division by det(J) and Gauss weighting.
+    """
+    if len(N) != 16 or any(len(row) != 16 for row in N):
+        raise ValueError("N must be a 16x16 polynomial matrix")
+    if len(local_free_dofs) != 16:
+        raise ValueError("local_free_dofs must contain 16 entries")
+    if len(field_exponents) != len(field_coefficients):
+        raise ValueError("trial exponents and coefficient rows differ in length")
+    if not field_exponents:
+        raise ValueError("trial field must contain at least one monomial")
+    dimension = len(field_exponents[0])
+    if any(len(alpha) != dimension for alpha in field_exponents):
+        raise ValueError("inconsistent trial-field exponent dimensions")
+    if any(len(row) == 0 for row in field_coefficients):
+        raise ValueError("trial coefficient rows must be nonempty")
+    nfree = len(field_coefficients[0])
+    if any(len(row) != nfree for row in field_coefficients):
+        raise ValueError("inconsistent trial-field coefficient row lengths")
+    if any(index is not None and (index < 0 or index >= nfree)
+           for index in local_free_dofs):
+        raise ValueError("local free-DOF index outside trial coefficient matrix")
+
+    displacement = []
+    for local_index, global_index in enumerate(local_free_dofs):
+        polynomial = {}
+        if global_index is not None:
+            for alpha, row in zip(field_exponents, field_coefficients):
+                coefficient = F(row[global_index])
+                if coefficient:
+                    polynomial[tuple(alpha)] = Q15.coerce(coefficient)
+        displacement.append(polynomial)
+
+    energy = {}
+    for i in range(16):
+        if not displacement[i]:
+            continue
+        for j in range(16):
+            if not displacement[j] or not N[i][j]:
+                continue
+            term = _mul(N[i][j], _mul(displacement[i], displacement[j]))
+            energy = _add(energy, term)
+    return energy
+
+
+def contracted_numerator_width_report(N, field_exponents,
+                                      field_coefficients,
+                                      local_free_dofs,
+                                      decimal_places=24):
+    """Coefficient enclosure widths after the full v^T N v contraction."""
+    polynomial = contract_numerator_with_trial_field(
+        N, field_exponents, field_coefficients, local_free_dofs
+    )
+    report = interval_width_report(polynomial, decimal_places)
+    report["polynomial_total_degree"] = max(
+        map(sum, polynomial), default=0
+    )
+    return report
