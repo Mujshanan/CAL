@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parameters: [4, 6]
+        parameters: [4, 6, 8]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
