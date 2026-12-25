@@ -831,7 +831,7 @@ obtained from \(G\) by the fixed linear strain-assembly map
 interleaved nodal displacement columns). Therefore
 \[
 F_q(z):=\Delta_q(z)\mathcal B_q(z)
-=\mathcal E\!\left(\operatorname{adj}(J(z))\,dN\right),
+=\mathcal E\!\left(\operatorname{adj}(J_q(z))\,dN\right),
 \]
 where \(\mathcal E\) denotes that fixed linear assembly map. Since
 \[
@@ -846,7 +846,7 @@ plane-stress matrix \(D\), define
 \[
 N_q(z):=\Delta_q(z)^2\mathcal B_q(z)^TD\mathcal B_q(z)=F_q(z)^TDF_q(z).
 \]
-Thus \(N(z)\) is a matrix polynomial of total degree at most two and
+Thus \(N_q(z)\) is a matrix polynomial of total degree at most two and
 \(N_q(z)\succeq0\) pointwise, because
 \[
 w^TN_q(z)w=(F_q(z)w)^TD(F_q(z)w)\ge0
@@ -856,22 +856,22 @@ The degree-two coefficient construction in the implementation is exactly
 the expansion of this Gram form; no numerical interpolation assumption
 is needed for the identity.
 
-Finally, with \(t=\alpha z_1\), \(|t|\le\theta<1\), and
+Finally, with \(t_q=\alpha_q z_1\), \(|t_q|\le\theta_q<1\), and
 \[
-P_s(t)=\sum_{k=0}^{s-1}(-t)^k+\frac{\theta^s}{1-\theta},
+P_{s,q}(t_q)=\sum_{k=0}^{s-1}(-t_q)^k+\frac{\theta_q^s}{1-\theta_q},
 \]
 the finite geometric-series identity gives
 \[
-P_s(t)-\frac1{1+t}
-=\frac{\theta^s}{1-\theta}
--\frac{(-t)^s}{1+t}\ge0.
+P_{s,q}(t_q)-\frac1{1+t_q}
+=\frac{\theta_q^s}{1-\theta_q}
+-\frac{(-t_q)^s}{1+t_q}\ge0.
 \]
-The inequality follows from \(|t|\le\theta<1\) and
+The inequality follows from \(|t_q|\le\theta_q<1\) and
 \(1+t\ge1-\theta\). Therefore, at this quadrature point,
 \[
 K_{s,q}(z)-K_q(z)
 =\frac{1}{\Delta_{0,q}}
-\left(P_s(t_q)-\frac1{1+t_q}\right)N_q(z)
+\left(P_{s,q}(t_q)-\frac1{1+t_q}\right)N_q(z)
 \succeq0.
 \]
 Positive Gauss weights, element assembly, and restriction to free DOFs
