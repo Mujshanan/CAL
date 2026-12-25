@@ -64,4 +64,4 @@ def test_coefficient_radii_give_valid_uniform_error_bound():
     error = coefficient_l1_error_bound(radii, box)
     assert error == F(3, 100)
     p = {(0,): F(3), (1,): F(1), (2,): F(2)}
-    assert bernstein_lower_bound(p, box, error) <= bernstein_lower_bound(p, box)
+    assert bernstein_lower_bound(p, box, error) == F(-153, 100)
