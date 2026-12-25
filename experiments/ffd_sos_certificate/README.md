@@ -55,3 +55,34 @@ The remaining 1.56401% is not established to be solely an SOS-relaxation gap, be
 ## Scope
 
 This code is an independent experimental scaffold based on the supplied prototype. It is not a reproduction of Li (2026), and it does not establish an engineering design certificate.
+
+
+## Family B mechanics port
+
+`family_b.py` adds the supplied `PropF` geometry/element routine and a
+separately labelled `Prob` contract reconstruction. The historical `Prob`
+source was not available, so this file must not be described as recovered
+source. Its compatibility constants are taken from the existing experiment
+(`L=4`, `H=1`, and the same plane-stress `D)); `C.NY` defaults to 2 and
+must be set before model construction. Do not mutate `C.NY` while an instance
+is alive.
+
+The first regression gate is `camber+camber2`, `B=(1.2,0.6)`, 41x41
+normalized-parameter grid, with expected minima:
+
+| Mesh | Grid minimum |
+|---:|---:|
+| 4x2 | 120.5604 |
+| 8x2 | 236.4227 |
+| 16x2 | 253.3779 |
+
+The implementation independently reproduced 120.5603699, 236.4227139,
+and 253.3779075, respectively. This is a numerical regression against the
+supplied reference values, not proof that the reconstructed `Prob` is
+historically identical. The regression is enforced in `test_family_b.py`.
+
+Only after this gate passes should `camber+thick`, `B=(1.5,0.3)`, be used
+for the h-refinement and subsequent parameterization sweeps. Its
+`numerator identity` check is sampled floating-point evidence; the exact
+majorant argument still requires the stated polynomial and positivity
+assumptions to be discharged independently.
