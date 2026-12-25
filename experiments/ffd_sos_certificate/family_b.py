@@ -13,6 +13,7 @@ from types import SimpleNamespace
 import numpy as np
 from scipy.stats import qmc
 import ffd_sos as _ffd
+from exact_sos import certify_sos_lower_bound
 
 # Compatibility constants for the supplied PropF/Prob call contract.
 # Set C.NY before constructing a model; do not mutate it while one is alive.
@@ -248,6 +249,8 @@ def main():
                         help="Gaussian weighting length scale when --sobol-center is set")
     parser.add_argument("--seed", type=int, default=20261225)
     parser.add_argument("--skip-sos", action="store_true")
+    parser.add_argument("--exact-gram", action="store_true",
+                        help="discharge the numerical SOS result with exact rational LDL")
     args = parser.parse_args()
     for item in args.meshes:
         nx, ny = map(int, item.lower().split("x"))
@@ -286,6 +289,13 @@ def main():
                 print(f"  {method} m={degree} SOS status={status} lower={lower:.10f} candidate_gap={100*(upper-lower)/abs(upper):.6f}%")
                 print(f"    sampled gap split: UB-grid_min(g)={vector_part:.8g}; grid_min(g)-SOS={sos_part:.8g}; sum={vector_part+sos_part:.8g}")
                 print(f"    SOS identity residual={identity:.3e}; Gram min eigenvalue={gram_min:.3e}")
+                if args.exact_gram:
+                    exact = certify_sos_lower_bound(g, lower, grams)
+                    print("    exact rational Gram discharge: "
+                          f"lower={exact['certified_lower_float']:.12g}; "
+                          f"shift={float(exact['diagonal_shift']):.3e}; "
+                          f"identity_L1={float(exact['identity_residual_l1']):.3e}; "
+                          f"LDLT={exact['exact_ldlt_positive_definite']}")
                 if taylor_residual is not None:
                     metric = "Taylor recurrence residual" if method == "taylor" else "Sobol validation relative energy error"
                     print(f"    {metric}={taylor_residual:.3e}")
