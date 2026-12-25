@@ -18,6 +18,11 @@ def test_small_tapered_beam_variational_bound_is_exact_rational_data():
     )
     assert isinstance(result["compliance_lower"], F)
     assert isinstance(result["trial_energy_upper"], F)
+    assert isinstance(result["compliance_upper"], F)
+    assert result["compliance_lower"] <= result["compliance_upper"]
+    assert result["inverse_residual_norm_upper"] < 1
+    if result["relative_gap_over_lower"] is not None:
+        assert result["relative_gap_over_lower"] >= 0
     assert result["coefficient_error"] >= 0
     assert result["theta_max"] < 1
     assert result["quadrature_points"] == 16
