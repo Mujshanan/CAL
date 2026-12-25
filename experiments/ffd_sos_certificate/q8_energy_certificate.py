@@ -141,3 +141,98 @@ def certify_q8_slab_lower_bound(build_result, target=F(0), max_depth=8):
         "max_depth": max((leaf.depth for leaf in result.leaves), default=0),
         "certified": True,
     }
+
+
+def _fraction_strings(values):
+    return [str(F(value)) for value in values]
+
+
+def main():
+    import argparse
+    import json
+    from pathlib import Path
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input", required=True,
+                        help="frozen Q8 global/local comparison JSON")
+    parser.add_argument("--output", default="q8-m4-energy-certificate.json")
+    parser.add_argument("--max-depth", type=int, default=4)
+    parser.add_argument("--target", default="0",
+                        help="Bernstein target as an exact rational string")
+    args = parser.parse_args()
+
+    source = json.loads(Path(args.input).read_text())
+    exchange = source.get("exchange_and_incumbent_polish", {})
+    if source.get("status") != "FLOATING_POINT_DIAGNOSTIC_ONLY_NOT_A_CERTIFICATE":
+        raise ValueError("unexpected source diagnostic status")
+    if (source.get("parameters") != 4 or source.get("independent_variables") != 3
+            or source.get("mesh") != [5, 2]
+            or F(str(source.get("amplitude"))) != F(3, 10)):
+        raise ValueError("source must be the m=4, amplitude=0.30, 5x2 Q8 case")
+    exponents = exchange.get("global_exponents")
+    coefficients = exchange.get("global_coefficients_decimal_rational")
+    if not exponents or not coefficients or len(exponents) != 20:
+        raise ValueError("missing final exchanged cubic field")
+    if len(coefficients) != 20 or any(len(row) != 80 for row in coefficients):
+        raise ValueError("frozen field must have 20 monomials and 80 free DOFs")
+    if len(exchange.get("polished_incumbent_y_decimal_rational", [])) != 3:
+        raise ValueError("missing rationalized feasible incumbent coordinates")
+    if exchange.get("rationalized_incumbent_exact_volume_residual") != "0":
+        raise ValueError("source incumbent does not have exact zero volume residual")
+
+    built = build_q8_energy_lower_polynomial(
+        exponents, coefficients, nx=5, ny=2, m=4, amplitude=F(3, 10),
+        reciprocal_order=5, geometry_precision=24, majorant_precision=30,
+        element_limit=None,
+    )
+    if not built["global_complete_assembly"] or built["quadrature_points_used"] != 90:
+        raise ArithmeticError("full Q8 assembly must contain all 10x9 quadrature points")
+    bound = certify_q8_slab_lower_bound(
+        built, target=F(args.target), max_depth=args.max_depth
+    )
+    report = {
+        "status": "GLOBAL_Q8_COMPLIANCE_LOWER_BOUND_ONLY_NO_UPPER_CERTIFICATE",
+        "source_status": source["status"],
+        "parameters": 4,
+        "independent_variables": 3,
+        "amplitude": "3/10",
+        "mesh": [5, 2],
+        "trial_field": "final exchanged global cubic field, rational coefficients from diagnostic artifact",
+        "trial_monomials": len(exponents),
+        "trial_coefficient_rows": len(coefficients),
+        "trial_free_dofs": len(coefficients[0]),
+        "reciprocal_majorant_order": 5,
+        "quadrature_points": built["quadrature_points_used"],
+        "elements": built["elements_used"],
+        "theta_min": str(built["theta_min"]),
+        "theta_max": str(built["theta_max"]),
+        "lower_polynomial_total_degree": built["maximum_total_degree"],
+        "lower_polynomial_nonzero_coefficients": len(built["lower_polynomial"]),
+        "energy_interval_nonzero_coefficients": built["energy_interval_coefficient_count"],
+        "energy_uniform_coefficient_error_on_cube": str(
+            built["energy_uniform_coefficient_error"]
+        ),
+        "feasible_domain": "[-1,1]^3 intersect exact volume slab -c4 <= c.y <= c4",
+        "bernstein_target": str(F(args.target)),
+        "bernstein_max_depth": args.max_depth,
+        "bernstein_lower_bound": str(bound["lower_bound"]),
+        "bernstein_target_met": bound["target_met"],
+        "bernstein_leaf_count": bound["leaf_count"],
+        "bernstein_pruned_box_count": bound["pruned_box_count"],
+        "bernstein_max_depth_reached": bound["max_depth"],
+        "lower_bound_certified": bound["certified"],
+        "upper_bound": None,
+        "certified_compliance_gap": None,
+        "limitations": [
+            "this is a lower bound from one fixed rationalized cubic trial field",
+            "the floating-point comparison artifact is used only to select and freeze rational trial coefficients",
+            "no interval-certified feasible compliance upper bound has been constructed",
+            "no total compliance gap or four-factor slack decomposition is claimed",
+        ],
+    }
+    Path(args.output).write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n")
+    print(json.dumps(report, indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
