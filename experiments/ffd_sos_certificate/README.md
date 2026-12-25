@@ -141,15 +141,22 @@ The 13-test suite, including the sampled Family B stiffness-majorant check,
 and the complete workflow passed in CI run
 [51808084877](https://github.com/Mujshanan/CAL/actions/runs/51808084877).
 
-### Next experiment gate
+### Remaining proof and optimization gates
 
-The h-refinement run validates the reconstructed Family B contract against
-the supplied baseline and provides a first degree-1 SOS diagnostic. It does
-not validate the historical `Prob` implementation or establish exact SOS
-certificates. Before the `m`-sweep, replace grid-based vector selection with
-a reproducible Taylor or Sobol vector construction, retain the same
-Jacobian-weighted mechanics, and report a certified/numerical gap split
-without calling sampled extrema global bounds.
+The Family B h-refinement and deterministic Sobol m-sweep are now implemented
+and exercised in CI. The Sobol fit is reproducible but has not yet improved
+on the grid-SDP vector selector. The Taylor-at-zero trial is rejected for
+global approximation quality.
+
+Remaining work:
+- test whether higher Sobol sample powers or degree (m=4) improve the
+  energy-weighted fit without unstable Gram matrices;
+- discharge Gram PSD exactly (or with a separately justified rigorous
+  numerical enclosure) before calling any SOS lower estimate certified;
+- replace the grid compliance candidate with a rigorous global upper bound
+  before reporting a closed optimization gap;
+- recover or independently compare the historical `Prob` source before
+  claiming historical-source equivalence.
 
 
 ### Sobol vector m-sweep (energy-weighted fit)
