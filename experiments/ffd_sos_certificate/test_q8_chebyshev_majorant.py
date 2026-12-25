@@ -43,3 +43,19 @@ def test_chebyshev_majorant_interval_encloses_reciprocal_on_cube():
             tv = x/F(4)-y/F(8)
             majorant = _evaluate(midpoint, (x, y)) + error
             assert majorant >= 1/(1+tv)
+
+
+
+def test_affine_theta_uses_exact_feasible_slab_vertices():
+    # The cube L1 bound is 1.2, but the slab |x+y|<=1/2 removes
+    # the high-|t| corners; the clipped-polytope maximum is exactly 0.7.
+    t = {(0, 0): Q15(), (1, 0): Q15(F(3, 5)),
+         (0, 1): Q15(F(3, 5))}
+    try:
+        affine_theta_bound(t)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("unclipped cube bound should fail")
+    theta = affine_theta_bound(t, slab=((F(1), F(1)), F(-1, 2), F(1, 2)))
+    assert theta == F(3, 10)
