@@ -39,3 +39,18 @@ def test_small_tapered_beam_variational_bound_is_exact_rational_data():
     assert result["theta_max"] < 1
     assert result["quadrature_points"] == 16
     assert result["polynomial_terms"] > 0
+
+
+
+def test_certificate_diagnostics_separate_coefficient_and_bernstein_bounds():
+    result = certify_compliance_lower_bound(
+        nx=2, ny=2, m=2, order=3, decimals=8
+    )
+    assert result["unsplit_energy_upper"] == (
+        result["bernstein_upper_without_coefficient_error"]
+        + result["coefficient_error"]
+    )
+    assert result["subdivision_energy_upper"] == result["trial_energy_upper"]
+    assert result["bernstein_subdivision_reduction"] >= 0
+    assert result["bernstein_subdivision_leaves"] >= 1
+    assert result["coefficient_uncertainty_fraction_of_energy_upper"] >= 0
