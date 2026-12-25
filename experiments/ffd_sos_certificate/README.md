@@ -844,6 +844,7 @@ c(z_1)&-b(z_0,z_1)\\
 plane-stress matrix \(D\), define
 \[
 N(z):=d(z)^2\mathcal B(z)^TD\mathcal B(z)=F(z)^TDF(z).
+\]
 Thus \(N(z)\) is a matrix polynomial of total degree at most two and
 \(N(z)\succeq0\) pointwise, because
 \[
