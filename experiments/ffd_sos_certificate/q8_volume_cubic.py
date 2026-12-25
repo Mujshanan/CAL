@@ -262,28 +262,38 @@ class Q8TaperedBeamFE:
 
 
 def fit_cubic_trial_field(model: Q8TaperedBeamFE, power: int = 8,
-                          seed: int = 20261226, decimals: int = 10) -> CubicTrialField:
+                          seed: int = 20261226, decimals: int = 10,
+                          max_power: int = 12) -> CubicTrialField:
     """Fit a cubic displacement field on the volume-equality surface.
 
-    This is a deterministic numerical fit. It does not certify global fit
-    quality; the returned rational coefficients are subsequently suitable as
-    fixed trial data for an independent interval certificate.
+    Sobol sampling is expanded deterministically until the feasible design
+    matrix has full column rank. The fit is diagnostic only; certification
+    uses the rationalized coefficients as fixed trial data.
     """
-    if power < 1 or decimals < 0:
-        raise ValueError("power must be positive and decimals nonnegative")
+    if power < 1 or decimals < 0 or max_power < power:
+        raise ValueError("require 1 <= power <= max_power and decimals >= 0")
     dimension = model.m-1
     exponents = total_degree_exponents(dimension, 3)
-    sampler = qmc.Sobol(d=dimension, scramble=True, seed=seed)
-    raw = 2.0*sampler.random_base2(m=power)-1.0
-    points = [np.zeros(dimension)]
-    points.extend(y for y in raw if model.feasible(y))
-    if len(points) < len(exponents):
+    points = None
+    design = None
+    for current_power in range(power, max_power+1):
+        sampler = qmc.Sobol(d=dimension, scramble=True, seed=seed)
+        raw = 2.0*sampler.random_base2(m=current_power)-1.0
+        candidate = [np.zeros(dimension)]
+        candidate.extend(y for y in raw if model.feasible(y))
+        candidate_design = np.vstack([
+            evaluate_monomial_basis(y, exponents) for y in candidate
+        ])
+        if (len(candidate) >= len(exponents)
+                and np.linalg.matrix_rank(candidate_design) == len(exponents)):
+            points, design = candidate, candidate_design
+            break
+    if points is None:
         raise ValueError(
-            f"only {len(points)} feasible fit points for {len(exponents)} cubic terms; "
-            "increase power"
+            f"could not obtain a full-rank feasible cubic design with "
+            f"{len(exponents)} terms by Sobol power {max_power}"
         )
 
-    design = np.vstack([evaluate_monomial_basis(y, exponents) for y in points])
     values = np.vstack([
         model.solve(model.independent_coordinates(y)) for y in points
     ])
@@ -303,7 +313,6 @@ def fit_cubic_trial_field(model: Q8TaperedBeamFE, power: int = 8,
         sample_count=len(points),
         rationalization_decimals=decimals,
     )
-
 
 def mesh_refinement_check(m: int = 4, amplitude: float = 0.30,
                           ny: int = 2) -> dict:
