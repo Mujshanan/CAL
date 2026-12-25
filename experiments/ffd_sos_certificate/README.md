@@ -451,3 +451,42 @@ needed for inverse order. The interval path also does not prove continuum
 convergence or engineering validity. The exact-Gram command reports the
 certified `theta_upper`, minimum `d0_lower`, coefficient count, and total
 coefficient l1 radius so these quantities can be audited per mesh.
+
+
+### Coefficient-enclosed two-sided results (Family B: camber+thick)
+
+The integrated interval-coefficient plus exact-rational-Gram workflow completed
+successfully on the four benchmark meshes. The table below reports bounds
+rounded **outward** to six decimal places: lower bounds are rounded down and
+feasible-point interval upper bounds are rounded up. The gap column is computed
+from those conservative displayed endpoints.
+
+| Mesh | reciprocal order | certified lower (down) | interval feasible upper (up) | gap ceiling |
+|---|---:|---:|---:|---:|
+| 4x2 | 3 | 120.108561 | 121.950232 | 1.510183% |
+| 8x2 | 9 | 172.240677 | 172.241549 | 0.000507% |
+| 16x2 | 9 | 183.080404 | 183.081309 | 0.000495% |
+| 32x2 | 9 | 186.133434 | 186.134345 | 0.000490% |
+
+The interval coefficient diagnostics were:
+
+| Mesh | certified theta upper | reference determinant lower | scalar coefficients | coefficient l1 radius |
+|---|---:|---:|---:|---:|
+| 4x2 | 0.268301270189 | 0.125 | 25 | 1.462e-14 |
+| 8x2 | 0.284150635095 | 0.0625 | 55 | 1.703e-14 |
+| 16x2 | 0.292075317547 | 0.03125 | 55 | 2.120e-14 |
+| 32x2 | 0.296037658774 | 0.015625 | 55 | 1.517e-14 |
+
+For all four runs, exact rational LDL^T verification returned positive
+definiteness for the shifted Gram matrices. The corresponding diagonal shifts
+were 3.322e-7, 9.236e-8, 1.645e-7, and 1.570e-7; coefficient-identity l1
+residuals were 1.535e-13, 7.716e-14, 1.440e-13, and 1.146e-13, respectively.
+The interval coefficient radii are explicitly subtracted by the exact SOS
+discharge. Reported floating-point lower bounds are rounded downward from the
+exact rational lower bounds.
+
+These are bounds for the stated discrete Q4 model, material constants,
+parameter box, and chosen trial polynomials. They do not establish continuum
+convergence, physical-model validation, or positive definiteness of the
+constrained stiffness beyond the assumptions separately proved for the
+geometry class. The 4x2 result uses order 3; the refined meshes use order 9.
