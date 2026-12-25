@@ -79,6 +79,6 @@ def test_taylor_vector_coefficients_satisfy_truncated_recurrence():
     _, theta = model.build(order=3)
     assert theta < 1
     basis, Y, residual = family_b.taylor_vector(model, degree=2)
-    assert basis == ffd.monomials_u(2)
+    assert basis == ffd_sos.monomials_u(2)
     assert Y.shape == (len(basis), len(model.p))
     assert residual < 1e-9
