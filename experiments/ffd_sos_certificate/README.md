@@ -634,3 +634,158 @@ eigenvalue on the compact parameter box. The determinant/numerator
 polynomial identities and the assumptions behind the stiffness majorant
 remain separate proof obligations and must not be silently subsumed into
 this argument.
+
+
+## Analytic positive-definiteness proof for the constrained Family B Q4 system
+
+This section establishes the missing pointwise kernel argument for the fixed,
+finite-dimensional Family B meshes. Combined with compactness of the
+parameter box, it gives a mesh-specific uniform positive-definiteness
+constant. It does **not** claim a lower eigenvalue bound uniform in mesh
+refinement.
+
+### 1. Positive Jacobian throughout the parameter box
+
+For the camber+thick family,
+x=Lt and y=eH[1+mu1(1-2t)]+mu0 sin(pi t), with
+mu1=0.3 z1, z1 in [-1,1], and t in [0,1].
+On an element with reference coordinates (xi,eta), the isoparametric Q4
+geometry has the bilinear form
+
+\[
+x=x_c+a\xi,\qquad
+y=y_c+b\xi+c\eta+d\xi\eta,
+\qquad a=\frac{L}{2N_x}>0.
+\]
+
+Because adjacent vertical edge levels differ by 1/N_y in coordinate e,
+the vertical Jacobian factor is
+
+\[
+c+d\xi
+=\frac{H}{2N_y}
+\left[1+\mu_1(1-2t_i(\xi))\right],
+\qquad t_i(\xi)\in[0,1].
+\]
+
+The camber term mu0 sin(pi t) is independent of e, so it does not enter
+this factor. Since |mu1|<=0.3,
+
+\[
+c+d\xi\ge\frac{0.7H}{2N_y}>0,
+\qquad
+\det J=a(c+d\xi)
+\ge\frac{0.7LH}{4N_xN_y}>0.
+\]
+
+Thus every element map is orientation-preserving throughout the full
+parameter box. This is an analytic bound, not a quadrature-grid check.
+
+### 2. Kernel of one fully integrated Q4 element
+
+The plane-stress constitutive matrix is positive definite:
+its eigenvalues are 70/91, 130/91, and 35/91.
+All four 2x2 Gauss weights and all four Jacobian determinants are
+positive. Therefore zero element energy implies that all three
+engineering-strain components vanish at each of the four Gauss points.
+
+Write the bilinear displacement interpolation as
+
+\[
+u=u_0+u_1\xi+u_2\eta+u_3\xi\eta,
+\qquad
+v=v_0+v_1\xi+v_2\eta+v_3\xi\eta.
+\]
+
+For the geometry above,
+
+\[
+\partial_x=\frac1a\left(
+\partial_\xi-\frac{b+d\eta}{c+d\xi}\partial_\eta
+\right),
+\qquad
+\partial_y=\frac1{c+d\xi}\partial_\eta.
+\]
+
+At the four Gauss points (xi,eta)=(+/-1/sqrt(3),+/-1/sqrt(3)),
+zero epsilon_yy=v_y gives
+v2+v3 xi=0 at both distinct xi-coordinates, hence v2=v3=0.
+Zero engineering shear gamma_xy=u_y+v_x then gives
+
+\[
+u_2+u_3\xi+(c+d\xi)\frac{v_1}{a}=0
+\quad\text{at }\xi=\pm1/\sqrt3,
+\]
+
+so u2=-c v1/a and u3=-d v1/a.
+Finally, zero epsilon_xx=u_x at both distinct eta-coordinates
+gives u1=-b v1/a. Consequently
+
+\[
+u=u_0-\frac{v_1}{a}(y-y_c),
+\qquad
+v=v_0+\frac{v_1}{a}(x-x_c).
+\]
+
+This is exactly a planar rigid-body displacement (two translations and
+one infinitesimal rotation). Conversely, every such rigid displacement
+has zero strain. Hence the local 8x8 Q4 stiffness matrix has kernel
+dimension exactly three and rank exactly five for every element in this
+geometry class. The proof uses the four full-integration Gauss points
+and the nonvanishing factor c+d xi; it is not an inference from
+numerical matrix ranks.
+
+### 3. Assembly and clamped-boundary kernel
+
+If a global assembled displacement has zero energy, positivity of the
+element energies implies that its restriction to every element is a
+rigid-body displacement of the form just derived. Two adjacent elements
+share two distinct physical nodes. Their rigid-body displacement fields
+agree at those nodes by conformity; two planar infinitesimal rigid
+motions agreeing at two distinct points are identical. Since the
+structured mesh is connected, all elements therefore carry the same
+global rigid-body displacement.
+
+The full clamp on the left edge fixes at least two distinct nodes.
+A planar rigid-body displacement vanishing at two distinct points is
+identically zero. Thus the assembled stiffness restricted to the free
+DOFs has trivial kernel:
+
+\[
+K(z)\succ0
+\quad\text{for every }z\in[-1,1]^2.
+\]
+
+### 4. Uniformity on the compact parameter box
+
+For each fixed mesh, the entries of the assembled free-DOF matrix
+K(z) are continuous in z: the nodal coordinates are continuous,
+the Jacobian determinant is bounded away from zero by Step 1, and the
+Gauss-point element integrands are continuous rational functions with
+nonvanishing denominators. The smallest eigenvalue is therefore a
+continuous positive function on the compact box [-1,1]^2. It attains
+a strictly positive minimum:
+
+\[
+\exists\,\kappa_{N_x,N_y}>0:\qquad
+K(z)\succeq\kappa_{N_x,N_y}I
+\quad\forall z\in[-1,1]^2.
+\]
+
+The constant is mesh-specific; no mesh-independent coercivity estimate
+is asserted here.
+
+### Consequence and remaining certification boundary
+
+This closes the positive-definiteness hypothesis needed for the
+finite-dimensional inverse-order implication
+K_s(z) >= K(z) > 0 implies K_s(z)^(-1) <= K(z)^(-1),
+provided the separately stated polynomial stiffness-majorant
+inequality has been established.
+
+It does not by itself discharge the other majorant obligations:
+the determinant and numerator identities, pointwise positive
+semidefiniteness of the numerator, and the exact coefficient/interval
+enclosures used by the SOS certificate remain separate checks. In
+particular, the finite-dimensional result does not establish continuum
+coercivity or a mesh-independent lower eigenvalue bound.
