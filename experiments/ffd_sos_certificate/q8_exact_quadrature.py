@@ -259,3 +259,15 @@ def exact_element_stiffness(nx: int, ny: int, m: int, amplitude: F, z,
             for j in range(16):
                 result[i][j] = result[i][j] + scale*local[i][j]
     return tuple(tuple(row) for row in result)
+
+
+
+def enclose_element_stiffness(nx: int, ny: int, m: int, amplitude: F, z,
+                             element_x: int, element_y: int,
+                             decimal_places: int = 30):
+    """Return rational interval entries enclosing the exact element matrix."""
+    matrix = exact_element_stiffness(
+        nx, ny, m, amplitude, z, element_x, element_y
+    )
+    return tuple(tuple(enclose_q15(value, decimal_places) for value in row)
+                 for row in matrix)
