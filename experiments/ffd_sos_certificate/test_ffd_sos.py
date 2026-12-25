@@ -1,0 +1,40 @@
+import importlib.util
+from pathlib import Path
+
+import numpy as np
+
+MODULE_PATH = Path(__file__).with_name("ffd_sos.py")
+SPEC = importlib.util.spec_from_file_location("ffd_sos", MODULE_PATH)
+ffd = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(ffd)
+
+
+def test_mesh_dof_and_load_contract():
+    model = ffd.FFDPlate(4, 2)
+    assert model.ndof == 30
+    assert len(model.fixed) == 6
+    assert len(model.free) == 24
+    assert np.count_nonzero(model.p) == 1
+    assert model.p.min() == -1.0
+
+
+def test_element_jacobians_positive_on_box_samples():
+    model = ffd.FFDPlate(4, 2)
+    for z in [(-1,-1), (-1,1), (1,-1), (1,1), (0,0)]:
+        data = model.element_data(z)
+        assert len(data) == 4 * model.nx * model.ny
+        assert all(np.isfinite(det) and det > 0 for _,_,det in data)
+
+
+def test_exact_stiffness_symmetric_positive_definite():
+    model = ffd.FFDPlate(4, 2)
+    K = model.exact_stiffness((0.0,0.0))
+    assert np.allclose(K, K.T, rtol=1e-11, atol=1e-11)
+    assert np.linalg.eigvalsh(K).min() > 0
+
+
+def test_compliance_is_finite_and_positive():
+    model = ffd.FFDPlate(4, 2)
+    value = model.omega((0.0,0.0))
+    assert np.isfinite(value)
+    assert value > 0
