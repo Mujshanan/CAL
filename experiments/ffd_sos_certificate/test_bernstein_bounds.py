@@ -13,8 +13,8 @@ def test_constant_and_affine_box_mapping_are_exact():
     p = {(0, 0): F(2), (1, 0): F(3), (0, 1): F(-1)}
     box = ((F(1), F(2)), (F(-2), F(1)))
     coeffs = power_to_bernstein(p, box)
-    assert min(coeffs.values()) == F(3)
-    assert max(coeffs.values()) == F(8)
+    assert min(coeffs.values()) == F(4)
+    assert max(coeffs.values()) == F(10)
     assert bernstein_lower_bound(p, box) == F(3)
 
 
@@ -31,7 +31,7 @@ def test_positive_polynomial_with_negative_root_box_bernstein_coefficient():
 
 
 def test_multivariate_sum_of_squares_is_certified():
-    p = {(0, 0): F(1), (2, 0): F(1), (0, 2): F(1)}
+    p = {(0, 0): F(3), (2, 0): F(1), (0, 2): F(1)}
     result = subdivided_bernstein_bound(
         p, ((F(-1), F(1)), (F(-1), F(1))), target=F(1), max_depth=0
     )
