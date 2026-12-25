@@ -1,0 +1,124 @@
+"""Exact-rational multivariate Bernstein lower bounds.
+
+Sparse polynomials map exponent tuples to Fraction-compatible coefficients.
+Boxes are tuples of (lower, upper) endpoints. Exact arithmetic certifies the
+supplied rational polynomial. Floating-point coefficient uncertainty must be
+covered by a caller-supplied uniform error bound.
+"""
+from dataclasses import dataclass
+from fractions import Fraction
+from math import comb
+from itertools import product
+
+
+def q(x):
+    return x if isinstance(x, Fraction) else Fraction(x)
+
+
+def _poly(poly, dim):
+    out = {}
+    for a, c in poly.items():
+        a = tuple(a)
+        if len(a) != dim or any(not isinstance(k, int) or k < 0 for k in a):
+            raise ValueError("invalid exponent")
+        out[a] = out.get(a, Fraction(0)) + q(c)
+    return {a: c for a, c in out.items() if c}
+
+
+def _affine_power(k, lo, width):
+    return {j: Fraction(comb(k, j))*lo**(k-j)*width**j
+            for j in range(k+1)}
+
+
+def _expand_monomial(alpha, box):
+    terms = {tuple(0 for _ in box): Fraction(1)}
+    for i, exponent in enumerate(alpha):
+        factor = _affine_power(exponent, box[i][0],
+                               box[i][1]-box[i][0])
+        nxt = {}
+        for a, c in terms.items():
+            for j, d in factor.items():
+                b = list(a); b[i] = j; b = tuple(b)
+                nxt[b] = nxt.get(b, Fraction(0)) + c*d
+        terms = nxt
+    return terms
+
+
+def power_to_bernstein(poly, box):
+    """Tensor Bernstein coefficients after mapping the box to [0,1]^d."""
+    box = tuple((q(a), q(b)) for a, b in box)
+    dim = len(box)
+    if dim == 0 or any(a >= b for a, b in box):
+        raise ValueError("box must have positive-width intervals")
+    p = _poly(poly, dim)
+    degree = tuple(max((a[i] for a in p), default=0) for i in range(dim))
+    local = {}
+    for alpha, c in p.items():
+        for beta, d in _expand_monomial(alpha, box).items():
+            local[beta] = local.get(beta, Fraction(0)) + c*d
+    result = {}
+    for beta in product(*(range(n+1) for n in degree)):
+        value = Fraction(0)
+        for alpha, c in local.items():
+            if all(alpha[i] <= beta[i] for i in range(dim)):
+                factor = Fraction(1)
+                for i in range(dim):
+                    factor *= Fraction(comb(beta[i], alpha[i]),
+                                       comb(degree[i], alpha[i]))
+                value += c*factor
+        result[beta] = value
+    return result
+
+
+def bernstein_lower_bound(poly, box, coefficient_error=Fraction(0)):
+    """Lower bound; coefficient_error must be a uniform absolute error bound."""
+    error = q(coefficient_error)
+    if error < 0:
+        raise ValueError("coefficient_error must be nonnegative")
+    return min(power_to_bernstein(poly, box).values()) - error
+
+
+@dataclass(frozen=True)
+class LeafCertificate:
+    box: tuple
+    lower_bound: Fraction
+    depth: int
+
+
+@dataclass(frozen=True)
+class SubdivisionResult:
+    lower_bound: Fraction
+    certified: bool
+    leaves: tuple
+    target: Fraction
+
+
+def _bisect(box):
+    axis = max(range(len(box)), key=lambda i: box[i][1]-box[i][0])
+    lo, hi = box[axis]
+    mid = (lo+hi)/2
+    left, right = list(box), list(box)
+    left[axis], right[axis] = (lo, mid), (mid, hi)
+    return tuple(left), tuple(right)
+
+
+def subdivided_bernstein_bound(poly, box, target=Fraction(0), max_depth=8,
+                               coefficient_error=Fraction(0)):
+    """Return a valid global lower bound and whether all leaves meet target."""
+    target = q(target)
+    if max_depth < 0:
+        raise ValueError("max_depth must be nonnegative")
+    leaves = []
+
+    def visit(cell, depth):
+        lower = bernstein_lower_bound(poly, cell, coefficient_error)
+        if lower >= target or depth == max_depth:
+            leaves.append(LeafCertificate(cell, lower, depth))
+        else:
+            left, right = _bisect(cell)
+            visit(left, depth+1); visit(right, depth+1)
+
+    visit(tuple((q(a), q(b)) for a, b in box), 0)
+    lower = min(leaf.lower_bound for leaf in leaves)
+    return SubdivisionResult(lower, all(x.lower_bound >= target for x in leaves),
+                             tuple(leaves), target)
