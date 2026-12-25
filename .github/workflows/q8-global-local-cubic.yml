@@ -25,3 +25,5 @@ jobs:
           name: q8-global-local-cubic-diagnostic
           path: q8-global-local-cubic.json
           if-no-files-found: error
+
+# Re-run on the held-out validation revision.
