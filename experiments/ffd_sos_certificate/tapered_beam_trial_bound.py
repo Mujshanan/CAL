@@ -66,6 +66,15 @@ def iabsmax(x: Interval) -> F:
     return max(abs(x[0]), abs(x[1]))
 
 
+def isigned(x: Interval, sign: int) -> Interval:
+    """Multiply an interval by +/-1 while preserving endpoint order."""
+    if sign == 1:
+        return x
+    if sign == -1:
+        return -x[1], -x[0]
+    raise ValueError("sign must be +1 or -1")
+
+
 def ipoly_add(p: IPoly, r: IPoly) -> IPoly:
     out = dict(p)
     for alpha, value in r.items():
@@ -204,8 +213,8 @@ def build_trial_energy_majorant(model: TaperedBeamFE, trial, order: int):
                 local_trial.extend((global_trial[2*node], global_trial[2*node+1]))
 
             for sx, sy in gauss:
-                xi = (gauss_root[0]*sx, gauss_root[1]*sx)
-                eta = (gauss_root[0]*sy, gauss_root[1]*sy)
+                xi = isigned(gauss_root, sx)
+                eta = isigned(gauss_root, sy)
                 dxi, deta = shape_derivatives_interval(xi, eta)
 
                 # h(z) = dy/deta and b(z) = dy/dxi, both affine in z.
