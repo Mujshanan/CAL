@@ -100,3 +100,12 @@ def test_sobol_vector_fit_is_deterministic_and_well_shaped():
     assert np.isfinite(error1) and np.isfinite(error2)
     assert np.allclose(Y1, Y2, rtol=1e-12, atol=1e-12)
     assert abs(error1 - error2) < 1e-12
+
+
+def test_interval_compliance_encloses_feasible_grid_point():
+    family_b.C.NY = 2
+    model = family_b.PropF(4, (1.5, 0.3), "camber+thick")
+    value = family_b.interval_compliance(model, (1.0, 1.0), dps=35)
+    expected = family_b.mp.iv.mpf("121.95023125230916")
+    assert value.a <= expected <= value.b
+    assert value.b - value.a < family_b.mp.iv.mpf("1e-25")
