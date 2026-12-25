@@ -59,3 +59,15 @@ def test_camber_thick_compliance_is_finite_and_positive():
     value = model.omega((0.0, 0.0))
     assert np.isfinite(value)
     assert value > 0
+
+
+def test_camber_thick_polynomial_stiffness_majorizes_exact_stiffness_on_grid():
+    family_b.C.NY = 2
+    model = family_b.PropF(2, (1.5, 0.3), "camber+thick")
+    _, theta = model.build(order=3)
+    assert 0 < theta < 1
+    for x in np.linspace(-1.0, 1.0, 5):
+        for y in np.linspace(-1.0, 1.0, 5):
+            delta = model.Ks((x, y)) - model.exact_stiffness((x, y))
+            eigmin = np.linalg.eigvalsh((delta + delta.T) / 2).min()
+            assert eigmin >= -1e-7
