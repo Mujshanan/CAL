@@ -822,12 +822,17 @@ d(z)=\det J=a\,c(z_1)=d_0(1+\alpha z_1),
 where \(d_0=d(0)>0\). This is an identity from the bilinear Q4 coordinate
 map, not a fit to parameter samples.
 
-For the code's convention \(J=dN\,X\), the physical shape-function
-gradient is \(B=J^{-1}dN\). Therefore
+For the code's convention \(J=dN\,X\), let
+\(G=J^{-1}dN\) be the \(2\times4\) physical shape-function gradient
+matrix. The \(3\times8\) engineering-strain matrix \(\mathcal B\) is
+obtained from \(G\) by the fixed linear strain-assembly map
+(the rows are \(\epsilon_{xx},\epsilon_{yy},\gamma_{xy}\), with
+interleaved nodal displacement columns). Therefore
 \[
-F(z):=d(z)B(z)=\operatorname{adj}(J(z))\,dN.
+F(z):=d(z)\mathcal B(z)
+=\mathcal E\!\left(\operatorname{adj}(J(z))\,dN\right),
 \]
-Since
+where \(\mathcal E\) denotes that fixed linear assembly map. Since
 \[
 \operatorname{adj}(J)=
 \begin{pmatrix}
@@ -838,8 +843,7 @@ c(z_1)&-b(z_0,z_1)\\
 \(F(z)\) is affine in \((z_0,z_1)\). With the fixed positive-definite
 plane-stress matrix \(D\), define
 \[
-N(z):=d(z)^2B(z)^TDB(z)=F(z)^TDF(z).
-\]
+N(z):=d(z)^2\mathcal B(z)^TD\mathcal B(z)=F(z)^TDF(z).
 Thus \(N(z)\) is a matrix polynomial of total degree at most two and
 \(N(z)\succeq0\) pointwise, because
 \[
