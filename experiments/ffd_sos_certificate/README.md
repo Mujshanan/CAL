@@ -654,7 +654,7 @@ geometry has the bilinear form
 
 \[
 x=x_c+a\xi,\qquad
-y=y_c+b\xi+c\eta+d\xi\eta,
+y=y_c+b\xi+c\eta+r\xi\eta,
 \qquad a=\frac{L}{2N_x}>0.
 \]
 
@@ -662,7 +662,7 @@ Because adjacent vertical edge levels differ by 1/N_y in coordinate e,
 the vertical Jacobian factor is
 
 \[
-c+d\xi
+c+r\xi
 =\frac{H}{2N_y}
 \left[1+\mu_1(1-2t_i(\xi))\right],
 \qquad t_i(\xi)\in[0,1].
@@ -701,7 +701,7 @@ For the geometry above,
 
 \[
 \partial_x=\frac1a\left(
-\partial_\xi-\frac{b+d\eta}{c+d\xi}\partial_\eta
+\partial_\xi-\frac{b+r\eta}{c+d\xi}\partial_\eta
 \right),
 \qquad
 \partial_y=\frac1{c+d\xi}\partial_\eta.
@@ -717,7 +717,7 @@ u_2+u_3\xi+(c+d\xi)\frac{v_1}{a}=0
 \quad\text{at }\xi=\pm1/\sqrt3,
 \]
 
-so u2=-c v1/a and u3=-d v1/a.
+so u2=-c v1/a and u3=-r v1/a.
 Finally, zero epsilon_xx=u_x at both distinct eta-coordinates
 gives u1=-b v1/a. Consequently
 
@@ -817,9 +817,9 @@ nodes of a column, so it cancels from this derivative; consequently
 
 It follows exactly that
 \[
-d(z)=\det J=a\,c(z_1)=d_0(1+\alpha z_1),
+\Delta_q(z)=\det J=a\,c(z_1)=\Delta_{0,q}(1+\alpha_q z_1),
 \]
-where \(d_0=d(0)>0\). This is an identity from the bilinear Q4 coordinate
+where \(\Delta_{0,q}=\Delta_q(0)>0\). This is an identity from the bilinear Q4 coordinate
 map, not a fit to parameter samples.
 
 For the code's convention \(J=dN\,X\), let
@@ -829,7 +829,7 @@ obtained from \(G\) by the fixed linear strain-assembly map
 (the rows are \(\epsilon_{xx},\epsilon_{yy},\gamma_{xy}\), with
 interleaved nodal displacement columns). Therefore
 \[
-F(z):=d(z)\mathcal B(z)
+F_q(z):=\Delta_q(z)\mathcal B_q(z)
 =\mathcal E\!\left(\operatorname{adj}(J(z))\,dN\right),
 \]
 where \(\mathcal E\) denotes that fixed linear assembly map. Since
@@ -843,7 +843,7 @@ c(z_1)&-b(z_0,z_1)\\
 \(F(z)\) is affine in \((z_0,z_1)\). With the fixed positive-definite
 plane-stress matrix \(D\), define
 \[
-N(z):=d(z)^2\mathcal B(z)^TD\mathcal B(z)=F(z)^TDF(z).
+N_q(z):=\Delta_q(z)^2\mathcal B_q(z)^TD\mathcal B_q(z)=F_q(z)^TDF_q(z).
 \]
 Thus \(N(z)\) is a matrix polynomial of total degree at most two and
 \(N(z)\succeq0\) pointwise, because
@@ -869,7 +869,7 @@ The inequality follows from \(|t|\le\theta<1\) and
 \(1+t\ge1-\theta\). Therefore, at this quadrature point,
 \[
 K_{s,q}(z)-K_q(z)
-=\frac{1}{d_{0,q}}
+=\frac{1}{\Delta_{0,q}}
 \left(P_s(t_q)-\frac1{1+t_q}\right)N_q(z)
 \succeq0.
 \]
