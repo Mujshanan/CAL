@@ -209,11 +209,20 @@ def monomials_u(degree):
 
 
 def choose_u(model, degree, grid_n=9):
+    """Select a useful polynomial vector; certificate validity does not depend
+    on solving this auxiliary maximization globally.
+
+    Try two conic solvers and retain the numerically feasible candidate with
+    the best directly recomputed grid minimum.  An inaccurate solver status is
+    not treated as evidence of optimality; it is accepted only as a candidate
+    after finite-value and primal-residual checks.
+    """
     basis = monomials_u(degree)
     Y = cp.Variable((len(basis), len(model.p)))
     t = cp.Variable()
     constraints = []
     grid = np.linspace(-1,1,grid_n)
+    grid_data = []
     for x in grid:
         for y in grid:
             v = np.array([x**a*y**b for a,b in basis])
@@ -226,21 +235,55 @@ def choose_u(model, degree, grid_n=9):
             constraints.append(
                 t <= 2*(model.p @ u) - cp.sum_squares(R @ u)
             )
+            grid_data.append((v, K))
+
     problem = cp.Problem(cp.Maximize(t), constraints)
-    problem.solve(solver="CLARABEL")
-    if problem.status not in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE) or Y.value is None or t.value is None:
-        raise RuntimeError(f"u-selection SDP status: {problem.status}")
-    y_value = np.asarray(Y.value, dtype=float)
-    if not np.all(np.isfinite(y_value)) or not np.isfinite(float(t.value)):
-        raise RuntimeError("u-selection SDP returned non-finite primal values")
-    violations = [np.asarray(c.violation(), dtype=float) for c in constraints]
-    max_violation = max(float(np.max(v)) for v in violations)
-    if not np.isfinite(max_violation) or max_violation > 1e-5:
-        raise RuntimeError(
-            f"u-selection SDP primal residual too large: {max_violation:.3e}"
-        )
-    model.u_selection_status = problem.status
+    attempts = [
+        ("CLARABEL", {"tol_gap_abs": 1e-8, "tol_gap_rel": 1e-8,
+                      "tol_feas": 1e-8, "max_iter": 500}),
+        ("SCS", {"eps": 1e-6, "max_iters": 200000}),
+    ]
+    candidates = []
+    failures = []
+    for solver, options in attempts:
+        try:
+            problem.solve(solver=solver, **options)
+        except Exception as exc:
+            failures.append(f"{solver}: {type(exc).__name__}: {exc}")
+            continue
+        if (problem.status not in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE)
+                or Y.value is None or t.value is None):
+            failures.append(f"{solver}: status={problem.status}")
+            continue
+        y_value = np.asarray(Y.value, dtype=float)
+        if not np.all(np.isfinite(y_value)) or not np.isfinite(float(t.value)):
+            failures.append(f"{solver}: non-finite primal values")
+            continue
+        violations = [np.asarray(c.violation(), dtype=float) for c in constraints]
+        max_violation = max(float(np.max(v)) for v in violations)
+        if not np.isfinite(max_violation) or max_violation > 1e-5:
+            failures.append(f"{solver}: primal residual={max_violation:.3e}")
+            continue
+        values = []
+        for v, K in grid_data:
+            u = y_value.T @ v
+            values.append(float(2*model.p@u - u@K@u))
+        verified_grid_min = min(values)
+        if not np.isfinite(verified_grid_min):
+            failures.append(f"{solver}: non-finite recomputed grid objective")
+            continue
+        candidates.append((verified_grid_min, solver, problem.status,
+                           max_violation, y_value.copy(), float(t.value)))
+
+    if not candidates:
+        raise RuntimeError("u-selection failed: " + "; ".join(failures))
+    best = max(candidates, key=lambda item: item[0])
+    (grid_min, solver, status, max_violation, y_value, t_value) = best
+    model.u_selection_status = f"{solver}:{status}"
+    model.u_selection_solver_candidates = len(candidates)
     model.u_selection_max_violation = max_violation
+    model.u_selection_grid_min = grid_min
+    model.u_selection_t = t_value
     return basis, y_value
 
 
@@ -411,6 +454,8 @@ def run_experiment(nx,ny=2,box=(0.2,0.1),order=6,degree=2,
     basis,Y = choose_u(model,degree)
     g = polynomial_g(model,basis,Y)
     print(f"  u-selection status={model.u_selection_status} "
+          f"candidates={model.u_selection_solver_candidates} "
+          f"grid_min={model.u_selection_grid_min:.9g} "
           f"max_constraint_violation={model.u_selection_max_violation:.3e}")
     lower,status,grams = sos_lower_bound(g)
     grid_gmin = min(
