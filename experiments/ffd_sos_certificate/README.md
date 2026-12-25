@@ -6,7 +6,7 @@ Isolated experiment branch: `experiment/ffd-sos-certificate`.
 
 - Two-parameter, y-only FFD height field:
   `h(t)=H[1+mu1(1-2t)+mu2(6t^2-6t+1)]`.
-- Normalized design variables `z_i=mu_i/b_i` in `[-1,1]`.
+- Normalized design variables `z_i=mu_i/b_i` in `[-1,1]`. The default half-widths `(0.2, 0.1)` keep the height field positive over the full box. The previously supplied `(1.5, 0.3)` box is not admissible for this mapping: it permits negative heights and is rejected by the element-Jacobian check.
 - Plane-stress Q4 finite elements, 2x2 Gauss integration.
 - Left edge fully clamped; unit downward load at the middle node of the right edge.
 - Default material and geometry constants are dimensionless benchmark choices.
