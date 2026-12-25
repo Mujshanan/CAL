@@ -138,6 +138,36 @@ class PropF(Prob):
         return out
 
 
+def taylor_vector(model, degree):
+    """Total-degree Taylor polynomial of K_s(z)^(-1) p at z=0.
+
+    This is only a trial vector; no Taylor remainder claim is needed.
+    """
+    if degree < 0:
+        raise ValueError("Taylor degree must be nonnegative")
+    coeff = {key: matrix for key, matrix in zip(model.keys, model.kcoeff)}
+    K0 = coeff.get((0, 0))
+    if K0 is None:
+        raise ValueError("constant stiffness coefficient is missing")
+    vectors = {(0, 0): np.linalg.solve(K0, model.p)}
+    residual = float(np.linalg.norm(K0 @ vectors[(0, 0)] - model.p))
+    for total in range(1, degree + 1):
+        for ax in range(total + 1):
+            gamma = (ax, total - ax)
+            rhs = np.zeros_like(model.p)
+            for alpha, Ka in coeff.items():
+                if alpha == (0, 0):
+                    continue
+                beta = (gamma[0] - alpha[0], gamma[1] - alpha[1])
+                if beta[0] >= 0 and beta[1] >= 0 and beta in vectors:
+                    rhs += Ka @ vectors[beta]
+            vectors[gamma] = -np.linalg.solve(K0, rhs)
+            check = K0 @ vectors[gamma] + rhs
+            residual = max(residual, float(np.linalg.norm(check)))
+    basis = _ffd.monomials_u(degree)
+    Y = np.vstack([vectors[monomial] for monomial in basis])
+    return basis, Y, residual
+
 def grid_minimum(model, grid_n=41):
     grid = np.linspace(-1.0, 1.0, grid_n)
     best = (float("inf"), None)
@@ -158,6 +188,8 @@ def main():
     parser.add_argument("--order", type=int, default=3)
     parser.add_argument("--grid-n", type=int, default=41)
     parser.add_argument("--degree", type=int, default=1)
+    parser.add_argument("--vector-method", choices=("grid", "taylor"), default="grid")
+    parser.add_argument("--m-values", nargs="+", type=int, default=[0, 1, 2, 3])
     parser.add_argument("--skip-sos", action="store_true")
     args = parser.parse_args()
     for item in args.meshes:
@@ -171,25 +203,29 @@ def main():
         upper, argmin = grid_minimum(model, args.grid_n)
         print(f"{args.family} {item}: theta={theta:.9g} "
               f"grid_UB_candidate={upper:.10f} argmin={argmin}")
+        model.grid_upper_candidate = upper
         if not args.skip_sos:
-            basis, Y = _ffd.choose_u(model, args.degree)
-            g = _ffd.polynomial_g(model, basis, Y)
-            lower, status, grams = _ffd.sos_lower_bound(g)
-            grid = np.linspace(-1.0, 1.0, args.grid_n)
-            grid_g_min = min(
-                _ffd.evaluate_poly(g, (x, y)) for x in grid for y in grid
-            )
-            total = upper - lower
-            vector_part = upper - grid_g_min
-            sos_part = grid_g_min - lower
-            identity = _ffd.sos_identity_residual(g, lower, grams)
-            print(f"  SOS status={status} lower={lower:.10f} "
-                  f"candidate_gap={100*total/abs(upper):.6f}%")
-            print(f"  sampled gap split: UB-grid_min(g)={vector_part:.8g}; "
-                  f"grid_min(g)-SOS={sos_part:.8g}; "
-                  f"sum={vector_part+sos_part:.8g}")
-            print(f"  SOS identity residual={identity:.3e}; "
-                  f"Gram min eigenvalue={min(np.linalg.eigvalsh((G+G.T)/2).min() for G in grams):.3e}")
+            candidates = ([('grid', args.degree)] if args.vector_method == 'grid'
+                          else [('taylor', m) for m in args.m_values])
+            for method, degree in candidates:
+                if method == 'grid':
+                    basis, Y = _ffd.choose_u(model, degree)
+                    taylor_residual = None
+                else:
+                    basis, Y, taylor_residual = taylor_vector(model, degree)
+                g = _ffd.polynomial_g(model, basis, Y)
+                lower, status, grams = _ffd.sos_lower_bound(g)
+                grid = np.linspace(-1.0, 1.0, args.grid_n)
+                grid_g_min = min(_ffd.evaluate_poly(g, (x, y)) for x in grid for y in grid)
+                vector_part = upper - grid_g_min
+                sos_part = grid_g_min - lower
+                identity = _ffd.sos_identity_residual(g, lower, grams)
+                gram_min = min(float(np.linalg.eigvalsh((G + G.T) / 2).min()) for G in grams)
+                print(f"  {method} m={degree} SOS status={status} lower={lower:.10f} candidate_gap={100*(upper-lower)/abs(upper):.6f}%")
+                print(f"    sampled gap split: UB-grid_min(g)={vector_part:.8g}; grid_min(g)-SOS={sos_part:.8g}; sum={vector_part+sos_part:.8g}")
+                print(f"    SOS identity residual={identity:.3e}; Gram min eigenvalue={gram_min:.3e}")
+                if taylor_residual is not None:
+                    print(f"    Taylor recurrence residual={taylor_residual:.3e}")
 
 
 if __name__ == "__main__":
