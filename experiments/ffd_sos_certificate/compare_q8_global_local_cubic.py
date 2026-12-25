@@ -393,6 +393,12 @@ def main():
         "optimizer_success": final_success,
         "heldout_sample_min_g": float(np.min(final_exchange_scores)),
         "fit_relative_residual": exchange_fit["global_fit_relative_residual"],
+        # These are the FINAL post-exchange coefficients, not the initial
+        # pre-exchange fit. Decimal rationals define the frozen trial field.
+        "global_coefficients_decimal_rational": exchange_fit[
+            "global_coefficients_decimal_rational"
+        ],
+        "global_exponents": exchange_fit["global_exponents"],
         "exchange_rounds": exchange_history,
         "training_count_after_exchange": len(training_points),
         "polished_incumbent_compliance": polished_compliance,
