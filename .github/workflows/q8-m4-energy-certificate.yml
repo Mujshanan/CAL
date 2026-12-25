@@ -23,12 +23,18 @@ jobs:
         run: |
           python experiments/ffd_sos_certificate/compare_q8_global_local_cubic.py --parameters 4 --ny 2 --amplitude 0.30 --sobol-power 10 > q8-m4-frozen-field.json
       - name: Assemble full Q8 interval Chebyshev energy polynomial and slab Bernstein bound
+        timeout-minutes: 75
+        shell: bash
         run: |
-          python experiments/ffd_sos_certificate/q8_energy_certificate.py --input q8-m4-frozen-field.json --output q8-m4-energy-certificate.json --max-depth 4 --target 0
-      - uses: actions/upload-artifact@v4
+          set -o pipefail
+          python -u experiments/ffd_sos_certificate/q8_energy_certificate.py --input q8-m4-frozen-field.json --output q8-m4-energy-certificate.json --max-depth 4 --target 0 2>&1 | tee q8-m4-certificate.log
+      - name: Upload certificate and diagnostics (including failed or timed-out assembly)
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: q8-m4-interval-energy-certificate
           path: |
             q8-m4-frozen-field.json
             q8-m4-energy-certificate.json
-          if-no-files-found: error
+            q8-m4-certificate.log
+          if-no-files-found: warn
