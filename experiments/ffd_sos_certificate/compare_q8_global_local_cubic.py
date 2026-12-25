@@ -224,8 +224,8 @@ def main():
     p.add_argument("--sobol-power", type=int, default=8)
     p.add_argument("--starts-per-field", type=int, default=5)
     args = p.parse_args()
-    if args.parameters not in (4, 6):
-        raise SystemExit("matched Q8 comparisons are supported for m=4 and m=6")
+    if args.parameters not in (4, 6, 8):
+        raise SystemExit("matched Q8 comparisons are supported for m=4, m=6, and m=8")
     start = time.perf_counter()
     model = Q8TaperedBeamFE(nx=args.parameters+1, ny=args.ny,
                             m=args.parameters, amplitude=args.amplitude)
