@@ -25,6 +25,10 @@ def test_q15_field_arithmetic_is_exact():
     assert product.a == F(2, 3)*F(7, 4) + 15*F(1, 5)*F(-2, 9)
     assert product.b == F(2, 3)*F(-2, 9) + F(1, 5)*F(7, 4)
     assert x/x == Q15(F(1), F(0))
+    assert Q15(F(1), F(-1, 10)).sign() == 1
+    assert Q15(F(1), F(-1)).sign() == -1
+    assert Q15(F(-1), F(1)).sign() == 1
+    assert Q15(F(-1), F(1, 10)).sign() == -1
     assert tuple(float(v) for v in GAUSS_POINTS) == tuple(GAUSS_3)
     assert tuple(float(v) for v in GAUSS_WEIGHTS) == tuple(GAUSS_W3)
 
