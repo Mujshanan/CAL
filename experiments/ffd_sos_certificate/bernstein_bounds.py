@@ -150,3 +150,11 @@ def coefficient_l1_error_bound(coefficient_radii, box):
             weight *= max(abs(box[i][0]), abs(box[i][1])) ** exponent
         error += radius * weight
     return error
+
+
+def bernstein_upper_bound(poly, box, coefficient_error=Fraction(0)):
+    """Rigorous upper bound obtained from the maximum Bernstein coefficient."""
+    error = q(coefficient_error)
+    if error < 0:
+        raise ValueError("coefficient_error must be nonnegative")
+    return max(power_to_bernstein(poly, box).values()) + error
