@@ -1,0 +1,27 @@
+name: Q8 mesh-refinement gate
+
+on:
+  push:
+    branches: ["experiment/ffd-sos-certificate"]
+    paths:
+      - "experiments/ffd_sos_certificate/q8_volume_cubic.py"
+      - ".github/workflows/q8-mesh-gate.yml"
+  workflow_dispatch:
+
+jobs:
+  q8-mesh-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -r experiments/ffd_sos_certificate/requirements.txt
+      - name: Run Q8 mesh-refinement gate and capture numerical evidence
+        run: |
+          python experiments/ffd_sos_certificate/q8_volume_cubic.py --parameters 4 --ny 2 --amplitude 0.30 --mesh-refinement-only | tee q8-mesh-refinement.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: q8-mesh-refinement-evidence
+          path: q8-mesh-refinement.txt
+          if-no-files-found: error
