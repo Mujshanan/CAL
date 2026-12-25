@@ -1,0 +1,377 @@
+"""Two-parameter y-only FFD plate benchmark with SOS and BnB bounds.
+
+Model: plane-stress Q4 finite elements; left edge clamped; unit downward
+load at the middle node of the right edge. The boundary condition and load
+are explicit model choices, not a claim of a simply-supported truss.
+
+The truncated stiffness polynomial Ks is accepted as an upper bound only
+when its construction assumptions and numerical checks hold. This script
+reports numerical diagnostics; a dense grid is not a proof.
+"""
+from __future__ import annotations
+
+import argparse
+import heapq
+import itertools
+import math
+import time
+from dataclasses import dataclass
+
+import cvxpy as cp
+import numpy as np
+import scipy.sparse as sp
+
+LENGTH, HEIGHT, POISSON = 4.0, 1.0, 0.3
+YOUNG, THICKNESS = 1.0, 1.0
+GAUSS = 1.0 / np.sqrt(3.0)
+D = YOUNG / (1.0 - POISSON**2) * np.array(
+    [[1, POISSON, 0], [POISSON, 1, 0],
+     [0, 0, (1-POISSON)/2]], dtype=float
+)
+
+
+@dataclass
+class FFDPlate:
+    nx: int
+    ny: int = 2
+    box: tuple[float, float] = (1.5, 0.3)
+
+    def __post_init__(self):
+        if self.nx < 1 or self.ny < 1:
+            raise ValueError("nx and ny must be positive")
+        self.b = np.asarray(self.box, dtype=float)
+        if self.b.shape != (2,) or np.any(self.b <= 0):
+            raise ValueError("box must contain two positive half-widths")
+        self.ndof = 2 * (self.nx + 1) * (self.ny + 1)
+        self.nid = lambda i, j: i * (self.ny + 1) + j
+        # All nodes on x=0 are fixed: a clamped left edge.
+        self.fixed = np.array(
+            [dof for j in range(self.ny + 1)
+             for dof in (2*self.nid(0, j), 2*self.nid(0, j)+1)],
+            dtype=int,
+        )
+        self.free = np.setdiff1d(np.arange(self.ndof), self.fixed)
+        load = np.zeros(self.ndof)
+        load[2*self.nid(self.nx, self.ny//2)+1] = -1.0
+        self.p = load[self.free]
+        self.quadrature = [
+            (i, j, xi, eta)
+            for i in range(self.nx) for j in range(self.ny)
+            for xi in (-GAUSS, GAUSS) for eta in (-GAUSS, GAUSS)
+        ]
+
+    def element_data(self, z):
+        mu = self.b * np.asarray(z, dtype=float)
+        coords = np.zeros((self.ndof//2, 2))
+        for i in range(self.nx + 1):
+            t = i / self.nx
+            h = HEIGHT * (
+                1 + mu[0]*(1-2*t) + mu[1]*(6*t*t-6*t+1)
+            )
+            for j in range(self.ny + 1):
+                coords[self.nid(i,j)] = (
+                    LENGTH*t, (j/self.ny - 0.5)*h
+                )
+        result = []
+        dN_template = None
+        for i, j, xi, eta in self.quadrature:
+            nodes = [
+                self.nid(i,j), self.nid(i+1,j),
+                self.nid(i+1,j+1), self.nid(i,j+1)
+            ]
+            dofs = np.array(
+                [d for node in nodes for d in (2*node, 2*node+1)],
+                dtype=int,
+            )
+            dN = 0.25*np.array([
+                [-(1-eta), 1-eta, 1+eta, -(1+eta)],
+                [-(1-xi), -(1+xi), 1+xi, 1-xi],
+            ])
+            jac = dN @ coords[nodes]
+            det = float(np.linalg.det(jac))
+            if not np.isfinite(det) or det <= 0:
+                raise ValueError("Non-positive/non-finite element Jacobian")
+            grad = np.linalg.solve(jac, dN)
+            B = np.zeros((3,8))
+            B[0,0::2] = grad[0]
+            B[1,1::2] = grad[1]
+            B[2,0::2] = grad[1]
+            B[2,1::2] = grad[0]
+            ke = THICKNESS * (B.T @ D @ B) * det
+            result.append((dofs, ke, det))
+        return result
+
+    def exact_stiffness(self, z):
+        K = np.zeros((self.ndof, self.ndof))
+        for dofs, ke, _ in self.element_data(z):
+            K[np.ix_(dofs,dofs)] += ke
+        return K[np.ix_(self.free,self.free)]
+
+    def omega(self, z):
+        K = self.exact_stiffness(z)
+        return float(self.p @ np.linalg.solve(K, self.p))
+
+    def build_upper_surrogate(self, order):
+        """Build Taylor-truncated element stiffness with scalar remainder.
+
+        Returns K polynomial coefficients and contraction theta. A caller
+        must abstain if theta >= 1 or the remainder assumptions fail.
+        """
+        if order < 1:
+            raise ValueError("order must be >= 1")
+        sample_points = [
+            (0,0), (1,0), (-1,0), (0,1), (0,-1), (1,1)
+        ]
+        monomials = [
+            (0,0), (1,0), (0,1), (2,0), (1,1), (0,2)
+        ]
+        V = np.array([
+            [x**a*y**b for a,b in monomials]
+            for x,y in sample_points
+        ], dtype=float)
+        invV = np.linalg.inv(V)
+        sampled = [self.element_data(point) for point in sample_points]
+        coeff = {}
+        theta = 0.0
+        for q in range(len(self.quadrature)):
+            dofs = sampled[0][q][0]
+            numerators = np.array([
+                sampled[k][q][1] * sampled[k][q][2]
+                for k in range(6)
+            ])
+            determinants = np.array([sampled[k][q][2] for k in range(6)])
+            nc = np.einsum("mk,kab->mab", invV, numerators)
+            dc = invV @ determinants
+            scale = max(abs(dc[0]), 1e-300)
+            if abs(dc[3])+abs(dc[4])+abs(dc[5]) > 1e-9*scale:
+                raise ValueError("det(J) is not affine in FFD parameters")
+            d0 = dc[0]
+            alpha, beta = dc[1]/d0, dc[2]/d0
+            th = abs(alpha)+abs(beta)
+            theta = max(theta, th)
+            if th >= 1:
+                return None, theta
+            series = {}
+            for k in range(order):
+                for i in range(k+1):
+                    series[(i,k-i)] = (
+                        (-1)**k * math.comb(k,i)
+                        * alpha**i * beta**(k-i) / d0
+                    )
+            # Uniform geometric-series remainder, added to the constant.
+            series[(0,0)] = series.get((0,0),0.0) + (
+                th**order / ((1-th)*d0)
+            )
+            for (mx,my), matrix in zip(monomials,nc):
+                for (i,j), value in series.items():
+                    key = (mx+i,my+j)
+                    if key not in coeff:
+                        coeff[key] = np.zeros((self.ndof,self.ndof))
+                    coeff[key][np.ix_(dofs,dofs)] += matrix*value
+        self.keys = sorted(coeff)
+        self.kcoeff = np.array([
+            coeff[key][np.ix_(self.free,self.free)]
+            for key in self.keys
+        ])
+        self.theta = theta
+        return self.kcoeff, theta
+
+    def Ks(self,z):
+        mon = np.array([z[0]**a*z[1]**b for a,b in self.keys])
+        return np.tensordot(mon,self.kcoeff,axes=1)
+
+
+def monomials_u(degree):
+    return [(a,k-a) for k in range(degree+1) for a in range(k+1)]
+
+
+def choose_u(model, degree, grid_n=9):
+    basis = monomials_u(degree)
+    Y = cp.Variable((len(basis), len(model.p)))
+    t = cp.Variable()
+    constraints = []
+    grid = np.linspace(-1,1,grid_n)
+    for x in grid:
+        for y in grid:
+            v = np.array([x**a*y**b for a,b in basis])
+            K = model.Ks((x,y))
+            try:
+                R = np.linalg.cholesky(K).T
+            except np.linalg.LinAlgError as exc:
+                raise ValueError("K_s is not numerically positive definite") from exc
+            u = Y.T @ v
+            constraints.append(
+                t <= 2*(model.p @ u) - cp.sum_squares(R @ u)
+            )
+    problem = cp.Problem(cp.Maximize(t), constraints)
+    problem.solve(solver="CLARABEL")
+    if problem.status != cp.OPTIMAL or Y.value is None:
+        raise RuntimeError(f"u-selection SDP status: {problem.status}")
+    return basis, np.asarray(Y.value)
+
+
+def polynomial_g(model,basis,Y):
+    g = {}
+    for i,(a,b) in enumerate(basis):
+        g[(a,b)] = g.get((a,b),0.0) + 2*model.p@Y[i]
+    for k,(kx,ky) in enumerate(model.keys):
+        M = Y @ model.kcoeff[k] @ Y.T
+        for i,(ax,ay) in enumerate(basis):
+            for j,(bx,by) in enumerate(basis):
+                key = (ax+bx+kx, ay+by+ky)
+                g[key] = g.get(key,0.0)-M[i,j]
+    return g
+
+
+def sos_lower_bound(g):
+    degree = max(a+b for a,b in g)
+    d = math.ceil(degree/2)
+    if d < 2:
+        raise ValueError("SOS degree too low for four localizing terms")
+    allm = [(i,j) for i in range(2*d+1) for j in range(2*d+1-i)]
+    index = {m:i for i,m in enumerate(allm)}
+    gv = np.zeros(len(allm))
+    for m,value in g.items():
+        gv[index[m]] = value
+    multipliers = [
+        ({(0,0):1.0},d),
+        ({(0,0):1.0,(2,0):-1.0},d-1),
+        ({(0,0):1.0,(0,2):-1.0},d-1),
+        ({(0,0):1.0,(2,0):-1.0,(0,2):-1.0,(2,2):1.0},d-2),
+    ]
+    t = cp.Variable()
+    expr = gv.copy() - cp.hstack([t]+[0]*(len(allm)-1))
+    grams = []
+    for multiplier,degree_sos in multipliers:
+        basis = [(i,j) for i in range(degree_sos+1)
+                 for j in range(degree_sos+1-i)]
+        n = len(basis)
+        G = cp.Variable((n,n), PSD=True)
+        grams.append(G)
+        rows,cols,vals = [],[],[]
+        for p,(a,b) in enumerate(basis):
+            for q,(c,e) in enumerate(basis):
+                for (mx,my),mc in multiplier.items():
+                    rows.append(index[(a+c+mx,b+e+my)])
+                    cols.append(p+q*n)
+                    vals.append(mc)
+        A = sp.csr_matrix((vals,(rows,cols)),shape=(len(allm),n*n))
+        expr = expr - A @ cp.vec(G,order="F")
+    problem = cp.Problem(cp.Maximize(t),[expr == 0])
+    problem.solve(solver="CLARABEL")
+    if problem.status != cp.OPTIMAL or t.value is None:
+        raise RuntimeError(f"SOS SDP status: {problem.status}")
+    gram_values = [np.asarray(G.value) for G in grams]
+    return float(t.value), problem.status, gram_values
+
+
+def evaluate_poly(g,z):
+    return sum(c*z[0]**a*z[1]**b for (a,b),c in g.items())
+
+
+def branch_and_bound(model, upper_bound, tol, cap=6000):
+    keys, Kc, p = model.keys, model.kcoeff, model.p
+    max_degree = max(a+b for a,b in keys)
+
+    def lower_bound(center, halfwidth):
+        K = model.Ks(center)
+        u = np.linalg.solve(K,p)
+        qcoef = np.einsum("i,kij,j->k",u,Kc,u)
+        q = np.zeros((max_degree+1,max_degree+1))
+        for (a,b),value in zip(keys,qcoef):
+            q[a,b] = value
+
+        def transform(c,h):
+            T = np.zeros((max_degree+1,max_degree+1))
+            for j in range(max_degree+1):
+                for a in range(j+1):
+                    T[a,j] = math.comb(j,a)*c**(j-a)*h**a
+            return T
+
+        local = transform(center[0],halfwidth[0]) @ q @ transform(
+            center[1],halfwidth[1]
+        ).T
+        variation = np.abs(local).sum()-abs(local[0,0])
+        return float(2*p@u-local[0,0]-variation)
+
+    heap = []
+    center, half = (0.0,0.0),(1.0,1.0)
+    heapq.heappush(heap,(lower_bound(center,half),center,half))
+    visited = 0
+    while heap and visited < cap:
+        lb,center,half = heapq.heappop(heap)
+        visited += 1
+        if lb >= upper_bound*(1-tol):
+            continue
+        axis = 0 if half[0] >= half[1] else 1
+        child_half = list(half)
+        child_half[axis] /= 2
+        for sign in (-1,1):
+            child_center = list(center)
+            child_center[axis] += sign*child_half[axis]
+            child_center = tuple(child_center)
+            child_half_tuple = tuple(child_half)
+            heapq.heappush(
+                heap,(lower_bound(child_center,child_half_tuple),
+                      child_center,child_half_tuple)
+            )
+    return visited, not heap
+
+
+def run_experiment(nx,ny=2,box=(1.5,0.3),order=6,degree=2,
+                   grid_n=41,bnb_cap=6000):
+    start = time.time()
+    model = FFDPlate(nx,ny,box)
+    _,theta = model.build_upper_surrogate(order)
+    if theta >= 1:
+        print(f"NX={nx} ABSTAIN: theta={theta:.6g} >= 1")
+        return
+    # This is a numerical candidate UB, not a rigorous global upper bound.
+    grid = np.linspace(-1,1,grid_n)
+    values = np.array([[model.omega((x,y)) for y in grid] for x in grid])
+    upper = float(values.min())
+    arg = np.unravel_index(values.argmin(),values.shape)
+    print(f"NX={nx} NY={ny} theta={theta:.6g} grid_UB={upper:.9g} "
+          f"at=({grid[arg[0]]:.4g},{grid[arg[1]]:.4g})")
+    basis,Y = choose_u(model,degree)
+    g = polynomial_g(model,basis,Y)
+    lower,status,grams = sos_lower_bound(g)
+    grid_gmin = min(
+        evaluate_poly(g,(x,y)) for x in np.linspace(-1,1,61)
+        for y in np.linspace(-1,1,61)
+    )
+    psd_eigs = [float(np.linalg.eigvalsh((G+G.T)/2).min()) for G in grams]
+    gap = (upper-lower)/abs(upper) if upper else float("inf")
+    print(f"  SOS status={status} lower={lower:.9g} gap={100*gap:.6g}%")
+    print(f"  grid_min(g)={grid_gmin:.9g}; min Gram eigenvalues={psd_eigs}")
+    bnb_results = []
+    for tol in (1e-2,1e-3,1e-4):
+        count,done = branch_and_bound(model,upper,tol,bnb_cap)
+        bnb_results.append((tol,count,done))
+        print(f"  BnB tol={tol:g}: boxes={count} "
+              f"{'done' if done else 'CAP'}")
+    print(f"  elapsed={time.time()-start:.2f}s")
+    return {
+        "nx":nx,"ny":ny,"theta":theta,"grid_upper_candidate":upper,
+        "sos_lower":lower,"relative_gap":gap,"grid_g_min":grid_gmin,
+        "gram_min_eigenvalues":psd_eigs,"bnb":bnb_results,
+        "status":"NUMERICAL_DIAGNOSTIC_ONLY",
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--meshes", nargs="+", default=["4x2","8x4","8x2","16x2"])
+    parser.add_argument("--order", type=int, default=6)
+    parser.add_argument("--degree", type=int, default=2)
+    parser.add_argument("--box", nargs=2,type=float,default=(1.5,0.3))
+    args = parser.parse_args()
+    for item in args.meshes:
+        nx,ny = map(int,item.lower().split("x"))
+        try:
+            run_experiment(nx,ny,tuple(args.box),args.order,args.degree)
+        except Exception as exc:
+            print(f"NX={nx} NY={ny} ABSTAIN: {type(exc).__name__}: {exc}")
+
+if __name__ == "__main__":
+    main()
