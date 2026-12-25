@@ -291,6 +291,120 @@ def main():
             "termwise_incompatibility_slack_sampled": rho,
             "sample_min_g_positive": bool(np.min(sample_g) > 0),
         }
+    # Polish the compliance incumbent separately from field improvement.
+    # Then perform two adversarial exchange rounds: minimize the current global
+    # field, append its worst point, and refit on the augmented training set.
+    # Everything here remains a floating-point diagnostic, not a certificate.
+    ranked = np.argsort(compliance)[:min(5, len(compliance))]
+    a_slab, slab_lo, slab_hi = model.feasible_affine_slab()
+    a_slab = np.asarray([float(x) for x in a_slab])
+    slab_lo, slab_hi = float(slab_lo), float(slab_hi)
+    slab_constraints = [
+        {"type": "ineq", "fun": lambda y: slab_hi-a_slab @ y},
+        {"type": "ineq", "fun": lambda y: a_slab @ y-slab_lo},
+    ]
+    polished_candidates = []
+    for idx in ranked:
+        result = minimize(
+            lambda y: model.compliance(model.independent_coordinates(
+                project_feasible(model, y))),
+            x0=project_feasible(model, training_points[int(idx)]),
+            method="SLSQP", bounds=[(-1, 1)]*(args.parameters-1),
+            constraints=slab_constraints,
+            options={"maxiter": 120, "ftol": 1e-11},
+        )
+        y_polished = project_feasible(model, result.x)
+        polished_candidates.append((
+            float(model.compliance(model.independent_coordinates(y_polished))),
+            y_polished.tolist(), bool(result.success), str(result.message),
+        ))
+    polished_candidates.sort(key=lambda item: item[0])
+    polished_compliance, polished_y, polish_success, polish_message = polished_candidates[0]
+
+    exchange_history = []
+    exchange_points = []
+    exchange_field = global_eval
+    for round_index in range(2):
+        current_scores = np.asarray([g_at(exchange_field, y) for y in points])
+        starts_exchange = [
+            points[int(np.argmin(current_scores))],
+            incumbent,
+            np.asarray(polished_y, dtype=float),
+        ]
+        optimized_exchange = []
+        for x0 in starts_exchange:
+            result = minimize(
+                lambda y: g_at(exchange_field, project_feasible(model, y)),
+                x0=project_feasible(model, x0), method="SLSQP",
+                bounds=[(-1, 1)]*(args.parameters-1),
+                constraints=slab_constraints,
+                options={"maxiter": 120, "ftol": 1e-10},
+            )
+            y_worst = project_feasible(model, result.x)
+            optimized_exchange.append((float(g_at(exchange_field, y_worst)),
+                                       y_worst, bool(result.success)))
+        worst_value, worst_y, worst_success = min(optimized_exchange,
+                                                   key=lambda item: item[0])
+        exchange_points.append(worst_y.copy())
+        exchange_history.append({
+            "round": round_index+1,
+            "worst_g_before_refit": worst_value,
+            "worst_point": worst_y.tolist(),
+            "optimizer_success": worst_success,
+            "training_count_before": len(training_points),
+        })
+        training_points = np.vstack([training_points, worst_y.reshape(1, -1)])
+        exchange_field, _local_unused, exchange_fit = fit_fields(model, training_points)
+        exchange_history[-1]["global_fit_relative_residual_after_refit"] = (
+            exchange_fit["global_fit_relative_residual"])
+        exchange_history[-1]["training_count_after"] = len(training_points)
+
+    final_exchange_scores = np.asarray([g_at(exchange_field, y) for y in points])
+    final_exchange_starts = [
+        points[int(np.argmin(final_exchange_scores))],
+        *exchange_points,
+        np.asarray(polished_y, dtype=float),
+    ]
+    final_exchange_min = float(np.min(final_exchange_scores))
+    final_exchange_optimized = []
+    for x0 in final_exchange_starts:
+        result = minimize(
+            lambda y: g_at(exchange_field, project_feasible(model, y)),
+            x0=project_feasible(model, x0), method="SLSQP",
+            bounds=[(-1, 1)]*(args.parameters-1),
+            constraints=slab_constraints,
+            options={"maxiter": 120, "ftol": 1e-10},
+        )
+        y_worst = project_feasible(model, result.x)
+        final_exchange_optimized.append((float(g_at(exchange_field, y_worst)),
+                                         y_worst, bool(result.success)))
+    final_value, final_y, final_success = min(final_exchange_optimized,
+                                                key=lambda item: item[0])
+    final_exchange_min = min(final_exchange_min, final_value)
+    final_exchange = {
+        "adversarial_min_g_after_exchange": final_exchange_min,
+        "adversarial_argmin": final_y.tolist(),
+        "optimizer_success": final_success,
+        "heldout_sample_min_g": float(np.min(final_exchange_scores)),
+        "fit_relative_residual": exchange_fit["global_fit_relative_residual"],
+        "exchange_rounds": exchange_history,
+        "training_count_after_exchange": len(training_points),
+        "polished_incumbent_compliance": polished_compliance,
+        "polished_incumbent_y": polished_y,
+        "polish_optimizer_success": polish_success,
+        "polish_optimizer_message": polish_message,
+        "sample_incumbent_compliance": incumbent_upper,
+        "sample_to_polished_improvement": incumbent_upper-polished_compliance,
+        "polished_incumbent_to_exchanged_field_slack": (
+            polished_compliance/final_exchange_min if final_exchange_min > 0 else None
+        ),
+        "limitations": [
+            "incumbent polish is a local floating-point FE optimization, not a global optimum",
+            "exchange points and post-exchange minima are optimizer diagnostics, not certified extrema",
+            "held-out validation set is unchanged across refits",
+        ],
+    }
+
     report = {
         "status": "FLOATING_POINT_DIAGNOSTIC_ONLY_NOT_A_CERTIFICATE",
         "parameters": args.parameters,
@@ -304,6 +418,7 @@ def main():
         "incumbent_compliance": incumbent_upper,
         "fit": fit,
         "fields": reports,
+        "exchange_and_incumbent_polish": final_exchange,
         "runtime_seconds": time.perf_counter()-start,
         "limitations": [
             "least-squares coefficients and FE evaluations use floating point",
