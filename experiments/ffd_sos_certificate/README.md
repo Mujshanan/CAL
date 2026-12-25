@@ -915,6 +915,41 @@ determinant lower bound decreases under h-refinement, as expected; the
 mesh-independent statement is the normalized ratio bound, not an
 absolute mesh-independent Jacobian bound.
 
+For clarity, the mesh-independent bound follows directly from the Q4
+mapping. Write the nodal section heights as
+
+\[
+H_i(z)=H_{0,i}\left(1+a\sum_j\phi_j(t_i)z_j\right).
+\]
+
+At a Gauss abscissa \(\xi\in(-1,1)\) in column \(i\), the vertical
+Jacobian factor is the positive convex combination
+
+\[
+c_i(\xi,z)=\frac{(1-\xi)H_i(z)+(1+\xi)H_{i+1}(z)}{4}.
+\]
+
+Consequently
+
+\[
+\frac{c_i(\xi,z)}{c_i(\xi,0)}
+=1+a\sum_j w_{ij}(\xi)z_j,
+\quad
+w_{ij}(\xi)=
+\frac{(1-\xi)H_{0,i}\phi_j(t_i)
+ +(1+\xi)H_{0,i+1}\phi_j(t_{i+1})}
+ {(1-\xi)H_{0,i}+(1+\xi)H_{0,i+1}}.
+\]
+
+All \(w_{ij}\geq0\), and \(\sum_jw_{ij}\leq1\), because the nodal
+hat functions are nonnegative and sum to at most one. Thus
+\(\sum_j|a w_{ij}|\leq a\), which proves the normalized
+coefficient-l1 bound at every quadrature point, for every mesh and every
+parameter count. It also gives the full-box positivity estimate
+\(c_i(\xi,z)\geq(1-a)c_i(\xi,0)\). This is an analytic theorem for
+this specified vertical-column Q4 geometry, not an inference from the
+finite mesh sweep. The sweep is a regression check of the implementation.
+
 The numerical preflight checked the affine determinant identity and found
 the following values for `NY=2`, meshes `NX=16,32,64,128`, and
 `m=4,6,8`:
