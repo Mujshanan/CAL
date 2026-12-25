@@ -441,7 +441,7 @@ def branch_and_bound(model, upper_bound, tol, cap=6000):
 
 
 def run_experiment(nx,ny=2,box=(0.2,0.1),order=6,degree=2,
-                   grid_n=41,bnb_cap=6000):
+                   grid_n=41,bnb_cap=6000,skip_bnb=False):
     start = time.time()
     model = FFDPlate(nx,ny,box)
     _,theta = model.build_upper_surrogate(order)
@@ -469,14 +469,16 @@ def run_experiment(nx,ny=2,box=(0.2,0.1),order=6,degree=2,
     psd_eigs = [float(np.linalg.eigvalsh((G+G.T)/2).min()) for G in grams]
     gap = (upper-lower)/abs(upper) if upper else float("inf")
     print(f"  SOS status={status} lower={lower:.9g} gap={100*gap:.6g}%")
-    print(f"  grid_min(g)={grid_gmin:.9g}; min Gram eigenvalues={psd_eigs}")
+    gram_sizes = [int(G.shape[0]) for G in grams]
+    print(f"  grid_min(g)={grid_gmin:.9g}; Gram sizes={gram_sizes}; "
+          f"min Gram eigenvalues={psd_eigs}")
     bnb_results = []
-    for tol in (1e-2,1e-3,1e-4):
-        count,done = branch_and_bound(model,upper,tol,bnb_cap)
-        bnb_results.append((tol,count,done))
-        print(f"  BnB tol={tol:g}: boxes={count} "
-              f"{'done' if done else 'CAP'}")
-    print(f"  elapsed={time.time()-start:.2f}s")
+    if not skip_bnb:
+        for tol in (1e-2,1e-3,1e-4):
+            count,done = branch_and_bound(model,upper,tol,bnb_cap)
+            bnb_results.append((tol,count,done))
+            print(f"  BnB tol={tol:g}: boxes={count} "
+                  f"{'done' if done else 'CAP'}")
     identity_residual = sos_identity_residual(g, lower, grams)
     majorant_min, majorant_at = stiffness_majorant_grid_check(model, n=3)
     if identity_residual > 1e-5:
@@ -494,7 +496,8 @@ def run_experiment(nx,ny=2,box=(0.2,0.1),order=6,degree=2,
     return {
         "nx":nx,"ny":ny,"theta":theta,"grid_upper_candidate":upper,
         "sos_lower":lower,"relative_gap":gap,"grid_g_min":grid_gmin,
-        "gram_min_eigenvalues":psd_eigs,"identity_residual":identity_residual,
+        "gram_sizes":gram_sizes,"gram_min_eigenvalues":psd_eigs,
+        "identity_residual":identity_residual,
         "majorant_grid_min_eigenvalue":majorant_min,"bnb":bnb_results,
         "status":"NUMERICAL_DIAGNOSTIC_ONLY",
     }
@@ -505,17 +508,25 @@ def main():
     parser.add_argument("--meshes", nargs="+", default=["4x2","8x4","8x2","16x2"])
     parser.add_argument("--order", type=int, default=6)
     parser.add_argument("--degree", type=int, default=2)
+    parser.add_argument("--degrees", nargs="+", type=int)
+    parser.add_argument("--skip-bnb", action="store_true")
     parser.add_argument("--box", nargs=2,type=float,default=(0.2,0.1))
     args = parser.parse_args()
     for item in args.meshes:
         nx,ny = map(int,item.lower().split("x"))
-        try:
-            result = run_experiment(nx,ny,tuple(args.box),args.order,args.degree)
-            if result is not None and result.get("status") == "UNEXPECTED_ABSTAIN":
-                raise RuntimeError(result.get("reason","unexpected abstention"))
-        except Exception as exc:
-            print(f"NX={nx} NY={ny} ABSTAIN: {type(exc).__name__}: {exc}", flush=True)
-            raise SystemExit(1) from exc
+        degrees = args.degrees if args.degrees else [args.degree]
+        for degree in degrees:
+            try:
+                result = run_experiment(
+                    nx,ny,tuple(args.box),args.order,degree,
+                    skip_bnb=args.skip_bnb
+                )
+                if result is not None and result.get("status") == "UNEXPECTED_ABSTAIN":
+                    raise RuntimeError(result.get("reason","unexpected abstention"))
+            except Exception as exc:
+                print(f"NX={nx} NY={ny} DEGREE={degree} ABSTAIN: "
+                      f"{type(exc).__name__}: {exc}", flush=True)
+                raise SystemExit(1) from exc
 
 if __name__ == "__main__":
     main()
