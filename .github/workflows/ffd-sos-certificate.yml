@@ -32,4 +32,4 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install -r experiments/ffd_sos_certificate/requirements.txt pytest
       - run: python -m pytest -q experiments/ffd_sos_certificate/test_ffd_sos.py
-      - run: python experiments/ffd_sos_certificate/ffd_sos.py --meshes 2x2 --order 3 --degrees 0 1 --skip-bnb --box 0.2 0.1
+      - run: python experiments/ffd_sos_certificate/ffd_sos.py --meshes 2x2 --order 3 --degrees 0 1 2 3 4 --skip-bnb --box 0.2 0.1
