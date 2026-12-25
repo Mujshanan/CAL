@@ -1,5 +1,9 @@
 name: FFD SOS experiment
 
+concurrency:
+  group: ffd-sos-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [ "experiment/ffd-sos-certificate" ]
