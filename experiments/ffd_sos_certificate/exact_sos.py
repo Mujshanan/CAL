@@ -140,9 +140,12 @@ def certify_sos_lower_bound(
     shift_allowance = shift * sum(len(basis) for basis in bases)
     epsilon = residual_l1 + shift_allowance + coefficient_error
     certified_lower = tq - epsilon
+    certified_lower_float = float(certified_lower)
+    if Fraction.from_float(certified_lower_float) > certified_lower:
+        certified_lower_float = math.nextafter(certified_lower_float, -math.inf)
     return {
         "certified_lower": certified_lower,
-        "certified_lower_float": float(certified_lower),
+        "certified_lower_float": certified_lower_float,
         "diagonal_shift": shift,
         "identity_residual_l1": residual_l1,
         "shift_allowance": shift_allowance,
