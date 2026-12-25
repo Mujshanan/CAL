@@ -311,9 +311,7 @@ frozen-rule reciprocal order 9. The order-9 numerical SOS lower estimate is
 of 0.000501%. The purpose of the high-order exact run is to report, at this
 same order, the rational diagonal shift, exact coefficient-residual
 allowance, total correction, correction relative to the feasible upper
-value, and Gram dimensions. No high-order exact result is claimed until that
-CI step completes. Follow with the same order-9 discharge at 16x2 and 32x2
-to measure relative correction scaling at fixed degree-1 Gram dimensions.
+value, and Gram dimensions. 
 
 ### Boundary-weighted Sobol: positive but masked result (CI run 51810390063)
 
@@ -333,3 +331,39 @@ The boundary-weighted Gram minimum eigenvalue was -3.621e-7 before rational
 discharge; this is not an exact PSD test. CI run
 [51810390063](https://github.com/Mujshanan/CAL/actions/runs/51810390063)
 passed syntax, tests, and all numerical commands.
+
+
+### Frozen-rule order-9 exact discharge and mesh scaling (CI run 51813339119)
+
+The order-9 exact rational discharge passed for 8x2, 16x2, and 32x2.
+The exact Fraction LDL^T check passed for all four shifted Gram matrices
+at every mesh. The SOS polynomial degree at s=9 gives Gram dimensions
+[28, 21, 21, 15] (total dimension 85), unchanged across these meshes.
+The earlier 4x2 order-3 regression has dimensions [10, 6, 6, 3]
+(total 25).
+
+| Mesh | s | Numerical t | Exact discharged lower | Shift | Exact residual l1 | Total correction (t - lower) | Correction / feasible candidate |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 4x2 | 3 | 120.1085734775 | 120.108570188 | 1.316e-7 | 5.681e-14 | 3.2895e-6 | 2.70e-8 |
+| 8x2 | 9 | 172.2406855800 | 172.24067773 | 9.235e-8 | 9.851e-14 | 7.8500e-6 | 4.56e-8 |
+| 16x2 | 9 | 183.0804182782 | 183.0804043 | 1.645e-7 | 1.158e-13 | 1.39782e-5 | 7.63e-8 |
+| 32x2 | 9 | 186.1334481762 | 186.133434829 | 1.570e-7 | 1.708e-13 | 1.33472e-5 | 7.17e-8 |
+
+The total correction is the difference between the numerical t and the
+exact discharged lower bound; it includes the diagonal-shift allowance
+and the exact coefficient-identity residual. Ratios use the respective
+grid feasible candidate values (121.9502312523, 172.2415486636,
+183.0813085047, and 186.1343447565). The displayed shifts and residuals
+are rounded; the lower-bound differences are the authoritative total
+corrections.
+
+At s=9 the relative correction remains below 8e-8 across 8x2--32x2.
+Its absolute size grows from 7.85e-6 to about 1.4e-5 and then slightly
+falls; it does not scale monotonically with mesh. The correction is
+negligible relative to the candidate value, but this does not close the
+separate physical-proof obligations: rigorous interval evaluation of the
+feasible point, exact/interval validation of the stiffness-majorant and
+interpolation identities, and continuum convergence.
+CI run [51813339119](https://github.com/Mujshanan/CAL/actions/runs/51813339119)
+passed both smoke and syntax jobs, including tests and all three order-9
+exact-discharge commands.
