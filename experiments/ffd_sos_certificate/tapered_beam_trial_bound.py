@@ -26,7 +26,11 @@ IPoly = dict[Exponent, Interval]
 
 
 def q(x):
-    return x if isinstance(x, F) else F(x)
+    if isinstance(x, F):
+        return x
+    if isinstance(x, (float, np.floating)):
+        return F(str(float(x)))
+    return F(x)
 
 
 def iv(x) -> Interval:
@@ -305,14 +309,16 @@ def certify_compliance_lower_bound(nx=2, ny=2, m=1, order=3, decimals=10,
     center, radii = interval_polynomial_center_radius(polynomial)
     box = tuple((F(-1), F(1)) for _ in range(m))
     coefficient_error = coefficient_l1_error_bound(radii, box)
+    initial_upper = bernstein_upper_bound(center, box, coefficient_error)
     if depth:
+        epsilon = max(F(1, 10**30), abs(initial_upper)/10**12)
         upper_result = subdivided_bernstein_upper_bound(
-            center, box, target=F(10**30), max_depth=depth,
+            center, box, target=initial_upper-epsilon, max_depth=depth,
             coefficient_error=coefficient_error,
         )
         energy_upper = upper_result.upper_bound
     else:
-        energy_upper = bernstein_upper_bound(center, box, coefficient_error)
+        energy_upper = initial_upper
     load_work = sum((q(f)*v for f, v in zip(model.load, trial)), F(0))
     compliance_lower = 2*load_work-energy_upper
     return {
@@ -335,9 +341,10 @@ def main():
     parser.add_argument("--parameters", type=int, default=1)
     parser.add_argument("--order", type=int, default=3)
     parser.add_argument("--decimals", type=int, default=10)
+    parser.add_argument("--depth", type=int, default=0)
     args = parser.parse_args()
     result = certify_compliance_lower_bound(
-        args.nx, args.ny, args.parameters, args.order, args.decimals
+        args.nx, args.ny, args.parameters, args.order, args.decimals, args.depth
     )
     print("VALIDATED_VARIATIONAL_COMPLIANCE_LOWER_BOUND")
     for key in ("compliance_lower", "trial_load_work", "trial_energy_upper",
