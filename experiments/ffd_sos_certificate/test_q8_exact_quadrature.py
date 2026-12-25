@@ -7,7 +7,10 @@ from q8_exact_quadrature import (
     GAUSS_WEIGHTS,
     Q15,
     element_quadrature_data,
+    enclose_element_stiffness,
+    enclose_q15,
     exact_element_stiffness,
+    sqrt15_bounds,
 )
 from q8_volume_cubic import (
     D,
@@ -92,3 +95,31 @@ def test_exact_q8_element_stiffness_matches_float_quadrature():
     assert np.max(np.abs(exact_float-expected)) < 5e-10
     assert np.max(np.abs(exact_float-exact_float.T)) < 1e-12
     assert np.all(np.diag(exact_float) > 0)
+
+
+
+def test_rational_sqrt15_enclosures_are_exact_and_contain_algebraic_values():
+    lower_root, upper_root = sqrt15_bounds(24)
+    assert lower_root*lower_root < 15 < upper_root*upper_root
+    for value in (
+        Q15(F(1, 3), F(2, 7)),
+        Q15(F(-5, 9), F(-3, 11)),
+        Q15(F(7, 13), F(0)),
+    ):
+        lo, hi = enclose_q15(value, 24)
+        assert (value-Q15(lo)).sign() >= 0
+        assert (Q15(hi)-value).sign() >= 0
+        assert lo <= hi
+
+
+def test_exact_element_stiffness_interval_enclosure_contains_exact_matrix():
+    z = tuple(F(0) for _ in range(4))
+    exact = exact_element_stiffness(5, 2, 4, F(3, 10), z, 1, 0)
+    enclosed = enclose_element_stiffness(
+        5, 2, 4, F(3, 10), z, 1, 0, decimal_places=20
+    )
+    for i in range(16):
+        for j in range(16):
+            lo, hi = enclosed[i][j]
+            assert (exact[i][j]-Q15(lo)).sign() >= 0
+            assert (Q15(hi)-exact[i][j]).sign() >= 0
