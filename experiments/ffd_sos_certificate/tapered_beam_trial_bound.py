@@ -121,6 +121,8 @@ def interval_gauss_root() -> Interval:
 
 
 def shape_derivatives_interval(xi: Interval, eta: Interval):
+    if xi[0] > xi[1] or eta[0] > eta[1]:
+        raise ValueError("shape-derivative input intervals must be ordered")
     one = iv(1)
     quarter = iv(F(1, 4))
     one_minus_eta = isub(one, eta)
