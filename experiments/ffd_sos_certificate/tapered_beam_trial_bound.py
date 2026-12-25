@@ -369,10 +369,6 @@ def main():
     print("BOUNDS_ARE_EXACT_RATIONAL_CERTIFICATES; GAP_IS_REPORTED_ONLY_IF_LOWER_POSITIVE")
 
 
-if __name__ == "__main__":
-    main()
-
-
 
 def stiffness_interval_at_zero(model: TaperedBeamFE):
     """Assemble an exact-rational interval enclosure of the free stiffness."""
@@ -547,3 +543,7 @@ def certified_compliance_upper_at_zero(model: TaperedBeamFE, trial,
         "inverse_norm_upper": inverse_norm_upper,
         "inverse_residual_norm_upper": delta,
     }
+
+
+if __name__ == "__main__":
+    main()
