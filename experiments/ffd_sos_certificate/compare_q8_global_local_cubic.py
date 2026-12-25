@@ -421,6 +421,31 @@ def main():
         ],
     }
 
+    # Verify the exported 12-decimal incumbent in exact rational arithmetic.
+    # This checks the physical box and volume equality for the point that a
+    # later interval upper-bound routine must actually evaluate.
+    incumbent_y_exact = tuple(
+        Fraction(value)
+        for value in final_exchange["polished_incumbent_y_decimal_rational"]
+    )
+    incumbent_z_exact = model.independent_coordinates(incumbent_y_exact)
+    if not all(Fraction(-1) <= value <= Fraction(1)
+               for value in incumbent_z_exact):
+        raise ArithmeticError(
+            "12-decimal rationalized polished incumbent is outside the exact "
+            "volume-preserving physical box"
+        )
+    final_exchange["polished_incumbent_z_decimal_rational"] = [
+        str(value) for value in incumbent_z_exact
+    ]
+    final_exchange["rationalized_incumbent_minimum_box_slack"] = str(
+        min(min(value + 1, 1 - value) for value in incumbent_z_exact)
+    )
+    final_exchange["rationalized_incumbent_exact_volume_residual"] = str(
+        sum((c*z for c, z in zip(model.volume_coefficients, incumbent_z_exact)),
+            Fraction(0))
+    )
+
     report = {
         "status": "FLOATING_POINT_DIAGNOSTIC_ONLY_NOT_A_CERTIFICATE",
         "parameters": args.parameters,
