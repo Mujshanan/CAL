@@ -126,3 +126,31 @@ def test_trial_field_contraction_is_exact_and_reports_post_contraction_width():
     assert report["coefficient_count"] == len(energy)
     assert report["polynomial_total_degree"] <= 4
     assert report["sum_coefficient_radii"] >= report["max_coefficient_radius"]
+
+
+
+def test_direct_cofactor_contraction_matches_full_matrix_contraction():
+    from q8_energy_polynomial import (
+        contract_cofactor_with_trial_field,
+        contract_numerator_with_trial_field,
+    )
+
+    model = Q8TaperedBeamFE(nx=5, ny=2, m=4, amplitude=0.30)
+    nodes = model.elements[3 * model.ny + 1]
+    local = [model.free_index.get(int(dof))
+             for node in nodes for dof in (2*node, 2*node+1)]
+    nfree = len(model.free)
+    exponents = ((0, 0, 0), (1, 0, 0), (0, 1, 1))
+    coefficients = [[F(0) for _ in range(nfree)] for _ in exponents]
+    for k, index in enumerate(local):
+        if index is not None:
+            coefficients[0][index] = F(k+1, 17)
+            coefficients[1][index] = F(k-2, 23)
+            coefficients[2][index] = F(3-k, 29)
+
+    _det, W, N = quadrature_polynomial(
+        5, 2, 4, F(3, 10), 3, 1, GAUSS_POINTS[0], GAUSS_POINTS[2]
+    )
+    full = contract_numerator_with_trial_field(N, exponents, coefficients, local)
+    direct = contract_cofactor_with_trial_field(W, exponents, coefficients, local)
+    assert direct == full
