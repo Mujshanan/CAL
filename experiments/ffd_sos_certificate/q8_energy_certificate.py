@@ -7,7 +7,7 @@ Returns a lower bound only; no feasible compliance upper bound is inferred.
 from fractions import Fraction as F
 from time import perf_counter
 
-from q8_exact_quadrature import GAUSS_POINTS, GAUSS_WEIGHTS
+from q8_exact_quadrature import (\n    GAUSS_POINTS, GAUSS_WEIGHTS, exact_element_stiffness, enclose_q15,\n)
 from q8_volume_cubic import Q8TaperedBeamFE
 from q8_energy_polynomial import contract_cofactor_with_trial_field, quadrature_polynomial
 from q8_chebyshev_majorant import (
@@ -162,6 +162,142 @@ def certify_q8_slab_lower_bound(build_result, target=F(0), max_depth=8):
     }
 
 
+
+def _sqrt_upper_rational(value, scale=10**12):
+    """Rational upper enclosure of sqrt(value), using integer arithmetic."""
+    from math import isqrt
+    if value < 0:
+        raise ValueError("square-root argument must be nonnegative")
+    scaled = (value.numerator*scale*scale + value.denominator-1)//value.denominator
+    root = isqrt(scaled)
+    if root*root < scaled:
+        root += 1
+    return F(root, scale)
+
+
+def q8_stiffness_interval_at_zero(model, decimal_places=24):
+    """Assemble the free Q8 stiffness enclosure at the feasible zero design."""
+    nfree = len(model.free)
+    free_index = {int(dof): i for i, dof in enumerate(model.free)}
+    matrix = [[(F(0), F(0)) for _ in range(nfree)] for _ in range(nfree)]
+    zero_controls = tuple(F(0) for _ in range(model.m))
+    for element_index, nodes in enumerate(model.elements):
+        ex, ey = divmod(element_index, model.ny)
+        local = exact_element_stiffness(
+            model.nx, model.ny, model.m, F(3, 10), zero_controls, ex, ey
+        )
+        enclosed = [[enclose_q15(value, decimal_places) for value in row]
+                    for row in local]
+        dofs = [int(dof) for node in nodes for dof in (2*node, 2*node+1)]
+        for i, global_i in enumerate(dofs):
+            if global_i not in free_index:
+                continue
+            row = free_index[global_i]
+            for j, global_j in enumerate(dofs):
+                if global_j not in free_index:
+                    continue
+                col = free_index[global_j]
+                lo, hi = enclosed[i][j]
+                old_lo, old_hi = matrix[row][col]
+                matrix[row][col] = (old_lo+lo, old_hi+hi)
+    return matrix
+
+
+def certified_q8_compliance_upper_at_zero(model, trial,
+                                            decimal_places=24,
+                                            inverse_decimals=12):
+    """Certify C(0) with exact Q8 stiffness intervals and a rational inverse."""
+    import numpy as np
+
+    K = q8_stiffness_interval_at_zero(model, decimal_places)
+    n = len(K)
+    midpoint = [[(K[i][j][0]+K[i][j][1])/2 for j in range(n)]
+                for i in range(n)]
+    inverse_float = np.linalg.inv(np.array(
+        [[float(value) for value in row] for row in midpoint], dtype=float
+    ))
+    scale = 10**inverse_decimals
+    B = [[F(int(round(float(inverse_float[i, j])*scale)), scale)
+          for j in range(n)] for i in range(n)]
+
+    # Prove ||I-BK||_2 <= ||I-BK||_F < 1.
+    delta_sq = F(0)
+    for i in range(n):
+        for j in range(n):
+            product_interval = (F(0), F(0))
+            for k in range(n):
+                lo, hi = K[k][j]
+                b = B[i][k]
+                terms = (b*lo, b*hi)
+                product_interval = (
+                    product_interval[0]+min(terms),
+                    product_interval[1]+max(terms),
+                )
+            residual = (
+                (F(1) if i == j else F(0))-product_interval[1],
+                (F(1) if i == j else F(0))-product_interval[0],
+            )
+            delta_sq += max(abs(residual[0]), abs(residual[1]))**2
+    delta = _sqrt_upper_rational(delta_sq)
+    if delta >= 1:
+        raise ArithmeticError(
+            f"Q8 approximate inverse failed interval validation: delta={delta}"
+        )
+
+    bnorm_sq = sum((value*value for row in B for value in row), F(0))
+    inverse_norm_upper = _sqrt_upper_rational(bnorm_sq)/(1-delta)
+
+    residual = []
+    for i in range(n):
+        load = F(str(float(model.load[i])))
+        lo_total = hi_total = load
+        for j in range(n):
+            klo, khi = K[i][j]
+            value = trial[j]
+            products = (klo*value, khi*value)
+            lo_total -= max(products)
+            hi_total -= min(products)
+        residual.append((lo_total, hi_total))
+    residual_norm_sq_upper = sum(
+        max(abs(lo), abs(hi))**2 for lo, hi in residual
+    )
+
+    energy_lower = F(0)
+    for i in range(n):
+        for j in range(n):
+            value = trial[i]*trial[j]
+            lo, hi = K[i][j]
+            products = (lo*value, hi*value)
+            energy_lower += min(products)
+
+    work = sum(
+        (F(str(float(model.load[i])))*trial[i] for i in range(n)), F(0)
+    )
+    compliance_upper = (
+        2*work-energy_lower
+        + inverse_norm_upper*residual_norm_sq_upper
+    )
+    return {
+        "compliance_upper": compliance_upper,
+        "energy_lower": energy_lower,
+        "load_work": work,
+        "residual_norm_sq_upper": residual_norm_sq_upper,
+        "inverse_norm_upper": inverse_norm_upper,
+        "inverse_residual_norm_upper": delta,
+        "stiffness_interval_decimal_places": decimal_places,
+    }
+
+
+def trial_field_at_zero(exponents, coefficients, dimension):
+    """Evaluate the rational polynomial trial vector at y=0."""
+    zero = (0,)*dimension
+    try:
+        index = tuple(tuple(alpha) for alpha in exponents).index(zero)
+    except ValueError:
+        return tuple(F(0) for _ in coefficients[0])
+    return tuple(F(value) for value in coefficients[index])
+
+
 def _fraction_strings(values):
     return [str(F(value)) for value in values]
 
@@ -209,6 +345,16 @@ def main():
     bound = certify_q8_slab_lower_bound(
         built, target=F(args.target), max_depth=args.max_depth
     )
+    trial_zero = trial_field_at_zero(exponents, coefficients, 3)
+    upper = certified_q8_compliance_upper_at_zero(
+        built["model"], trial_zero, decimal_places=24, inverse_decimals=12
+    )
+    if bound["lower_bound"] > upper["compliance_upper"]:
+        raise ArithmeticError("Q8 global lower bound exceeds certified feasible upper bound")
+    relative_gap = (
+        (upper["compliance_upper"]-bound["lower_bound"])/bound["lower_bound"]
+        if bound["lower_bound"] > 0 else None
+    )
     report = {
         "status": "GLOBAL_Q8_COMPLIANCE_LOWER_BOUND_ONLY_NO_UPPER_CERTIFICATE",
         "source_status": source["status"],
@@ -242,13 +388,19 @@ def main():
         "bernstein_pruned_box_count": bound["pruned_box_count"],
         "bernstein_max_depth_reached": bound["max_depth"],
         "lower_bound_certified": bound["certified"],
-        "upper_bound": None,
-        "certified_compliance_gap": None,
+        "upper_bound_at_zero": str(upper["compliance_upper"]),
+        "upper_bound_inverse_residual_norm": str(upper["inverse_residual_norm_upper"]),
+        "upper_bound_inverse_norm": str(upper["inverse_norm_upper"]),
+        "upper_bound_residual_norm_sq": str(upper["residual_norm_sq_upper"]),
+        "upper_bound_stiffness_interval_decimal_places": upper["stiffness_interval_decimal_places"],
+        "relative_gap_over_lower": str(relative_gap) if relative_gap is not None else None,
+        "certified_compliance_gap": relative_gap is not None,
         "limitations": [
             "this is a lower bound from one fixed rationalized cubic trial field",
             "the floating-point comparison artifact is used only to select and freeze rational trial coefficients",
-            "no interval-certified feasible compliance upper bound has been constructed",
-            "no total compliance gap or four-factor slack decomposition is claimed",
+            "the feasible upper bound is evaluated at y=0 and may be loose",
+            "the lower bound still uses one fixed rationalized cubic trial field",
+            "the four-factor slack decomposition is not yet available",
         ],
     }
     Path(args.output).write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n")
