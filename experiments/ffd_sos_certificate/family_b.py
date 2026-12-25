@@ -170,25 +170,41 @@ def taylor_vector(model, degree):
     return basis, Y, residual
 
 def sobol_vector(model, degree, sample_power=7, validation_power=6, seed=20261225):
-    """Fit K_s(z)^(-1)p in a total-degree polynomial basis using Sobol points.
+    """Fit K_s(z)^(-1)p by minimizing sampled stiffness-energy error.
 
-    The fitted polynomial is only a trial vector. Its approximation error
-    affects tightness, not validity of the subsequent SOS lower bound.
+    The normal equations minimize sum_j (u_m(z_j)-u*(z_j))^T
+    K_s(z_j) (u_m(z_j)-u*(z_j)). Since K_s(z_j)u*(z_j)=p,
+    the right-hand side uses p directly. The polynomial remains a trial
+    vector; its fit error affects tightness, not validity of the SOS bound.
     """
     if degree < 0 or sample_power < 1 or validation_power < 1:
         raise ValueError("degree and Sobol powers must be nonnegative/positive")
     basis = _ffd.monomials_u(degree)
     sampler = qmc.Sobol(d=2, scramble=True, seed=seed)
     points = 2.0 * sampler.random_base2(m=sample_power) - 1.0
-    V = np.array([[x**a * y**b for a, b in basis] for x, y in points])
-    U = np.vstack([np.linalg.solve(model.Ks(z), model.p) for z in points])
-    Y, *_ = np.linalg.lstsq(V, U, rcond=None)
+    n, nb = len(model.p), len(basis)
+    normal = np.zeros((nb * n, nb * n))
+    rhs = np.zeros(nb * n)
+    for z in points:
+        v = np.array([z[0]**a * z[1]**b for a, b in basis])
+        K = model.Ks(z)
+        normal += np.kron(np.outer(v, v), K)
+        rhs += np.kron(v, model.p)
+    normal = (normal + normal.T) / 2
+    Y = np.linalg.solve(normal, rhs).reshape(nb, n)
     validation_sampler = qmc.Sobol(d=2, scramble=True, seed=seed + 1)
     validation = 2.0 * validation_sampler.random_base2(m=validation_power) - 1.0
-    Vv = np.array([[x**a * y**b for a, b in basis] for x, y in validation])
-    Uv = np.vstack([np.linalg.solve(model.Ks(z), model.p) for z in validation])
-    relative_error = float(np.linalg.norm(Vv @ Y - Uv) / max(np.linalg.norm(Uv), 1e-300))
+    error_energy, reference_energy = 0.0, 0.0
+    for z in validation:
+        K = model.Ks(z)
+        u_exact = np.linalg.solve(K, model.p)
+        v = np.array([z[0]**a * z[1]**b for a, b in basis])
+        delta = Y.T @ v - u_exact
+        error_energy += float(delta @ K @ delta)
+        reference_energy += float(model.p @ u_exact)
+    relative_error = float(np.sqrt(max(error_energy, 0.0) / max(reference_energy, 1e-300)))
     return basis, Y, relative_error
+
 
 def grid_minimum(model, grid_n=41):
     grid = np.linspace(-1.0, 1.0, grid_n)
