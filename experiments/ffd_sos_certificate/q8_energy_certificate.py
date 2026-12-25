@@ -7,7 +7,9 @@ Returns a lower bound only; no feasible compliance upper bound is inferred.
 from fractions import Fraction as F
 from time import perf_counter
 
-from q8_exact_quadrature import (\n    GAUSS_POINTS, GAUSS_WEIGHTS, exact_element_stiffness, enclose_q15,\n)
+from q8_exact_quadrature import (
+    GAUSS_POINTS, GAUSS_WEIGHTS, exact_element_stiffness, enclose_q15,
+)
 from q8_volume_cubic import Q8TaperedBeamFE
 from q8_energy_polynomial import contract_cofactor_with_trial_field, quadrature_polynomial
 from q8_chebyshev_majorant import (
