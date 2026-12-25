@@ -1087,3 +1087,17 @@ on the coefficient-induced function error; the verifier subtracts the
 caller-supplied bound from each leaf lower bound. No current tapered-beam
 compliance certificate is claimed, and this primitive is not yet connected
 to the FE solver or a multivariate trial-vector construction.
+
+
+The verifier also provides `coefficient_l1_error_bound`: given independent
+radii for the monomial coefficients, it computes the exact box-dependent
+uniform error bound
+[
+\sum_\alpha r_\alpha\prod_i
+\max(|\ell_i|,|u_i|)^{\alpha_i}.
+]
+This is a conservative enclosure for the difference between the represented
+polynomial and any polynomial whose coefficients lie in the supplied
+intervals. It can be passed directly as the verifier's coefficient-error
+allowance. It does not generate coefficient intervals; those must come from
+a separate validated assembly or symbolic derivation.
