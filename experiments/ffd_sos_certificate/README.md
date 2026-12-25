@@ -36,16 +36,21 @@ The script uses CVXPY for polynomial-vector selection and the SOS SDP, plus SciP
 
 ## Constant-versus-polynomial vector diagnostic
 
-Pinned CLARABEL run, 2x2 mesh, reciprocal order 3, half-widths (0.2, 0.1), with BnB skipped:
+Pinned CLARABEL sweep, 2x2 mesh, reciprocal order 3, half-widths (0.2, 0.1), with BnB skipped:
 
 | Vector degree | SOS lower estimate | Grid candidate upper | Diagnostic gap | Gram dimensions |
 |---:|---:|---:|---:|---|
 | 0 (constant) | 77.9409535 | 83.0413273 | 6.14197% | 6, 3, 3, 1 |
-| 1 (affine) | 81.7425526 | 83.0413273 | 1.56401% | 10, 6, 6, 3 |
+| 1 | 81.7425526 | 83.0413273 | 1.56401% | 10, 6, 6, 3 |
+| 2 | 81.7425529 | 83.0413273 | 1.56401% | 15, 10, 10, 6 |
+| 3 | 81.7425536 | 83.0413273 | 1.56401% | 21, 15, 15, 10 |
+| 4 | 81.7425528 | 83.0413273 | 1.56401% | 28, 21, 21, 15 |
 
-Allowing an affine polynomial vector raises the numerical SOS lower estimate by about 3.80160 and reduces the observed grid-to-SOS gap by about 4.58 percentage points. This is evidence that vector selection is a material source of conservatism; a constant vector is inadequate for this benchmark. It does not establish that the remaining 1.56401% is solely an SOS-relaxation gap, because the grid value is only a candidate upper bound, not a rigorous global upper bound.
+Allowing an affine polynomial vector raises the numerical SOS lower estimate by about 3.80160 and reduces the observed grid-to-SOS gap by about 4.58 percentage points. This is evidence that vector selection is a material source of conservatism; a constant vector is inadequate for this benchmark. Increasing the vector degree beyond 1 produces no meaningful improvement (the degree-1-to-4 lower-estimate spread is about 1.0e-6), while Gram dimensions increase substantially. This supports using degree 1 as the current cost-effective candidate basis, not as a proven optimum basis.
 
-Both SOS solutions report optimal under CLARABEL. The smallest Gram eigenvalues are approximately -1.47e-7 (degree 0) and -4.60e-8 (degree 1), within the current numerical acceptance tolerance but not exact PSD proofs. The coefficient-identity residuals are 1.90e-12 and 7.11e-15, respectively; the degree-2 numerator interpolation relative residual is 1.74e-16. These are numerical diagnostics, not exact certificates.
+The comparison is now solver-controlled: CLARABEL is the only permitted solver, with pinned package versions and explicit tolerances. The vector-selection status is optimal for degrees 0, 1, and 3, and optimal_inaccurate for degrees 2 and 4; those latter candidates pass the direct primal-residual check but should remain identified as such. The SOS SDP status is optimal for all five degrees.
+
+The remaining 1.56401% is not established to be solely an SOS-relaxation gap, because the grid value is only a candidate upper bound, not a rigorous global upper bound. Smallest Gram eigenvalues range from about -1.41e-8 to -5.96e-8 for degrees 1–4, and -1.47e-7 for degree 0. They lie within the current numerical acceptance tolerance but are not exact PSD proofs. SOS coefficient-identity residuals range from about 7.1e-15 to 1.9e-12; the degree-2 numerator interpolation relative residual is 1.74e-16. These are numerical diagnostics, not exact certificates.
 
 ## Scope
 
