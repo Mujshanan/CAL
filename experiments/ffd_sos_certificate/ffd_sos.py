@@ -24,6 +24,7 @@ import scipy.sparse as sp
 LENGTH, HEIGHT, POISSON = 4.0, 1.0, 0.3
 YOUNG, THICKNESS = 1.0, 1.0
 GAUSS = 1.0 / np.sqrt(3.0)
+QUADRATURE_WEIGHT = 1.0  # 2x2 Gauss-Legendre weight at each point
 D = YOUNG / (1.0 - POISSON**2) * np.array(
     [[1, POISSON, 0], [POISSON, 1, 0],
      [0, 0, (1-POISSON)/2]], dtype=float
@@ -97,7 +98,7 @@ class FFDPlate:
             B[1,1::2] = grad[1]
             B[2,0::2] = grad[1]
             B[2,1::2] = grad[0]
-            ke = THICKNESS * (B.T @ D @ B) * det
+            ke = THICKNESS * QUADRATURE_WEIGHT * (B.T @ D @ B) * det
             result.append((dofs, ke, det))
         return result
 
@@ -124,6 +125,12 @@ class FFDPlate:
         """
         if order < 1:
             raise ValueError("order must be >= 1")
+        if float(np.linalg.eigvalsh((D+D.T)/2).min()) < -1e-12:
+            raise ValueError("constitutive matrix D is not positive semidefinite")
+        if not np.isfinite(THICKNESS) or THICKNESS <= 0:
+            raise ValueError("thickness must be finite and positive")
+        if not np.isfinite(QUADRATURE_WEIGHT) or QUADRATURE_WEIGHT <= 0:
+            raise ValueError("quadrature weights must be finite and positive")
         sample_points = [
             (0,0), (1,0), (-1,0), (0,1), (0,-1), (1,1)
         ]
@@ -136,6 +143,9 @@ class FFDPlate:
         ], dtype=float)
         invV = np.linalg.inv(V)
         sampled = [self.element_data(point) for point in sample_points]
+        identity_points = [(0.137, -0.421), (-0.731, 0.219), (0.613, 0.487)]
+        identity_samples = [self.element_data(point) for point in identity_points]
+        numerator_identity_residual = 0.0
         coeff = {}
         theta = 0.0
         remainder_records = []
@@ -150,6 +160,18 @@ class FFDPlate:
             ])
             nc = np.einsum("mk,kab->mab", invV, numerators)
             dc = invV @ determinants
+            for point, data in zip(identity_points, identity_samples):
+                x, y = point
+                reconstructed = sum(
+                    nc[m] * x**a * y**b
+                    for m, (a, b) in enumerate(monomials)
+                )
+                actual = data[q][1] * data[q][2]
+                residual = float(np.linalg.norm(reconstructed-actual, ord=2))
+                scale_n = max(1.0, float(np.linalg.norm(actual, ord=2)))
+                numerator_identity_residual = max(
+                    numerator_identity_residual, residual/scale_n
+                )
             scale = max(abs(dc[0]), 1e-300)
             if abs(dc[3])+abs(dc[4])+abs(dc[5]) > 1e-9*scale:
                 raise ValueError("det(J) is not affine in FFD parameters")
@@ -199,7 +221,13 @@ class FFDPlate:
             coeff[key][np.ix_(self.free,self.free)]
             for key in self.keys
         ])
+        if numerator_identity_residual > 1e-9:
+            raise ValueError(
+                "degree-2 numerator interpolation identity residual "
+                f"too large: {numerator_identity_residual:.3e}"
+            )
         self.theta = theta
+        self.numerator_identity_residual = numerator_identity_residual
         self.remainder_records = remainder_records
         return self.kcoeff, theta
 
@@ -492,12 +520,13 @@ def run_experiment(nx,ny=2,box=(0.2,0.1),order=6,degree=2,
         )
     print(f"  SOS identity residual={identity_residual:.3e}")
     print(f"  majorant diagnostic min_eig={majorant_min:.3e} at={majorant_at}")
+    print(f"  numerator identity relative residual={model.numerator_identity_residual:.3e}")
     print(f"  remainder max(rho*B)={max(rhoB for _,_,rhoB in model.remainder_records):.3e}")
     return {
         "nx":nx,"ny":ny,"theta":theta,"grid_upper_candidate":upper,
         "sos_lower":lower,"relative_gap":gap,"grid_g_min":grid_gmin,
         "gram_sizes":gram_sizes,"gram_min_eigenvalues":psd_eigs,
-        "identity_residual":identity_residual,
+        "identity_residual":identity_residual,"numerator_identity_residual":model.numerator_identity_residual,
         "majorant_grid_min_eigenvalue":majorant_min,"bnb":bnb_results,
         "status":"NUMERICAL_DIAGNOSTIC_ONLY",
     }
