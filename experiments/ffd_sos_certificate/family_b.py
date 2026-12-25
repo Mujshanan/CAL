@@ -395,6 +395,8 @@ def main():
     parser.add_argument("--skip-sos", action="store_true")
     parser.add_argument("--exact-gram", action="store_true",
                         help="discharge the numerical SOS result with exact rational LDL")
+    parser.add_argument("--coefficient-error-l1", type=float, default=0.0,
+                        help="externally certified l1 coefficient-radius allowance; zero certifies only the represented polynomial")
     parser.add_argument("--interval-upper", action="store_true",
                         help="enclose compliance at the selected feasible grid point")
     args = parser.parse_args()
@@ -439,11 +441,15 @@ def main():
                 print(f"    sampled gap split: UB-grid_min(g)={vector_part:.8g}; grid_min(g)-SOS={sos_part:.8g}; sum={vector_part+sos_part:.8g}")
                 print(f"    SOS identity residual={identity:.3e}; Gram min eigenvalue={gram_min:.3e}")
                 if args.exact_gram:
-                    exact = certify_sos_lower_bound(g, lower, grams)
+                    exact = certify_sos_lower_bound(
+                        g, lower, grams,
+                        coefficient_error_l1=args.coefficient_error_l1,
+                    )
                     print("    exact rational Gram discharge: "
                           f"lower={exact['certified_lower_float']:.12g}; "
                           f"shift={float(exact['diagonal_shift']):.3e}; "
                           f"identity_L1={float(exact['identity_residual_l1']):.3e}; "
+                          f"coefficient_error_L1={float(exact['coefficient_error_l1']):.3e}; "
                           f"LDLT={exact['exact_ldlt_positive_definite']}")
                 if taylor_residual is not None:
                     metric = "Taylor recurrence residual" if method == "taylor" else "Sobol validation relative energy error"
