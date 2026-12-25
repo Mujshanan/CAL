@@ -1101,3 +1101,65 @@ polynomial and any polynomial whose coefficients lie in the supplied
 intervals. It can be passed directly as the verifier's coefficient-error
 allowance. It does not generate coefficient intervals; those must come from
 a separate validated assembly or symbolic derivation.
+
+
+## Tapered-beam route to a multivariate compliance lower bound
+
+There is a concrete variational route from the FE model to the Bernstein
+backend. Fix any parameter-independent, rational free-DOF trial vector
+\(v\). The compliance variational principle gives
+\[
+C(z)=f^T K(z)^{-1}f
+=\max_w\{2f^Tw-w^TK(z)w\}
+\ge 2f^Tv-v^TK(z)v.
+\]
+
+At a Q4 quadrature point the tapered vertical-column map has triangular
+Jacobian
+\[
+J_q(z)=\begin{pmatrix}a&b_q(z)\\0&h_q(z)\end{pmatrix},
+\qquad \det J_q=a h_q(z),
+\]
+where both \(b_q\) and \(h_q\) are affine in the FFD parameters. For the
+trial displacement derivatives in reference coordinates, define
+\[
+W_q(z)=\begin{pmatrix}
+h_q v_{x,\xi}-b_q v_{x,\eta}\\
+a v_{y,\eta}\\
+a v_{x,\eta}+h_q v_{y,\xi}-b_q v_{y,\eta}
+\end{pmatrix}.
+\]
+The engineering-strain vector is \(W_q/(a h_q)\), so the quadrature
+contribution to the trial energy is exactly
+\[
+\omega_q\frac{W_q(z)^T D W_q(z)}{a h_q(z)}.
+\]
+Its numerator is a nonnegative polynomial of degree at most two.
+
+Write \(h_q(z)=h_{0,q}(1+t_q(z))\), with a proved
+\(|t_q(z)|\le\theta_q<1\). The existing reciprocal majorant
+\[
+P_{s,q}(t)=\sum_{k=0}^{s-1}(-t)^k+
+\frac{\theta_q^s}{1-\theta_q}
+\ge\frac1{1+t}
+\]
+therefore gives a polynomial upper bound on each nonnegative trial-energy
+contribution. Summing these terms yields a polynomial \(U_s(z)\) satisfying
+\(v^TK(z)v\le U_s(z)\) throughout the parameter box. Consequently,
+\[
+\min_z C(z)\ge
+2f^Tv-\max_z U_s(z).
+\]
+The new Bernstein upper-bound routine can bound \(\max_z U_s(z)\) by the
+largest Bernstein coefficient (and subdivision can tighten it). This gives
+a mathematically valid route to a multivariate global compliance lower bound.
+
+**Still unimplemented:** constructing and enclosing the coefficients of
+\(U_s\) from the Q4 quadrature data. The Gauss coordinates contain
+\(1/\sqrt3\), so rational interval propagation (or equivalent certified
+algebraic-number handling) is required before the coefficient radii can be
+passed to the Bernstein verifier. The fixed trial vector must also be
+represented exactly (for example, by rational rounding). Finally, a
+certified compliance upper bound at a feasible parameter point is needed to
+turn the lower bound into a certified relative gap. The current Sobol/FE
+candidate values are not such upper bounds.
