@@ -490,3 +490,93 @@ parameter box, and chosen trial polynomials. They do not establish continuum
 convergence, physical-model validation, or positive definiteness of the
 constrained stiffness beyond the assumptions separately proved for the
 geometry class. The 4x2 result uses order 3; the refined meshes use order 9.
+
+
+### Bottleneck isolation: reciprocal order versus trial-vector degree (CI runs 51841299290 and 51841214115)
+
+This section records the diagnostic interpretation of the reciprocal-order and
+vector-degree experiments. The two sweeps vary different components and must
+not be conflated with the interval-coefficient/exact-rational two-sided
+certificates above.
+
+**Reciprocal-order sweep (diagnostic).** At fixed Family B
+`camber+thick`, `B=(1.5,0.3)`, 8x2 mesh, degree-1 grid-selected vector,
+and 41x41 candidate grid, the order sweep was:
+
+| Reciprocal order s | SOS lower estimate | Grid feasible candidate | Candidate gap | Gap ratio to previous row | Per-order factor |
+|---:|---:|---:|---:|---:|---:|
+| 3 | 169.6292162291 | 172.2415486636 | 1.516668% | — | — |
+| 5 | 172.0714150964 | 172.2415486636 | 0.098776% | 0.06512 | 0.2552 |
+| 7 | 172.2297329113 | 172.2415486636 | 0.006860% | 0.06945 | 0.2635 |
+| 9 | 172.2406855800 | 172.2415486636 | 0.000501% | 0.07303 | 0.2702 |
+
+The end-to-end gap reduction from s=3 to s=9 is about 3.03e3-fold;
+the geometric mean factor per added reciprocal order is about 0.263.
+The interval-enclosed upper bound for the quadrature reciprocal parameter on
+this mesh is `theta_upper=0.284150635095`. The observed per-order factors
+(about 0.255--0.270) are of the same scale and approach this geometric
+contraction factor. This is consistent with the reciprocal-series remainder
+being the dominant *controllable* source of the gap in this fixed-vector
+sweep. It is not a proof that the full compliance-gap ratio equals theta:
+the scalar remainder is multiplied by parameter-dependent PSD numerators,
+and the observed candidate gap also includes the trial-vector, SOS
+representation, and feasible-point effects. In particular, this table is a
+numerical diagnostic, not an interval-certified order-by-order gap table.
+
+For a target candidate-gap tolerance of 0.01% in this specific 8x2
+experiment, s=7 already gives 0.006860%, while s=9 gives 0.000501%.
+Thus s=7 is the lower-cost tested order meeting that diagnostic tolerance;
+s=9 supplies substantially more margin. This is a benchmark-specific
+cost/accuracy observation, not a universal order-selection rule.
+
+**Trial-vector degree comparison (diagnostic; s=3, not s=9).** The
+degree-1 and degree-2 runs were both performed on the 8x2 mesh at reciprocal
+order s=3 with the same 41x41 grid candidate. Their numerical SOS lower
+estimates were:
+
+| Vector degree | SOS lower estimate | Grid feasible candidate | Candidate gap |
+|---:|---:|---:|---:|
+| 1 | 169.6292162291 | 172.2415486636 | 1.516668% |
+| 2 | 169.6292158530 | 172.2415486636 | 1.516668% |
+
+The degree-2 lower estimate is lower by
+`3.761e-7` (about `2.22e-9` relative to the degree-1 lower estimate);
+it is not an improvement. The difference is negligible at the displayed
+gap precision, but it should be reported rather than described only as
+"essentially the same". This comparison supports retaining degree 1 as the
+cost-effective choice for this tested model, box, mesh, load, and reciprocal
+order. It does **not** establish that the exact optimizer field
+`K(z)^(-1)f` is generally affine, nor does it establish that degree 2
+would be unhelpful at s=9, on a wider box, under a different load, or for
+another geometry family. The larger degree increases polynomial/SOS
+representation size without a measured gain in this particular comparison.
+
+**Evidence classes and proof boundary.** The reciprocal-order and degree
+tables above are solver-generated diagnostics from the smoke workflow.
+They are not themselves rigorous lower/upper-bound certificates. By
+contrast, the coefficient-enclosed two-sided table earlier in this README
+uses interval coefficient radii, exact rational Gram discharge, and
+outward-rounded feasible-point evaluation for its stated configurations.
+Do not visually or verbally label the diagnostic sweep rows as certified.
+The exact-rational/interval pipeline is currently reported for s=3 on 4x2
+and s=9 on 8x2--32x2; it does not certify the s=5 and s=7 rows.
+
+CI status at the time of this update:
+- [Run 51841299290](https://github.com/Mujshanan/CAL/actions/runs/51841299290):
+  syntax, tests, all four exact-Gram benchmark commands, reciprocal-order
+  sweep, degree comparison, and all four interval feasible-point evaluations
+  completed successfully.
+- [Run 51841214115](https://github.com/Mujshanan/CAL/actions/runs/51841214115):
+  syntax and tests passed; the 32x2 interval-upper step and a final
+  boundary-weighted Sobol diagnostic were still running/pending at the
+  latest status check. This run is not marked green here.
+
+These results narrow the numerical bottleneck but do not close all analytical
+proof obligations. In particular, the constrained free-DOF stiffness
+positive-definiteness needed to infer inverse order must be established
+uniformly on the parameter box. The determinant/numerator identities and
+their hypotheses (including pointwise PSD of the numerator and the
+stiffness-majorant order) must also remain explicit proof obligations unless
+discharged by a written analytic derivation or rigorous enclosure. No claim
+of continuum convergence or engineering-model validation follows from these
+finite-dimensional experiments.
