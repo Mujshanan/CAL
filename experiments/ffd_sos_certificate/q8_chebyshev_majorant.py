@@ -68,17 +68,80 @@ def _enclose_poly(poly, decimal_places):
     return {e: enclose_q15(c, decimal_places) for e, c in poly.items()}
 
 
-def affine_theta_bound(t_poly, decimal_places=24):
-    """Exact rational upper bound for |affine t(y)| on the unit cube."""
-    total = F(0)
-    for alpha, c in t_poly.items():
-        if sum(alpha) > 1: raise ValueError("t must be affine")
-        if not any(alpha): continue
-        lo, hi = enclose_q15(c, decimal_places)
-        total += max(abs(lo), abs(hi))
-    if total >= 1:
-        raise ValueError(f"cannot prove |t|<1: theta={total}")
-    return total
+def _affine_slab_vertices(coefficients, slab_lower, slab_upper):
+    """Enumerate all vertices of [-1,1]^d intersect c.y in [lower,upper]."""
+    coefficients = tuple(F(c) for c in coefficients)
+    lower, upper = F(slab_lower), F(slab_upper)
+    dim = len(coefficients)
+    if dim == 0 or lower > upper:
+        raise ValueError("invalid affine slab")
+    vertices = set()
+    # Cube vertices.
+    for signs in __import__("itertools").product((-1, 1), repeat=dim):
+        value = sum((c*y for c, y in zip(coefficients, signs)), F(0))
+        if lower <= value <= upper:
+            vertices.add(tuple(F(y) for y in signs))
+    # Slab boundary intersected with each cube edge.
+    for free_axis, coefficient in enumerate(coefficients):
+        if coefficient == 0:
+            continue
+        fixed_axes = [i for i in range(dim) if i != free_axis]
+        for signs in __import__("itertools").product((-1, 1), repeat=dim-1):
+            base = sum((coefficients[i]*sign for i, sign in zip(fixed_axes, signs)), F(0))
+            for boundary in (lower, upper):
+                free_value = (boundary-base)/coefficient
+                if -1 <= free_value <= 1:
+                    point = [F(0)]*dim
+                    point[free_axis] = free_value
+                    for i, sign in zip(fixed_axes, signs):
+                        point[i] = F(sign)
+                    vertices.add(tuple(point))
+    if not vertices:
+        raise ValueError("box and affine slab have empty intersection")
+    return tuple(sorted(vertices))
+
+
+def affine_theta_bound(t_poly, decimal_places=24, slab=None):
+    """Rational upper bound for |affine t| on a cube, optionally clipped by a slab.
+
+    For a clipped cube, an affine function attains its maximum absolute value
+    at a vertex. Vertices are enumerated exactly; coefficient intervals are
+    evaluated at each vertex and the largest absolute endpoint is returned.
+    """
+    dimension = len(next(iter(t_poly)))
+    for alpha in t_poly:
+        if len(alpha) != dimension or sum(alpha) > 1:
+            raise ValueError("t must be affine")
+    if slab is None:
+        vertices = tuple(__import__("itertools").product(
+            (F(-1), F(1)), repeat=dimension
+        ))
+    else:
+        coefficients, lower, upper = slab
+        if len(coefficients) != dimension:
+            raise ValueError("slab dimension does not match t")
+        vertices = _affine_slab_vertices(coefficients, lower, upper)
+
+    theta = F(0)
+    for vertex in vertices:
+        value_lo = value_hi = F(0)
+        for alpha, coefficient in t_poly.items():
+            if not any(alpha):
+                monomial = F(1)
+            else:
+                axis = next(i for i, power in enumerate(alpha) if power)
+                monomial = vertex[axis]
+            lo, hi = enclose_q15(coefficient, decimal_places)
+            if monomial >= 0:
+                value_lo += lo*monomial
+                value_hi += hi*monomial
+            else:
+                value_lo += hi*monomial
+                value_hi += lo*monomial
+        theta = max(theta, abs(value_lo), abs(value_hi))
+    if theta >= 1:
+        raise ValueError(f"cannot prove |t|<1 on feasible domain: theta={theta}")
+    return theta
 
 
 def q15_affine_ratio(det_poly):
