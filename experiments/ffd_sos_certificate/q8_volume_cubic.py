@@ -316,6 +316,10 @@ class Q8TaperedBeamFE:
                             "gauss_y": qy,
                             "physical_control_support": tuple(physical_support),
                             "independent_geometry_support": tuple(sorted(independent_support)),
+                            # A generic fitted cubic field is global in y;
+                            # geometry locality alone does not localize energy.
+                            "trial_field_support": tuple(range(d)),
+                            "energy_parameter_support": tuple(range(d)),
                             "energy_tensor_degree_ceiling": degree,
                         })
         return tuple(profile)
