@@ -22,13 +22,13 @@ python -m pip install -r experiments/ffd_sos_certificate/requirements.txt
 python experiments/ffd_sos_certificate/ffd_sos.py --meshes 4x2 8x4 8x2 16x2
 ```
 
-The script uses CVXPY/CLARABEL for polynomial-vector selection and the SOS SDP, plus SciPy sparse coefficient transformations for branch-and-bound. Unexpected exceptions now terminate the command with a nonzero exit code; `theta >= 1` is an explicit, expected abstention.
+The script uses CVXPY for polynomial-vector selection and the SOS SDP, plus SciPy sparse coefficient transformations for branch-and-bound. Use `--degrees 0 1 --skip-bnb` to compare a constant vector (`degree=0`) against a linear polynomial vector (`degree=1`) on the same model and parameter box. Unexpected exceptions terminate the command with a nonzero exit code; `theta >= 1` is an explicit, expected abstention.
 
 ## Interpretation and fail-closed status
 
 - `theta >= 1`, invalid element Jacobian, failed Cholesky, or failed SDP: ABSTAIN.
 - The dense-grid minimum is a numerical candidate upper bound, not a proof of the global maximum of compliance.
-- The inverse-determinant Taylor remainder is bounded elementwise by `rho_e = theta_e**order / ((1-theta_e)*d0_e)`. For the symmetric polynomial numerator `N_e(z)=sum_t N_{e,t} z^t`, the code uses `B_e=sum_t ||N_{e,t}||_2`, so `||N_e(z)||_2 <= B_e` on the box. It adds `rho_e*B_e*I_e` to the local constant stiffness coefficient. Thus `K_s(z)-K(z)` is positive semidefinite for every point in the box, subject to the stated polynomial interpolation and symmetry assumptions.
+- The inverse-determinant Taylor remainder is bounded elementwise by `rho_e = theta_e**order / ((1-theta_e)*d0_e)`. At each quadrature point, the polynomial numerator `N_e(z)=det(J_e(z))**2 * B_e(z).T @ D @ B_e(z)` is pointwise positive semidefinite when `D` is positive semidefinite and `det(J_e(z))` is positive. The code adds `rho_e*N_e(z)` to the truncated reciprocal-times-numerator polynomial. Since the scalar reciprocal remainder satisfies `R_e(z) <= rho_e`, the difference is `(rho_e-R_e(z))*N_e(z)`, which is pointwise positive semidefinite. This is the tight PSD-numerator correction; the older `rho_e*B_e*I_e` norm correction is not used. The analytical argument depends on exact degree-2 numerator interpolation and the positivity assumptions; numerical interpolation residuals are diagnostics, not exact proofs.
 - The sampled `grid_min(g)` and sampled minimum eigenvalue of `K_s-K_exact` are diagnostics, not proofs. The analytical elementwise remainder argument establishes the majorant; the grid check is intended to catch implementation errors.
 - Gram eigenvalues and the SOS coefficient identity residual are numerical diagnostics with explicit fail-closed tolerances. A floating-point SDP output is not an exact rational certificate.
 - BnB reports subdivision/cap status. A `CAP` result means the requested gap was not closed. Do not describe the output as a completed global certificate unless all numerical and mathematical obligations have been independently discharged.
