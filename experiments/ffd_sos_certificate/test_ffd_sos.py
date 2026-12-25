@@ -50,3 +50,17 @@ def test_original_large_box_is_rejected_at_invalid_corner():
         assert "Jacobian" in str(exc)
     else:
         raise AssertionError("inadmissible box corner was not rejected")
+
+
+
+def test_elementwise_remainder_majorant_on_diagnostic_grid():
+    model = ffd.FFDPlate(2, 2, (0.2, 0.1))
+    _, theta = model.build_upper_surrogate(order=3)
+    assert theta < 1
+    assert model.remainder_records
+    assert all(rho >= 0 and bound >= 0 and correction >= 0
+               for rho, bound, correction in model.remainder_records)
+    for x in np.linspace(-1, 1, 5):
+        for y in np.linspace(-1, 1, 5):
+            delta = model.Ks((x, y)) - model.exact_stiffness((x, y))
+            assert np.linalg.eigvalsh((delta + delta.T) / 2).min() >= -1e-8
