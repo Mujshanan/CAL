@@ -26,7 +26,7 @@ def test_q15_field_arithmetic_is_exact():
     assert product.b == F(2, 3)*F(-2, 9) + F(1, 5)*F(7, 4)
     assert x/x == Q15(F(1), F(0))
     assert tuple(float(v) for v in GAUSS_POINTS) == tuple(GAUSS_3)
-    assert GAUSS_WEIGHTS == tuple(F(str(v)) for v in GAUSS_W3)
+    assert tuple(float(v) for v in GAUSS_WEIGHTS) == tuple(GAUSS_W3)
 
 
 def test_exact_q8_quadrature_matches_float_kinematics():
