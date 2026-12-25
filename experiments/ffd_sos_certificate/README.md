@@ -580,3 +580,57 @@ stiffness-majorant order) must also remain explicit proof obligations unless
 discharged by a written analytic derivation or rigorous enclosure. No claim
 of continuum convergence or engineering-model validation follows from these
 finite-dimensional experiments.
+
+
+### Degree-1 versus degree-2 vector at the certified reciprocal order (CI run 51842509364)
+
+The degree comparison was repeated at the reciprocal order used by the
+8x2 coefficient-enclosed benchmark. Configuration is unchanged:
+Family B `camber+thick`, `B=(1.5,0.3)`, 8x2 mesh, 41x41 candidate
+grid, and CLARABEL vector/SOS selection. Both degrees use the same
+feasible candidate upper value, 172.2415486636 at `z=(0,1)`.
+
+| Trial-vector degree | SOS lower estimate | Candidate gap |
+|---:|---:|---:|
+| 1 | 172.2406855806 | 0.000501% |
+| 2 | 172.2406844393 | 0.000502% |
+
+At `s=9`, degree 2 is lower by approximately `1.1413e-6`
+(about `6.62e-9` relative to the degree-1 lower estimate); its displayed
+candidate gap is very slightly worse, not better. The degree-2 solve reports
+SOS status `optimal`, coefficient-identity residual `2.842e-14`, and
+minimum numerical Gram eigenvalue `-1.021e-8`. Its sampled split is
+`UB - min_grid(g) = 0.00086435893` and
+`min_grid(g) - SOS = -1.3464182e-7`. For degree 1 at the same order,
+the corresponding split is `0.00086387885` and
+`-7.9585041e-7`.
+
+These are solver/grid diagnostics, not exact-rational Gram discharges for
+the degree-2 candidate. The degree-1 `s=9` lower estimate has a separate
+exact-rational Gram discharge recorded in the coefficient-enclosed benchmark
+table; that proof does not transfer to the degree-2 polynomial.
+
+**Decision for the tested configuration:** retain degree 1. Raising the
+trial-vector degree to 2 at `s=9` does not improve the observed lower
+estimate or candidate gap, while increasing the polynomial/SOS representation.
+This supports the cost choice at the actual 8x2, `s=9` benchmark, but does
+not show that the exact optimizer is affine, that degree 2 is unhelpful for
+other meshes/boxes/loads, or that higher degrees can never help.
+
+The dedicated degree-2-at-`s=9` step, all existing smoke steps, and the
+syntax job passed in CI run
+[51842509364](https://github.com/Mujshanan/CAL/actions/runs/51842509364).
+
+### Next priority: uniform positive definiteness
+
+With the benchmark-matched degree comparison complete, further vector-degree
+sweeps are not the next priority. The next proof task is to establish
+`K(z) \succ 0` uniformly on the full parameter box for the constrained
+free-DOF system. This is a validity condition for the inverse-order argument,
+not a gap-tuning exercise. The geometry/Jacobian, local Q4 kernel, assembly,
+and clamped-boundary steps must be stated and checked explicitly; compactness
+then upgrades pointwise positive definiteness to a uniform positive lower
+eigenvalue on the compact parameter box. The determinant/numerator
+polynomial identities and the assumptions behind the stiffness majorant
+remain separate proof obligations and must not be silently subsumed into
+this argument.
