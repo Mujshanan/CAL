@@ -12,7 +12,7 @@ SPEC.loader.exec_module(ffd)
 
 
 def test_mesh_dof_and_load_contract():
-    model = ffd.FFDPlate(4, 2)
+    model = ffd.FFDPlate(4, 2, (0.2, 0.1))
     assert model.ndof == 30
     assert len(model.fixed) == 6
     assert len(model.free) == 24
@@ -29,14 +29,24 @@ def test_element_jacobians_positive_on_box_samples():
 
 
 def test_exact_stiffness_symmetric_positive_definite():
-    model = ffd.FFDPlate(4, 2)
+    model = ffd.FFDPlate(4, 2, (0.2, 0.1))
     K = model.exact_stiffness((0.0,0.0))
     assert np.allclose(K, K.T, rtol=1e-11, atol=1e-11)
     assert np.linalg.eigvalsh(K).min() > 0
 
 
 def test_compliance_is_finite_and_positive():
-    model = ffd.FFDPlate(4, 2)
+    model = ffd.FFDPlate(4, 2, (0.2, 0.1))
     value = model.omega((0.0,0.0))
     assert np.isfinite(value)
     assert value > 0
+
+
+def test_original_large_box_is_rejected_at_invalid_corner():
+    model = ffd.FFDPlate(4, 2, (1.5, 0.3))
+    try:
+        model.element_data((-1.0, -1.0))
+    except ValueError as exc:
+        assert "Jacobian" in str(exc)
+    else:
+        raise AssertionError("inadmissible box corner was not rejected")
