@@ -184,13 +184,24 @@ def sobol_vector(model, degree, sample_power=7, validation_power=6, seed=2026122
     sampler = qmc.Sobol(d=2, scramble=True, seed=seed)
     points = 2.0 * sampler.random_base2(m=sample_power) - 1.0
     n, nb = len(model.p), len(basis)
+    if fit_scale <= 0:
+        raise ValueError("Sobol fit scale must be positive")
+    if fit_center is None:
+        weights = np.ones(len(points))
+    else:
+        center = np.asarray(fit_center, dtype=float)
+        if center.shape != (2,) or np.any(np.abs(center) > 1):
+            raise ValueError("Sobol fit center must lie in [-1,1]^2")
+        distance2 = np.sum((points - center) ** 2, axis=1)
+        weights = np.exp(-0.5 * distance2 / (fit_scale ** 2))
+        weights *= len(weights) / np.sum(weights)
     normal = np.zeros((nb * n, nb * n))
     rhs = np.zeros(nb * n)
-    for z in points:
+    for z, weight in zip(points, weights):
         v = np.array([z[0]**a * z[1]**b for a, b in basis])
         K = model.Ks(z)
-        normal += np.kron(np.outer(v, v), K)
-        rhs += np.kron(v, model.p)
+        normal += weight * np.kron(np.outer(v, v), K)
+        rhs += weight * np.kron(v, model.p)
     normal = (normal + normal.T) / 2
     Y = np.linalg.solve(normal, rhs).reshape(nb, n)
     validation_sampler = qmc.Sobol(d=2, scramble=True, seed=seed + 1)
@@ -231,6 +242,10 @@ def main():
     parser.add_argument("--m-values", nargs="+", type=int, default=[0, 1, 2, 3])
     parser.add_argument("--sobol-power", type=int, default=7)
     parser.add_argument("--validation-power", type=int, default=6)
+    parser.add_argument("--sobol-center", nargs=2, type=float, default=None,
+                        help="optional Gaussian-weight center in normalized z coordinates")
+    parser.add_argument("--sobol-scale", type=float, default=0.35,
+                        help="Gaussian weighting length scale when --sobol-center is set")
     parser.add_argument("--seed", type=int, default=20261225)
     parser.add_argument("--skip-sos", action="store_true")
     args = parser.parse_args()
@@ -257,7 +272,8 @@ def main():
                     basis, Y, taylor_residual = taylor_vector(model, degree)
                 else:
                     basis, Y, taylor_residual = sobol_vector(
-                        model, degree, args.sobol_power, args.validation_power, args.seed
+                        model, degree, args.sobol_power, args.validation_power, args.seed,
+                        args.sobol_center, args.sobol_scale
                     )
                 g = _ffd.polynomial_g(model, basis, Y)
                 lower, status, grams = _ffd.sos_lower_bound(g)
