@@ -51,6 +51,9 @@ def build_q8_energy_lower_polynomial(
     if element_limit is not None and not 1 <= element_limit <= len(model.elements):
         raise ValueError("invalid element_limit")
 
+    slab_coefficients, slab_lower, slab_upper = model.feasible_affine_slab()
+    feasible_slab = (slab_coefficients, slab_lower, slab_upper)
+
     energy_interval = {}
     theta_values = []
     point_count = 0
@@ -68,7 +71,9 @@ def build_q8_energy_lower_polynomial(
                     build_numerator=False,
                 )
                 t_poly, det0 = q15_affine_ratio(det)
-                theta = affine_theta_bound(t_poly, geometry_precision)
+                theta = affine_theta_bound(
+                    t_poly, geometry_precision, slab=feasible_slab
+                )
                 p_interval, _tail_upper = chebyshev_reciprocal_interval_polynomial(
                     t_poly, theta, reciprocal_order, majorant_precision
                 )
