@@ -5,6 +5,7 @@ rational interval Chebyshev majorants, and exact slab Bernstein subdivision.
 Returns a lower bound only; no feasible compliance upper bound is inferred.
 """
 from fractions import Fraction as F
+from time import perf_counter
 
 from q8_exact_quadrature import GAUSS_POINTS, GAUSS_WEIGHTS
 from q8_volume_cubic import Q8TaperedBeamFE
@@ -54,6 +55,7 @@ def build_q8_energy_lower_polynomial(
     slab_coefficients, slab_lower, slab_upper = model.feasible_affine_slab()
     feasible_slab = (slab_coefficients, slab_lower, slab_upper)
 
+    assembly_started = perf_counter()
     energy_interval = {}
     theta_values = []
     point_count = 0
@@ -91,7 +93,14 @@ def build_q8_energy_lower_polynomial(
                 )
                 theta_values.append(theta)
                 point_count += 1
+        # Emit durable per-element timing so CI logs distinguish assembly cost
+        # from the later Bernstein subdivision stage.
+        elapsed = perf_counter() - assembly_started
+        print(f"Q8 assembly progress: element={element_index + 1}/{elements_used} "
+              f"quadrature_points={point_count} elapsed_seconds={elapsed:.3f} "
+              f"interval_coefficients={len(energy_interval)}", flush=True)
 
+    assembly_seconds = perf_counter() - assembly_started
     energy_midpoint, energy_error = coefficient_midpoint_and_error(energy_interval)
 
     # Exact unit point load is -1 at the final free vertical DOF.
@@ -119,6 +128,7 @@ def build_q8_energy_lower_polynomial(
         "energy_midpoint_polynomial": energy_midpoint,
         "energy_uniform_coefficient_error": energy_error,
         "energy_interval_coefficient_count": len(energy_interval),
+        "assembly_seconds": assembly_seconds,
         "quadrature_points_used": point_count,
         "elements_used": elements_used,
         "global_complete_assembly": element_limit is None,
@@ -135,11 +145,14 @@ def certify_q8_slab_lower_bound(build_result, target=F(0), max_depth=8):
         raise ValueError("partial element assembly cannot be a global certificate")
     model = build_result["model"]
     coefficients, lower, upper = model.feasible_affine_slab()
+    bernstein_started = perf_counter()
     result = subdivided_bernstein_slab_bound(
         build_result["lower_polynomial"], [(-1, 1)]*(model.m-1),
         coefficients, lower, upper, target=target, max_depth=max_depth,
     )
+    bernstein_seconds = perf_counter() - bernstein_started
     return {
+        "bernstein_seconds": bernstein_seconds,
         "lower_bound": result.lower_bound,
         "target_met": result.certified,
         "leaf_count": len(result.leaves),
@@ -209,6 +222,8 @@ def main():
         "trial_free_dofs": len(coefficients[0]),
         "reciprocal_majorant_order": 5,
         "quadrature_points": built["quadrature_points_used"],
+        "assembly_seconds": built["assembly_seconds"],
+        "bernstein_seconds": bound["bernstein_seconds"],
         "elements": built["elements_used"],
         "theta_min": str(built["theta_min"]),
         "theta_max": str(built["theta_max"]),
