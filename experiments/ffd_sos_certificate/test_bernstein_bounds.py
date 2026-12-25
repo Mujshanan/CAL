@@ -90,3 +90,33 @@ def test_subdivision_tightens_global_upper_bound():
     assert result.certified
     assert result.upper_bound == F(1, 4)
     assert len(result.leaves) == 2
+
+
+def test_slab_subdivision_prunes_infeasible_boxes_exactly():
+    from bernstein_bounds import subdivided_bernstein_slab_bound
+
+    # Feasible set is 1/2 <= x <= 1 inside [-1,1]. The left child
+    # after one bisection is disjoint and is pruned exactly.
+    p = {(1,): F(1)}
+    result = subdivided_bernstein_slab_bound(
+        p, ((F(-1), F(1)),), (F(1),), F(1, 2), F(1),
+        target=F(0), max_depth=1
+    )
+    assert result.certified
+    assert result.lower_bound == F(0)
+    assert result.pruned_boxes == 1
+    assert len(result.leaves) == 1
+
+
+def test_slab_bound_is_conservative_for_clipped_feasible_domain():
+    from bernstein_bounds import subdivided_bernstein_slab_bound
+
+    # p=x^2 is nonnegative on the feasible slice. A coarse full-box
+    # Bernstein bound may be negative, but can never exceed the true min.
+    p = {(2,): F(1)}
+    result = subdivided_bernstein_slab_bound(
+        p, ((F(-1), F(1)),), (F(1),), F(1, 2), F(1),
+        target=F(0), max_depth=4
+    )
+    assert result.lower_bound <= F(1, 4)
+    assert result.lower_bound >= F(0)
