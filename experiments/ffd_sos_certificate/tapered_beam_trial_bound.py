@@ -416,8 +416,8 @@ def stiffness_interval_at_zero(model: TaperedBeamFE):
             element_K = [[iv(0) for _ in range(8)] for _ in range(8)]
 
             for sx, sy in gauss:
-                xi = (root[0]*sx, root[1]*sx)
-                eta = (root[0]*sy, root[1]*sy)
+                xi = isigned(root, sx)
+                eta = isigned(root, sy)
                 dxi, deta = shape_derivatives_interval(xi, eta)
                 h0 = iv(0)
                 b0 = iv(0)
