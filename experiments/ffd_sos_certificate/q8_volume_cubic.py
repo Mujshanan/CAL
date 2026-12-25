@@ -306,16 +306,18 @@ class Q8TaperedBeamFE:
                 if j in independent_support else 2 * 3
                 for j in range(d)
             )
-            for qx in range(3):
-                for qy in range(3):
-                    profile.append({
-                        "element_x": ex,
-                        "gauss_x": qx,
-                        "gauss_y": qy,
-                        "physical_control_support": tuple(physical_support),
-                        "independent_geometry_support": tuple(sorted(independent_support)),
-                        "energy_tensor_degree_ceiling": degree,
-                    })
+            for ey in range(self.ny):
+                for qx in range(3):
+                    for qy in range(3):
+                        profile.append({
+                            "element_x": ex,
+                            "element_y": ey,
+                            "gauss_x": qx,
+                            "gauss_y": qy,
+                            "physical_control_support": tuple(physical_support),
+                            "independent_geometry_support": tuple(sorted(independent_support)),
+                            "energy_tensor_degree_ceiling": degree,
+                        })
         return tuple(profile)
 
 
