@@ -1,0 +1,194 @@
+"""Exact Q8 quadrature polynomial numerators on the m=4 volume slab.
+
+For each Gauss point this builds J(y), det(J(y)), the cofactor-gradient
+matrix W(y)=det(J)B(y), and N(y)=W(y)^T D W(y) in Q(sqrt(15))[y].
+It deliberately stops before reciprocal approximation or compliance claims.
+"""
+from __future__ import annotations
+
+from fractions import Fraction as F
+from itertools import product
+
+from q8_exact_quadrature import (
+    D_EXACT, GAUSS_POINTS, GAUSS_WEIGHTS, Q15, ZERO, exact_coordinates,
+    enclose_q15, shape_derivatives,
+)
+from q8_volume_cubic import volume_coefficients
+
+
+def _add(a, b):
+    out = dict(a)
+    for e, c in b.items():
+        out[e] = out.get(e, ZERO) + c
+        if out[e] == ZERO:
+            del out[e]
+    return out
+
+
+def _scale(a, c):
+    c = Q15.coerce(c)
+    return {e: v*c for e, v in a.items() if v*c != ZERO}
+
+
+def _mul(a, b):
+    out = {}
+    for ea, ca in a.items():
+        for eb, cb in b.items():
+            e = tuple(x+y for x, y in zip(ea, eb))
+            out[e] = out.get(e, ZERO) + ca*cb
+    return {e: c for e, c in out.items() if c != ZERO}
+
+
+def _sub(a, b):
+    return _add(a, _scale(b, -1))
+
+
+def _dot_jacobian(nx, ny, m, amplitude, element_x, element_y, xi, eta):
+    """Exact 2x2 J polynomial, affine in independent y variables."""
+    dshape = shape_derivatives(xi, eta)
+    coeff = volume_coefficients(m)
+    dim = m-1
+    zero_y = (F(0),)*dim
+    z0 = (F(0),)*m
+    coords0 = exact_coordinates(nx, ny, m, amplitude, z0)
+
+    # Nodal indexing matches exact_coordinates' structured Q8 ordering.
+    ids = {}
+    node = 0
+    for ix in range(2*nx+1):
+        for iy in range(2*ny+1):
+            if ix % 2 and iy % 2:
+                continue
+            ids[(ix, iy)] = node
+            node += 1
+    ix, iy = 2*element_x, 2*element_y
+    grid = ((ix, iy), (ix+2, iy), (ix+2, iy+2), (ix, iy+2),
+            (ix+1, iy), (ix+2, iy+1), (ix+1, iy+2), (ix, iy+1))
+    nodes = tuple(ids[p] for p in grid)
+
+    coords_by_axis = []
+    for k in range(dim+1):
+        if k == 0:
+            coords_by_axis.append(coords0)
+        else:
+            direction = [F(0)]*m
+            direction[k-1] = F(1)
+            direction[-1] = -coeff[k-1]/coeff[-1]
+            coords_by_axis.append(exact_coordinates(
+                nx, ny, m, amplitude, tuple(direction)
+            ))
+
+    jac = [[{} for _ in range(2)] for _ in range(2)]
+    for r in range(2):
+        for c in range(2):
+            constant = sum((dshape[r][a]*coords_by_axis[0][nodes[a]][c]
+                            for a in range(8)), ZERO)
+            terms = {(0,)*dim: constant}
+            for k in range(dim):
+                delta = sum((dshape[r][a] *
+                             (coords_by_axis[k+1][nodes[a]][c] -
+                              coords_by_axis[0][nodes[a]][c])
+                             for a in range(8)), ZERO)
+                if delta != ZERO:
+                    exponent = tuple(1 if j == k else 0 for j in range(dim))
+                    terms[exponent] = delta
+            jac[r][c] = terms
+    return jac, dshape
+
+
+def quadrature_polynomial(nx, ny, m, amplitude, element_x, element_y,
+                          xi, eta):
+    """Return exact determinant, W=det(J)B, and N=W^T D W polynomials."""
+    J, dshape = _dot_jacobian(nx, ny, m, amplitude, element_x, element_y,
+                              xi, eta)
+    det = _sub(_mul(J[0][0], J[1][1]), _mul(J[0][1], J[1][0]))
+    if any(sum(e) > 1 for e in det):
+        raise ArithmeticError("Q8 determinant is not affine in free controls")
+    adj = ((J[1][1], _scale(J[0][1], -1)),
+           (_scale(J[1][0], -1), J[0][0]))
+    Fgrad = [[{} for _ in range(8)] for _ in range(2)]
+    for r in range(2):
+        for a in range(8):
+            Fgrad[r][a] = _add(
+                _scale(adj[r][0], dshape[0][a]),
+                _scale(adj[r][1], dshape[1][a]),
+            )
+    W = [[{} for _ in range(16)] for _ in range(3)]
+    for a in range(8):
+        W[0][2*a] = Fgrad[0][a]
+        W[1][2*a+1] = Fgrad[1][a]
+        W[2][2*a] = Fgrad[1][a]
+        W[2][2*a+1] = Fgrad[0][a]
+
+    N = [[{} for _ in range(16)] for _ in range(16)]
+    for i, j in product(range(16), repeat=2):
+        value = {}
+        for r in range(3):
+            for s in range(3):
+                value = _add(value, _scale(
+                    _mul(W[r][i], W[s][j]), D_EXACT[r][s]
+                ))
+        if any(sum(e) > 2 for e in value):
+            raise ArithmeticError("Q8 energy numerator degree exceeds two")
+        N[i][j] = value
+    return det, W, N
+
+
+def interval_width_report(polynomial, decimal_places=24):
+    """Coefficient-wise rational enclosure widths and their collective L1 sum."""
+    radii = []
+    for coefficient in polynomial.values():
+        lo, hi = enclose_q15(coefficient, decimal_places)
+        radii.append(max(coefficient.a + coefficient.b*F(0) - lo,
+                         hi - coefficient.a - coefficient.b*F(0)))
+    return {
+        "coefficient_count": len(radii),
+        "max_coefficient_radius": max(radii, default=F(0)),
+        "sum_coefficient_radii": sum(radii, F(0)),
+    }
+
+
+def matrix_numerator_width_report(N, decimal_places=24):
+    """Collective enclosure width across every entry and monomial of N."""
+    reports = [interval_width_report(N[i][j], decimal_places)
+               for i, j in product(range(16), repeat=2)]
+    return {
+        "matrix_entries": 256,
+        "nonzero_polynomial_entries": sum(r["coefficient_count"] > 0 for r in reports),
+        "coefficient_count": sum(r["coefficient_count"] for r in reports),
+        "max_coefficient_radius": max(r["max_coefficient_radius"] for r in reports),
+        "sum_coefficient_radii": sum(
+            (r["sum_coefficient_radii"] for r in reports), F(0)
+        ),
+    }
+
+
+def quadrature_polynomial_profile(nx=5, ny=2, m=4, amplitude=F(3, 10),
+                                  decimal_places=24):
+    """Build and report every Q8 Gauss-point N_q coefficient width."""
+    rows = []
+    for ex in range(nx):
+        for ey in range(ny):
+            for qx, xi in enumerate(GAUSS_POINTS):
+                for qy, eta in enumerate(GAUSS_POINTS):
+                    det, _W, N = quadrature_polynomial(
+                        nx, ny, m, amplitude, ex, ey, xi, eta
+                    )
+                    det_report = interval_width_report(det, decimal_places)
+                    n_report = matrix_numerator_width_report(N, decimal_places)
+                    rows.append({
+                        "element": [ex, ey],
+                        "gauss_index": [qx, qy],
+                        "determinant_degree": max(map(sum, det), default=0),
+                        "determinant_coefficients": len(det),
+                        "determinant_interval": det_report,
+                        "N": n_report,
+                    })
+    return {
+        "status": "EXACT_Q8_NUMERATOR_ONLY_NO_RECIPROCAL_OR_COMPLIANCE_CERTIFICATE",
+        "parameters": m,
+        "free_variables": m-1,
+        "elements": nx*ny,
+        "quadrature_points": len(rows),
+        "rows": rows,
+    }
