@@ -1154,15 +1154,22 @@ The new Bernstein upper-bound routine can bound \(\max_z U_s(z)\) by the
 largest Bernstein coefficient (and subdivision can tighten it). This gives
 a mathematically valid route to a multivariate global compliance lower bound.
 
-**Still unimplemented:** constructing and enclosing the coefficients of
-\(U_s\) from the Q4 quadrature data. The Gauss coordinates contain
-\(1/\sqrt3\), so rational interval propagation (or equivalent certified
-algebraic-number handling) is required before the coefficient radii can be
-passed to the Bernstein verifier. The fixed trial vector must also be
-represented exactly (for example, by rational rounding). Finally, a
-certified compliance upper bound at a feasible parameter point is needed to
-turn the lower bound into a certified relative gap. The current Sobol/FE
-candidate values are not such upper bounds.
+The construction is now implemented in
+`tapered_beam_trial_bound.py`. It encloses \(1/\sqrt3\) by rational
+endpoints verified by exact squaring, propagates interval coefficients
+through the Q4 quadrature-point strain numerator and reciprocal majorant,
+rationalizes a reference-state displacement into a fixed trial vector, and
+passes the resulting coefficient centers and radii to the Bernstein upper
+bound. The floating-point solve is used only to choose the trial vector; the
+variational inequality is then applied to the exact rationalized vector.
+The resulting output is a global lower bound on the minimum compliance for
+the same 2x2-Gauss Q4 stiffness model.
+
+**Remaining gap-closing requirement:** a certified compliance upper bound
+at a feasible parameter point is still needed to turn this lower bound into
+a certified relative gap. The current Sobol/FE candidate values are not such
+upper bounds. CI is being extended to test the new interval assembly and
+lower-bound path; no relative-gap or performance claim is made yet.
 
 
 For the variational route above, the companion
