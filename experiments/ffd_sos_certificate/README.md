@@ -15,14 +15,14 @@ This is a clamped plate/continuum benchmark, not a Warren truss and not a simply
 
 ## Run
 
-Python 3.10+:
+Python 3.11+ (numerical dependencies are version-pinned):
 
 ```bash
 python -m pip install -r experiments/ffd_sos_certificate/requirements.txt
 python experiments/ffd_sos_certificate/ffd_sos.py --meshes 4x2 8x4 8x2 16x2
 ```
 
-The script uses CVXPY for polynomial-vector selection and the SOS SDP, plus SciPy sparse coefficient transformations for branch-and-bound. Use `--degrees 0 1 --skip-bnb` to compare a constant vector (`degree=0`) against a linear polynomial vector (`degree=1`) on the same model and parameter box. Unexpected exceptions terminate the command with a nonzero exit code; `theta >= 1` is an explicit, expected abstention.
+The script uses CVXPY for polynomial-vector selection and the SOS SDP, plus SciPy sparse coefficient transformations for branch-and-bound. CLARABEL is the sole permitted solver for both optimization stages; there is no silent SCS fallback. Solver tolerances and the numerical package versions are pinned in the script and `requirements.txt`. Use `--degrees 0 1 --skip-bnb` to compare a constant vector (`degree=0`) against a linear polynomial vector (`degree=1`) on the same model and parameter box. Unexpected exceptions terminate the command with a nonzero exit code; `theta >= 1` is an explicit, expected abstention.
 
 ## Interpretation and fail-closed status
 
