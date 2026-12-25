@@ -184,7 +184,7 @@ def q8_stiffness_interval_at_zero(model, decimal_places=24):
     for element_index, nodes in enumerate(model.elements):
         ex, ey = divmod(element_index, model.ny)
         local = exact_element_stiffness(
-            model.nx, model.ny, model.m, F(3, 10), zero_controls, ex, ey
+            model.nx, model.ny, model.m, F(str(model.amplitude)), zero_controls, ex, ey
         )
         enclosed = [[enclose_q15(value, decimal_places) for value in row]
                     for row in local]
