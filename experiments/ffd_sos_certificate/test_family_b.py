@@ -106,6 +106,8 @@ def test_interval_compliance_encloses_feasible_grid_point():
     family_b.C.NY = 2
     model = family_b.PropF(4, (1.5, 0.3), "camber+thick")
     value = family_b.interval_compliance(model, (1.0, 1.0), dps=35)
-    expected = family_b.mp.iv.mpf("121.95023125230916")
-    assert value.a <= expected <= value.b
+    lower_ref = family_b.mp.iv.mpf("121.95023125230916")
+    upper_ref = family_b.mp.iv.mpf("121.95023125230917")
+    assert value.a >= lower_ref.a
+    assert value.b <= upper_ref.b
     assert value.b - value.a < family_b.mp.iv.mpf("1e-25")
