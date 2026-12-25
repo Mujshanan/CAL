@@ -461,7 +461,7 @@ def main():
                           f"coefficients={interval_data['coefficient_count']}; "
                           f"radius_L1={float(coefficient_radius):.3e}")
                     print("    exact rational Gram discharge: "
-                          f"lower={exact['certified_lower_float']:.12g}; "
+                          f"lower={exact['certified_lower_float']:.17g}; "
                           f"shift={float(exact['diagonal_shift']):.3e}; "
                           f"identity_L1={float(exact['identity_residual_l1']):.3e}; "
                           f"total_coefficient_error_L1={float(total_radius):.3e}; "
