@@ -265,6 +265,47 @@ def sos_lower_bound(g):
     return float(t.value), problem.status, gram_values
 
 
+
+def sos_identity_residual(g, t, grams):
+    """Reconstruct SOS RHS coefficients and compare with g-t."""
+    degree = max(a+b for a,b in g)
+    d = math.ceil(degree/2)
+    multipliers = [
+        ({(0,0):1.0},d),
+        ({(0,0):1.0,(2,0):-1.0},d-1),
+        ({(0,0):1.0,(0,2):-1.0},d-1),
+        ({(0,0):1.0,(2,0):-1.0,(0,2):-1.0,(2,2):1.0},d-2),
+    ]
+    rhs = {}
+    for G, (multiplier, sos_degree) in zip(grams,multipliers):
+        basis = [(i,j) for i in range(sos_degree+1)
+                 for j in range(sos_degree+1-i)]
+        G = (G+G.T)/2
+        for i,(a,b) in enumerate(basis):
+            for j,(c,e) in enumerate(basis):
+                for (mx,my),factor in multiplier.items():
+                    key = (a+c+mx,b+e+my)
+                    rhs[key] = rhs.get(key,0.0) + factor*G[i,j]
+    target = dict(g)
+    target[(0,0)] = target.get((0,0),0.0)-t
+    keys = set(rhs) | set(target)
+    return max((abs(rhs.get(k,0.0)-target.get(k,0.0)) for k in keys),
+               default=0.0)
+
+
+def stiffness_majorant_grid_check(model, n= nine if False else 9):
+    """Diagnostic only: check Ks-Kexact PSD on a parameter grid."""
+    worst = float("inf")
+    worst_at = None
+    for x in np.linspace(-1,1,n):
+        for y in np.linspace(-1,1,n):
+            delta = model.Ks((x,y))-model.exact_stiffness((x,y))
+            mineig = float(np.linalg.eigvalsh((delta+delta.T)/2).min())
+            if mineig < worst:
+                worst, worst_at = mineig, (float(x),float(y))
+    return worst, worst_at
+
+
 def evaluate_poly(g,z):
     return sum(c*z[0]**a*z[1]**b for (a,b),c in g.items())
 
@@ -318,7 +359,7 @@ def branch_and_bound(model, upper_bound, tol, cap=6000):
     return visited, not heap
 
 
-def run_experiment(nx,ny=2,box=(1.5,0.3),order=6,degree=2,
+def run_experiment(nx,ny=2,box=(0.2,0.1),order=6,degree=2,
                    grid_n=41,bnb_cap=6000):
     start = time.time()
     model = FFDPlate(nx,ny,box)
@@ -354,7 +395,7 @@ def run_experiment(nx,ny=2,box=(1.5,0.3),order=6,degree=2,
     return {
         "nx":nx,"ny":ny,"theta":theta,"grid_upper_candidate":upper,
         "sos_lower":lower,"relative_gap":gap,"grid_g_min":grid_gmin,
-        "gram_min_eigenvalues":psd_eigs,"bnb":bnb_results,
+        "gram_min_eigenvalues":psd_eigs,"identity_residual":identity_residual,\n        "majorant_grid_min_eigenvalue":majorant_min,"bnb":bnb_results,
         "status":"NUMERICAL_DIAGNOSTIC_ONLY",
     }
 
