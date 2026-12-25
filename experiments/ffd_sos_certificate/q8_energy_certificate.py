@@ -64,7 +64,7 @@ def _write_energy_checkpoint(path, config_hash, next_element, energy_interval,
         ],
     }
     temporary = target.with_name(target.name + ".tmp")
-    temporary.write_text(json.dumps(payload, sort_keys=True) + "\\n")
+    temporary.write_text(json.dumps(payload, sort_keys=True) + "\n")
     temporary.replace(target)
 
 
