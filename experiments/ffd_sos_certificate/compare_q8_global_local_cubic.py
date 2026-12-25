@@ -445,6 +445,20 @@ def main():
         sum((c*z for c, z in zip(model.volume_coefficients, incumbent_z_exact)),
             Fraction(0))
     )
+    # The optimizer's polished_compliance above was evaluated at its original
+    # floating-point coordinates. Re-evaluate the exported rational point so
+    # the frozen candidate and its reported compliance refer to the same y.
+    rationalized_incumbent_compliance = model.compliance(
+        tuple(float(value) for value in incumbent_z_exact)
+    )
+    final_exchange["rationalized_incumbent_compliance_float"] = (
+        rationalized_incumbent_compliance
+    )
+    final_exchange["rationalized_incumbent_to_exchanged_field_slack_float"] = (
+        rationalized_incumbent_compliance / final_exchange[
+            "adversarial_min_g_after_exchange"
+        ]
+    )
 
     report = {
         "status": "FLOATING_POINT_DIAGNOSTIC_ONLY_NOT_A_CERTIFICATE",
