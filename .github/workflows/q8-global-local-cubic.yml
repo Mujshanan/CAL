@@ -19,7 +19,7 @@ jobs:
       - run: python -m pip install -r experiments/ffd_sos_certificate/requirements.txt
       - name: Run matched m=6 Q8 global/local cubic comparison
         run: |
-          python experiments/ffd_sos_certificate/compare_q8_global_local_cubic.py --parameters 6 --ny 2 --amplitude 0.30 --sobol-power 8 > q8-global-local-cubic.json
+          python experiments/ffd_sos_certificate/compare_q8_global_local_cubic.py --parameters 6 --ny 2 --amplitude 0.30 --sobol-power 9 > q8-global-local-cubic.json
           cat q8-global-local-cubic.json
       - uses: actions/upload-artifact@v4
         with:
