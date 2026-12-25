@@ -35,7 +35,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install -r experiments/ffd_sos_certificate/requirements.txt pytest
-      - run: python -m pytest -q experiments/ffd_sos_certificate/test_ffd_sos.py experiments/ffd_sos_certificate/test_family_b.py experiments/ffd_sos_certificate/test_exact_sos.py experiments/ffd_sos_certificate/test_tapered_beam_scaling.py experiments/ffd_sos_certificate/test_tapered_beam_fe.py experiments/ffd_sos_certificate/test_bernstein_bounds.py experiments/ffd_sos_certificate/test_tapered_beam_trial_bound.py experiments/ffd_sos_certificate/test_q8_volume_cubic.py
+      - run: python -m pytest -q experiments/ffd_sos_certificate/test_ffd_sos.py experiments/ffd_sos_certificate/test_family_b.py experiments/ffd_sos_certificate/test_exact_sos.py experiments/ffd_sos_certificate/test_tapered_beam_scaling.py experiments/ffd_sos_certificate/test_tapered_beam_fe.py experiments/ffd_sos_certificate/test_bernstein_bounds.py experiments/ffd_sos_certificate/test_tapered_beam_trial_bound.py experiments/ffd_sos_certificate/test_q8_volume_cubic.py experiments/ffd_sos_certificate/test_q8_exact_quadrature.py
       - run: python experiments/ffd_sos_certificate/q8_volume_cubic.py --parameters 4 --ny 2 --amplitude 0.30 --mesh-refinement-only
       - run: python experiments/ffd_sos_certificate/tapered_beam_scaling.py --meshes 16 32 64 128 --parameters 4 6 8
       - run: python experiments/ffd_sos_certificate/tapered_beam_fe.py --meshes 16 32 --parameters 4 6 8 --sobol-power 7
