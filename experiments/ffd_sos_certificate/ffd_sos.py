@@ -293,7 +293,7 @@ def sos_identity_residual(g, t, grams):
                default=0.0)
 
 
-def stiffness_majorant_grid_check(model, n= nine if False else 9):
+def stiffness_majorant_grid_check(model, n=9):
     """Diagnostic only: check Ks-Kexact PSD on a parameter grid."""
     worst = float("inf")
     worst_at = None
