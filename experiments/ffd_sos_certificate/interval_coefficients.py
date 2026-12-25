@@ -161,8 +161,13 @@ def interval_polynomial_g(model, basis, Y, order, dps=70):
                         (i*(ny+1)+j, (i+1)*(ny+1)+j,
                          (i+1)*(ny+1)+j+1, i*(ny+1)+j+1)
                         for d in (2*node, 2*node+1)]
-                localY = [[Fraction.from_float(float(Y[r][k]))
-                           for k in dofs] for r in range(len(basis))]
+                free_index = {int(dof): index
+                              for index, dof in enumerate(model.FREE)}
+                localY = [[
+                    (Fraction.from_float(float(Y[r][free_index[dof]]))
+                     if dof in free_index else Fraction(0))
+                    for dof in dofs
+                ] for r in range(len(basis))]
                 for xi in (-gauss, gauss):
                     for eta in (-gauss, gauss):
                         d0, F0 = _quadrature_factor(
