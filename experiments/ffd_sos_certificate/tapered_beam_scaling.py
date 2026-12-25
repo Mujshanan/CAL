@@ -91,7 +91,7 @@ def reciprocal_order(theta, remainder=0.01):
     if not 0 <= theta < 1:
         raise ValueError("theta must be below one")
     s = 1
-    while theta**s/(1-theta) > remainder:
+    while theta**s/(1-theta) > remainder*(1.0 + 1e-12):
         s += 1
     return s
 
