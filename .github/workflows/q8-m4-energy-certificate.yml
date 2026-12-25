@@ -1,0 +1,34 @@
+name: Q8 m4 interval energy lower certificate
+on:
+  push:
+    branches: ["experiment/ffd-sos-certificate"]
+    paths:
+      - "experiments/ffd_sos_certificate/q8_energy_certificate.py"
+      - "experiments/ffd_sos_certificate/q8_energy_polynomial.py"
+      - "experiments/ffd_sos_certificate/q8_chebyshev_majorant.py"
+      - "experiments/ffd_sos_certificate/compare_q8_global_local_cubic.py"
+      - ".github/workflows/q8-m4-energy-certificate.yml"
+  workflow_dispatch:
+jobs:
+  m4-certificate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -r experiments/ffd_sos_certificate/requirements.txt
+      - name: Reproduce and freeze the exchanged cubic field
+        run: |
+          python experiments/ffd_sos_certificate/compare_q8_global_local_cubic.py --parameters 4 --ny 2 --amplitude 0.30 --sobol-power 10 > q8-m4-frozen-field.json
+      - name: Assemble full Q8 interval Chebyshev energy polynomial and slab Bernstein bound
+        run: |
+          python experiments/ffd_sos_certificate/q8_energy_certificate.py --input q8-m4-frozen-field.json --output q8-m4-energy-certificate.json --max-depth 4 --target 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: q8-m4-interval-energy-certificate
+          path: |
+            q8-m4-frozen-field.json
+            q8-m4-energy-certificate.json
+          if-no-files-found: error
