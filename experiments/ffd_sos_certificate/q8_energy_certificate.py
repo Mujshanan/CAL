@@ -409,7 +409,7 @@ def main():
             "the four-factor slack decomposition is not yet available",
         ],
     }
-    Path(args.output).write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n")
+    Path(args.output).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     print(json.dumps(report, indent=2, sort_keys=True))
 
 
