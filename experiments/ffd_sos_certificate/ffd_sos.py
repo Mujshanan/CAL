@@ -270,10 +270,10 @@ def choose_u(model, degree, grid_n=9):
             grid_data.append((v, K))
 
     problem = cp.Problem(cp.Maximize(t), constraints)
+    # Solver is intentionally pinned: no silent SCS fallback.
     attempts = [
         ("CLARABEL", {"tol_gap_abs": 1e-8, "tol_gap_rel": 1e-8,
                       "tol_feas": 1e-8, "max_iter": 500}),
-        ("SCS", {"eps": 1e-6, "max_iters": 200000}),
     ]
     candidates = []
     failures = []
@@ -367,7 +367,8 @@ def sos_lower_bound(g):
         A = sp.csr_matrix((vals,(rows,cols)),shape=(len(allm),n*n))
         expr = expr - A @ cp.vec(G,order="F")
     problem = cp.Problem(cp.Maximize(t),[expr == 0])
-    problem.solve(solver="CLARABEL")
+    problem.solve(solver="CLARABEL", tol_gap_abs=1e-8,
+                  tol_gap_rel=1e-8, tol_feas=1e-8, max_iter=500)
     if problem.status != cp.OPTIMAL or t.value is None:
         raise RuntimeError(f"SOS SDP status: {problem.status}")
     gram_values = [np.asarray(G.value) for G in grams]
