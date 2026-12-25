@@ -15,6 +15,8 @@ import mpmath as mp
 from scipy.stats import qmc
 import ffd_sos as _ffd
 from exact_sos import certify_sos_lower_bound
+from interval_coefficients import interval_polynomial_g
+from fractions import Fraction
 
 # Compatibility constants for the supplied PropF/Prob call contract.
 # Set C.NY before constructing a model; do not mutate it while one is alive.
@@ -429,7 +431,14 @@ def main():
                         model, degree, args.sobol_power, args.validation_power, args.seed,
                         args.sobol_center, args.sobol_scale
                     )
-                g = _ffd.polynomial_g(model, basis, Y)
+                interval_data = None
+                coefficient_radius = Fraction(0)
+                if args.exact_gram:
+                    g, coefficient_radius, interval_data = interval_polynomial_g(
+                        model, basis, Y, args.order, dps=70
+                    )
+                else:
+                    g = _ffd.polynomial_g(model, basis, Y)
                 lower, status, grams = _ffd.sos_lower_bound(g)
                 grid = np.linspace(-1.0, 1.0, args.grid_n)
                 grid_g_min = min(_ffd.evaluate_poly(g, (x, y)) for x in grid for y in grid)
@@ -441,15 +450,21 @@ def main():
                 print(f"    sampled gap split: UB-grid_min(g)={vector_part:.8g}; grid_min(g)-SOS={sos_part:.8g}; sum={vector_part+sos_part:.8g}")
                 print(f"    SOS identity residual={identity:.3e}; Gram min eigenvalue={gram_min:.3e}")
                 if args.exact_gram:
+                    external_radius = Fraction(str(args.coefficient_error_l1))
+                    total_radius = coefficient_radius + external_radius
                     exact = certify_sos_lower_bound(
-                        g, lower, grams,
-                        coefficient_error_l1=args.coefficient_error_l1,
+                        g, lower, grams, coefficient_error_l1=total_radius,
                     )
+                    print("    interval coefficient enclosure: "
+                          f"theta_upper={float(interval_data['theta_upper']):.12g}; "
+                          f"d0_lower={float(interval_data['d0_lower']):.12g}; "
+                          f"coefficients={interval_data['coefficient_count']}; "
+                          f"radius_L1={float(coefficient_radius):.3e}")
                     print("    exact rational Gram discharge: "
                           f"lower={exact['certified_lower_float']:.12g}; "
                           f"shift={float(exact['diagonal_shift']):.3e}; "
                           f"identity_L1={float(exact['identity_residual_l1']):.3e}; "
-                          f"coefficient_error_L1={float(exact['coefficient_error_l1']):.3e}; "
+                          f"total_coefficient_error_L1={float(total_radius):.3e}; "
                           f"LDLT={exact['exact_ldlt_positive_definite']}")
                 if taylor_residual is not None:
                     metric = "Taylor recurrence residual" if method == "taylor" else "Sobol validation relative energy error"
