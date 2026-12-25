@@ -1163,3 +1163,12 @@ represented exactly (for example, by rational rounding). Finally, a
 certified compliance upper bound at a feasible parameter point is needed to
 turn the lower bound into a certified relative gap. The current Sobol/FE
 candidate values are not such upper bounds.
+
+
+For the variational route above, the companion
+`subdivided_bernstein_upper_bound` routine adaptively subdivides until every
+leaf's Bernstein upper coefficient is below a requested threshold. Its
+returned global upper bound remains valid even if the depth limit is reached;
+the separate `certified` flag is true only when all leaves meet the target.
+A regression uses \(x(1-x)\): the unsplit Bernstein upper bound is
+\(1/2\), while one bisection certifies the exact maximum \(1/4\).
