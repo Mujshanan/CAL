@@ -15,7 +15,7 @@ def test_constant_and_affine_box_mapping_are_exact():
     coeffs = power_to_bernstein(p, box)
     assert min(coeffs.values()) == F(4)
     assert max(coeffs.values()) == F(10)
-    assert bernstein_lower_bound(p, box) == F(3)
+    assert bernstein_lower_bound(p, box) == F(4)
 
 
 def test_positive_polynomial_with_negative_root_box_bernstein_coefficient():
