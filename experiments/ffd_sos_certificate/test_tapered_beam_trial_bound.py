@@ -1,6 +1,9 @@
 from fractions import Fraction as F
 
-import numpy as np\n\nfrom tapered_beam_fe import TaperedBeamFE\nfrom tapered_beam_trial_bound import (
+import numpy as np
+
+from tapered_beam_fe import TaperedBeamFE
+from tapered_beam_trial_bound import (
     certify_compliance_lower_bound,
     interval_gauss_root,
 )
