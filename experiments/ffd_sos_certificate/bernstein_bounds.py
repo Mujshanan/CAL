@@ -201,3 +201,74 @@ def subdivided_bernstein_upper_bound(poly, box, target, max_depth=8,
     upper = max(leaf.upper_bound for leaf in leaves)
     return UpperSubdivisionResult(upper, all(leaf.upper_bound <= target for leaf in leaves),
                                   tuple(leaves), target)
+
+
+@dataclass(frozen=True)
+class FeasibleSubdivisionResult:
+    """Bernstein lower bound over a box intersected with an affine slab."""
+    lower_bound: Fraction
+    certified: bool
+    leaves: tuple
+    pruned_boxes: int
+    target: Fraction
+
+
+def _affine_range(coefficients, box, constant=Fraction(0)):
+    """Exact range enclosure of c0 + dot(c, x) over an axis-aligned box."""
+    lo = hi = q(constant)
+    for coefficient, (a, b) in zip(coefficients, box):
+        c = q(coefficient)
+        lo += c * (a if c >= 0 else b)
+        hi += c * (b if c >= 0 else a)
+    return lo, hi
+
+
+def subdivided_bernstein_slab_bound(
+        poly, box, coefficients, slab_lower, slab_upper,
+        target=Fraction(0), max_depth=8,
+        coefficient_error=Fraction(0)):
+    """Bound p below on box intersected with slab_lower <= c0+c.x <= slab_upper.
+
+    Every box disjoint from the slab is discarded using exact rational
+    interval arithmetic. On every retained box, the ordinary tensor
+    Bernstein minimum bounds p on the *whole* box, hence also on its
+    feasible intersection. This remains valid even though the affine slab
+    clips the box; no unsupported rectangular relaxation of feasibility is
+    used. The returned bound is the minimum over all retained leaves.
+    """
+    normalized = tuple((q(a), q(b)) for a, b in box)
+    coeff = tuple(q(c) for c in coefficients)
+    lower, upper, target = q(slab_lower), q(slab_upper), q(target)
+    error = q(coefficient_error)
+    if len(coeff) != len(normalized) or not normalized:
+        raise ValueError("one affine coefficient is required per box axis")
+    if any(a >= b for a, b in normalized):
+        raise ValueError("box must have positive-width intervals")
+    if lower > upper or error < 0 or max_depth < 0:
+        raise ValueError("invalid slab, error, or subdivision depth")
+
+    leaves = []
+    pruned = 0
+
+    def visit(cell, depth):
+        nonlocal pruned
+        affine_min, affine_max = _affine_range(coeff, cell)
+        if affine_max < lower or affine_min > upper:
+            pruned += 1
+            return
+        bound = bernstein_lower_bound(poly, cell, error)
+        if bound >= target or depth == max_depth:
+            leaves.append(LeafCertificate(cell, bound, depth))
+            return
+        left, right = _bisect(cell)
+        visit(left, depth + 1)
+        visit(right, depth + 1)
+
+    visit(normalized, 0)
+    if not leaves:
+        raise ValueError("the supplied box has empty intersection with the slab")
+    result_lower = min(leaf.lower_bound for leaf in leaves)
+    return FeasibleSubdivisionResult(
+        result_lower, all(leaf.lower_bound >= target for leaf in leaves),
+        tuple(leaves), pruned, target
+    )
