@@ -11,6 +11,7 @@ import argparse
 from types import SimpleNamespace
 
 import numpy as np
+import mpmath as mp
 from scipy.stats import qmc
 import ffd_sos as _ffd
 from exact_sos import certify_sos_lower_bound
@@ -218,6 +219,111 @@ def sobol_vector(model, degree, sample_power=7, validation_power=6, seed=2026122
     relative_error = float(np.sqrt(max(error_energy, 0.0) / max(reference_energy, 1e-300)))
     return basis, Y, relative_error
 
+
+
+def interval_compliance(model, z, dps=40):
+    """Enclose p.T K(z)^(-1) p using outward-rounded interval arithmetic.
+
+    Geometry, Gauss points, constitutive constants, Jacobians, element
+    stiffnesses, assembly, and the linear solve are all evaluated as mpmath
+    intervals. The input parameter point is interpreted as its exact decimal
+    value. This certifies a pointwise compliance upper bound, not a box-wide
+    maximum or continuum-mesh limit.
+    """
+    iv = mp.iv
+    old_dps = iv.dps
+    iv.dps = int(dps)
+    try:
+        def rational(value):
+            from fractions import Fraction
+            f = Fraction(str(value))
+            return iv.mpf(f.numerator) / f.denominator
+
+        nx, ny = model.NX, C.NY
+        z0, z1 = (rational(v) for v in z)
+        b0, b1 = (rational(v) for v in model.b)
+        mu0, mu1 = b0*z0, b1*z1
+        ndof = model.NDOF
+        free = list(range(2*(ny+1), ndof))
+        nfree = len(free)
+        K = iv.matrix(nfree, nfree)
+        coords = []
+        for i in range(nx+1):
+            t = rational(i) / nx
+            for j in range(ny+1):
+                e = rational(j) / ny - rational("0.5")
+                y = e*(1 + mu1*(1-2*t)) + mu0*iv.sin(iv.pi*t)
+                coords.append((4*t, y))
+
+        gauss = 1 / iv.sqrt(3)
+        zero = rational(0)
+        Dm = (
+            (rational(100)/91, rational(30)/91, zero),
+            (rational(30)/91, rational(100)/91, zero),
+            (zero, zero, rational(35)/91),
+        )
+        for i in range(nx):
+            for j in range(ny):
+                nodes = (i*(ny+1)+j, (i+1)*(ny+1)+j,
+                         (i+1)*(ny+1)+j+1, i*(ny+1)+j+1)
+                dofs = [d for node in nodes for d in (2*node, 2*node+1)]
+                X = iv.matrix([[coords[node][0], coords[node][1]] for node in nodes])
+                for xi in (-gauss, gauss):
+                    for eta in (-gauss, gauss):
+                        dN = iv.matrix([
+                            [-(1-eta)/4, (1-eta)/4, (1+eta)/4, -(1+eta)/4],
+                            [-(1-xi)/4, -(1+xi)/4, (1+xi)/4, (1-xi)/4],
+                        ])
+                        J = dN * X
+                        det = J[0,0]*J[1,1] - J[0,1]*J[1,0]
+                        if not det.a > 0:
+                            raise ArithmeticError("Jacobian interval is not strictly positive")
+                        invJ = iv.matrix([
+                            [J[1,1]/det, -J[0,1]/det],
+                            [-J[1,0]/det, J[0,0]/det],
+                        ])
+                        G = invJ*dN
+                        B = iv.matrix(3, 8)
+                        for a in range(4):
+                            B[0,2*a] = G[0,a]
+                            B[1,2*a+1] = G[1,a]
+                            B[2,2*a] = G[1,a]
+                            B[2,2*a+1] = G[0,a]
+                        DB = iv.matrix(3, 8)
+                        for a in range(3):
+                            for col in range(8):
+                                DB[a,col] = sum(
+                                    (Dm[a][k]*B[k,col] for k in range(3)), zero
+                                )
+                        for a in range(8):
+                            ga_dof = dofs[a]
+                            if ga_dof not in free:
+                                continue
+                            ia = free.index(ga_dof)
+                            for col in range(8):
+                                gc_dof = dofs[col]
+                                if gc_dof in free:
+                                    ic = free.index(gc_dof)
+                                    kval = sum(
+                                        (B[k,a]*DB[k,col] for k in range(3)), zero
+                                    ) * det
+                                    K[ia,ic] += kval
+
+        load_dof = 2*(nx*(ny+1)+ny//2)+1
+        p = iv.matrix([zero for _ in range(nfree)])
+        p[free.index(load_dof)] = rational(-1)
+        lu, pivots = iv.LU_decomp(K)
+        for k in range(nfree):
+            pivot = lu[k,k]
+            if not (pivot.a > 0 or pivot.b < 0):
+                raise ArithmeticError(f"interval LU pivot {k} contains zero")
+        u = iv.lu_solve(K, p)
+        value = sum((p[k]*u[k] for k in range(nfree)), zero)
+        if not (value.a > 0 and mp.isfinite(value.a) and mp.isfinite(value.b)):
+            raise ArithmeticError("compliance interval is not finite and positive")
+        return value
+    finally:
+        iv.dps = old_dps
 
 def grid_minimum(model, grid_n=41):
     grid = np.linspace(-1.0, 1.0, grid_n)
