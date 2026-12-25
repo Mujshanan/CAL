@@ -46,7 +46,9 @@ class Prob:
     def omega(s, z):
         K = np.zeros((s.NDOF, s.NDOF))
         for dof, k, d in s.quad(s.b*np.asarray(z, float)):
-            K[np.ix_(dof, dof)] += k/d
+            # quad() already returns the Jacobian-weighted Q4 contribution
+            # k = B.T @ D @ B * det(J); do not divide out the measure.
+            K[np.ix_(dof, dof)] += k
         K = K[np.ix_(s.FREE, s.FREE)]
         return float(s.P @ np.linalg.solve(K, s.P))
 
