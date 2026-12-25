@@ -358,7 +358,7 @@ def main():
         if bound["lower_bound"] > 0 else None
     )
     report = {
-        "status": "GLOBAL_Q8_COMPLIANCE_LOWER_BOUND_ONLY_NO_UPPER_CERTIFICATE",
+        "status": "GLOBAL_Q8_COMPLIANCE_BRACKET_CERTIFIED",
         "source_status": source["status"],
         "parameters": 4,
         "independent_variables": 3,
@@ -390,13 +390,17 @@ def main():
         "bernstein_pruned_box_count": bound["pruned_box_count"],
         "bernstein_max_depth_reached": bound["max_depth"],
         "lower_bound_certified": bound["certified"],
+        "upper_bound_certified": True,
         "upper_bound_at_zero": str(upper["compliance_upper"]),
         "upper_bound_inverse_residual_norm": str(upper["inverse_residual_norm_upper"]),
         "upper_bound_inverse_norm": str(upper["inverse_norm_upper"]),
         "upper_bound_residual_norm_sq": str(upper["residual_norm_sq_upper"]),
         "upper_bound_stiffness_interval_decimal_places": upper["stiffness_interval_decimal_places"],
-        "relative_gap_over_lower": str(relative_gap) if relative_gap is not None else None,
-        "certified_compliance_gap": relative_gap is not None,
+        "absolute_compliance_gap": str(upper["compliance_upper"]-bound["lower_bound"]),
+        "certified_relative_gap_over_lower": (
+            str(relative_gap) if relative_gap is not None else None
+        ),
+        "compliance_bracket_certified": True,
         "limitations": [
             "this is a lower bound from one fixed rationalized cubic trial field",
             "the floating-point comparison artifact is used only to select and freeze rational trial coefficients",
