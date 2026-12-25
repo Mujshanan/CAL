@@ -1179,3 +1179,31 @@ returned global upper bound remains valid even if the depth limit is reached;
 the separate `certified` flag is true only when all leaves meet the target.
 A regression uses \(x(1-x)\): the unsplit Bernstein upper bound is
 \(1/2\), while one bisection certifies the exact maximum \(1/4\).
+
+
+A certified feasible upper bound is now also constructed at the reference
+design \(z=0\). The code assembles an exact-rational interval enclosure of
+the free stiffness matrix \(K(0)\). A floating-point inverse of its midpoint
+is used only to select a rational matrix \(B\); the exact interval residual
+then verifies
+\[
+\|I-BK(0)\|_2\le\|I-BK(0)\|_F\le\delta<1.
+\]
+It follows that \(K(0)\) is invertible and
+\[
+\|K(0)^{-1}\|_2\le
+\frac{\|B\|_F}{1-\delta}.
+\]
+For the same rational trial vector \(v\), let \(r=f-K(0)v\). The identity
+\[
+C(0)=2f^Tv-v^TK(0)v+r^TK(0)^{-1}r
+\]
+and interval bounds on the energy and residual therefore give a certified
+upper bound on \(C(0)\). Since \(\min_z C(z)\le C(0)\), this supplies the
+upper side of the global compliance bracket. When the polynomial lower bound
+is positive, the script reports the conservative relative bracket width
+\((U-L)/L\).
+
+The approximate solve and inverse are proposal mechanisms only. Both are
+rationalized, and their roles in the proof are discharged by the exact
+interval residual checks. This is not a floating-point optimizer claim.
