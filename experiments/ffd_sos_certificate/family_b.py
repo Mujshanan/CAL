@@ -145,7 +145,12 @@ class Prob:
 
 
 class PropF(Prob):
-    def __init__(s,NX,b,fam): super().__init__(NX,b); s.fam=FAM[fam]
+    def __init__(s,NX,b,fam):
+        if fam not in FAM:
+            raise ValueError(f"unknown Family B geometry: {fam}")
+        super().__init__(NX,b)
+        s.family_name = fam
+        s.fam = FAM[fam]
     def quad(s,mu, include_factor=False):
         NX=s.NX; X=np.zeros((s.NDOF//2,2))
         for i in range(NX+1):
@@ -275,8 +280,18 @@ def interval_compliance(model, z, dps=40):
             t = rational(i) / nx
             for j in range(ny+1):
                 e = rational(j) / ny - rational("0.5")
-                y = e*(1 + mu1*(1-2*t)) + mu0*iv.sin(iv.pi*t)
-                coords.append((4*t, y))
+                st = iv.sin(iv.pi*t)
+                if model.family_name == "camber+thick":
+                    y = e*rational(H)*(1 + mu1*(1-2*t)) + mu0*st
+                elif model.family_name == "camber+camber2":
+                    y = e*rational(H) + mu0*st + mu1*iv.sin(2*iv.pi*t)
+                elif model.family_name == "camber+thick2":
+                    y = e*rational(H)*(1 + mu1*st) + mu0*st
+                else:
+                    raise ValueError(
+                        f"interval compliance is not implemented for {model.family_name!r}"
+                    )
+                coords.append((rational(L)*t, y))
 
         gauss = 1 / iv.sqrt(3)
         zero = rational(0)
