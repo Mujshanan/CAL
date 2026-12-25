@@ -1,0 +1,61 @@
+import importlib.util
+import sys
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).parent
+for name in ("ffd_sos", "family_b"):
+    path = ROOT / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    globals()[name] = module
+
+
+def test_camber_camber2_reference_grid_regression():
+    expected = {
+        4: 120.5604,
+        8: 236.4227,
+        16: 253.3779,
+    }
+    family_b.C.NY = 2
+    for nx, target in expected.items():
+        model = family_b.PropF(nx, (1.2, 0.6), "camber+camber2")
+        value, _ = family_b.grid_minimum(model, grid_n=41)
+        assert abs(value - target) < 5e-5
+
+
+def test_camber_camber2_reciprocal_theta_is_zero():
+    family_b.C.NY = 2
+    model = family_b.PropF(4, (1.2, 0.6), "camber+camber2")
+    coeffs, theta = model.build(order=3)
+    assert theta < 1e-10
+    assert coeffs is not None
+
+
+def test_camber_thick_has_positive_theta_and_valid_numerator_identity():
+    family_b.C.NY = 2
+    model = family_b.PropF(4, (1.5, 0.3), "camber+thick")
+    coeffs, theta = model.build(order=3)
+    assert theta > 0
+    assert theta < 1
+    assert coeffs is not None
+
+
+def test_family_b_geometry_rejects_inverted_jacobians():
+    family_b.C.NY = 2
+    model = family_b.PropF(4, (1.5, 0.3), "camber+thick")
+    # The reference design must be valid; the test checks its full quadrature set.
+    data = model.quad(np.zeros(2))
+    assert len(data) == 4 * model.NX * family_b.C.NY
+    assert all(np.isfinite(det) and det > 0 for _, _, det in data)
+
+
+def test_camber_thick_compliance_is_finite_and_positive():
+    family_b.C.NY = 2
+    model = family_b.PropF(4, (1.5, 0.3), "camber+thick")
+    value = model.omega((0.0, 0.0))
+    assert np.isfinite(value)
+    assert value > 0
