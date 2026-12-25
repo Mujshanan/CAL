@@ -1018,3 +1018,48 @@ Do not label the tapered-beam result certified until interval coefficient
 enclosures, multivariate positivity/SOS (or a rigorous alternative),
 independent certificate verification, and a rigorous feasible-point
 compliance enclosure are implemented and pass.
+
+
+## Multi-parameter tapered-beam FE scaling gate
+
+The separate `tapered_beam_scaling.py` geometry preflight and
+`tapered_beam_fe.py` elasticity model are intentionally different evidence
+levels. The latter assembles plane-stress Q4 stiffness matrices, applies a
+full left clamp and a unit downward load at the middle node of the right
+edge, solves the free system, and evaluates the physical compliance
+`p.T @ solve(K,p)`.
+
+The FFD field is vertical and uses localized nonnegative hat functions
+`phi_j(t)` with centers `j/(m+1)` and support radius `1/(m+1)`:
+
+`h(t,z) = H0(t) * (1 + a * sum_j phi_j(t) z_j)`, with `a=0.20` and
+`z in [-1,1]^m`. The hats have bounded overlap and
+`sum_j phi_j(t) <= 1`. For the piecewise-linear nodal geometry used by the
+Q4 model, the normalized determinant perturbation therefore has the
+uniform bound `theta <= a = 0.20`. Consequently the reciprocal-series
+remainder is bounded by `theta^s/(1-theta)`; order 3 makes this scalar
+remainder at most 1%, independently of mesh size and parameter count in
+this geometry class. This statement concerns the reciprocal approximation
+only, not the final compliance gap.
+
+The FE driver searches for a low-compliance feasible parameter point using
+a deterministic scrambled Sobol sequence. A feasible point gives an upper
+bound on the box minimum, but the Sobol search does not provide a global
+lower bound. It is therefore explicitly labelled
+`FLOATING_POINT_FE_CANDIDATE_SEARCH_ONLY`. No certified optimization gap
+or superiority over subdivision follows from these runs.
+
+The CI scaling sweep now exercises `m=4,6,8` at `Nx=16,32` with
+`Ny=2` and 128 Sobol points per case. It records best feasible compliance,
+parameter vector, evaluation count, and runtime. These measurements test
+the cost of actual elasticity solves as dimension and mesh size increase.
+They do not yet test the cost of a rigorous multivariate lower-bound
+certificate. The current exact SOS and interval-polynomial pipeline remains
+bivariate; the multi-parameter FE experiment must not be described as
+certified until a multivariate certificate and independent verifier are
+implemented.
+
+**Current gate status:** geometry and reciprocal-order theorem are
+established for this restricted tapered vertical-column map; physical FE
+candidate search is exercised in CI; certified sub-1% compliance gap and
+runtime comparison against subdivision remain open.
