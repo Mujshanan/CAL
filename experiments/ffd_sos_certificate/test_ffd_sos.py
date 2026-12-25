@@ -58,6 +58,9 @@ def test_elementwise_remainder_majorant_on_diagnostic_grid():
     _, theta = model.build_upper_surrogate(order=3)
     assert theta < 1
     assert model.remainder_records
+    assert model.numerator_identity_residual <= 1e-9
+    assert np.linalg.eigvalsh(ffd.D).min() >= -1e-12
+    assert ffd.QUADRATURE_WEIGHT > 0
     assert all(rho >= 0 and bound >= 0 and correction >= 0
                for rho, bound, correction in model.remainder_records)
     for x in np.linspace(-1, 1, 5):
