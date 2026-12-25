@@ -160,6 +160,21 @@ def bernstein_upper_bound(poly, box, coefficient_error=Fraction(0)):
     return max(power_to_bernstein(poly, box).values()) + error
 
 
+@dataclass(frozen=True)
+class UpperLeafCertificate:
+    box: tuple
+    upper_bound: Fraction
+    depth: int
+
+
+@dataclass(frozen=True)
+class UpperSubdivisionResult:
+    upper_bound: Fraction
+    certified: bool
+    leaves: tuple
+    target: Fraction
+
+
 def subdivided_bernstein_upper_bound(poly, box, target, max_depth=8,
                                      coefficient_error=Fraction(0)):
     """Certify a global polynomial upper bound by adaptive box subdivision.
@@ -176,13 +191,13 @@ def subdivided_bernstein_upper_bound(poly, box, target, max_depth=8,
     def visit(cell, depth):
         upper = bernstein_upper_bound(poly, cell, coefficient_error)
         if upper <= target or depth == max_depth:
-            leaves.append(LeafCertificate(cell, upper, depth))
+            leaves.append(UpperLeafCertificate(cell, upper, depth))
         else:
             left, right = _bisect(cell)
             visit(left, depth+1)
             visit(right, depth+1)
 
     visit(tuple((q(a), q(b)) for a, b in box), 0)
-    upper = max(leaf.lower_bound for leaf in leaves)
-    return SubdivisionResult(upper, all(leaf.lower_bound <= target for leaf in leaves),
-                             tuple(leaves), target)
+    upper = max(leaf.upper_bound for leaf in leaves)
+    return UpperSubdivisionResult(upper, all(leaf.upper_bound <= target for leaf in leaves),
+                                  tuple(leaves), target)
