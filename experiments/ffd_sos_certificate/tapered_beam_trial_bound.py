@@ -356,3 +356,179 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+
+def stiffness_interval_at_zero(model: TaperedBeamFE):
+    """Assemble an exact-rational interval enclosure of the free stiffness."""
+    nx, ny, m = model.nx, model.ny, model.m
+    nfree = len(model.free)
+    free_index = {int(dof): i for i, dof in enumerate(model.free)}
+    global_K = [[iv(0) for _ in range(nfree)] for _ in range(nfree)]
+    root = interval_gauss_root()
+    gauss = [(-1, -1), (-1, 1), (1, -1), (1, 1)]
+    D = (
+        (F(100, 91), F(30, 91), F(0)),
+        (F(30, 91), F(100, 91), F(0)),
+        (F(0), F(0), F(35, 91)),
+    )
+
+    for i in range(nx):
+        a = F(4, nx)
+        for j in range(ny):
+            nodes = (
+                i*(ny+1)+j,
+                (i+1)*(ny+1)+j,
+                (i+1)*(ny+1)+j+1,
+                i*(ny+1)+j+1,
+            )
+            columns = (i, i+1, i+1, i)
+            etas = (
+                F(j, ny)-F(1, 2),
+                F(j, ny)-F(1, 2),
+                F(j+1, ny)-F(1, 2),
+                F(j+1, ny)-F(1, 2),
+            )
+            y0 = [
+                node_height_coefficients(nx, m, col, eta_node)[0]
+                for col, eta_node in zip(columns, etas)
+            ]
+            element_K = [[iv(0) for _ in range(8)] for _ in range(8)]
+
+            for sx, sy in gauss:
+                xi = (root[0]*sx, root[1]*sx)
+                eta = (root[0]*sy, root[1]*sy)
+                dxi, deta = shape_derivatives_interval(xi, eta)
+                h0 = iv(0)
+                b0 = iv(0)
+                for n in range(4):
+                    h0 = iadd(h0, imul(deta[n], iv(y0[n])))
+                    b0 = iadd(b0, imul(dxi[n], iv(y0[n])))
+                if h0[0] <= 0:
+                    raise ArithmeticError("non-positive interval height in stiffness")
+                inv_det = idiv(iv(1), imul(iv(a), h0))
+
+                W = []
+                for dof in range(8):
+                    node = dof // 2
+                    component = dof % 2
+                    ux_xi = dxi[node] if component == 0 else iv(0)
+                    ux_eta = deta[node] if component == 0 else iv(0)
+                    uy_xi = dxi[node] if component == 1 else iv(0)
+                    uy_eta = deta[node] if component == 1 else iv(0)
+                    w0 = isub(imul(h0, ux_xi), imul(b0, ux_eta))
+                    w1 = imul(iv(a), uy_eta)
+                    w2 = isub(
+                        iadd(imul(iv(a), ux_eta), imul(h0, uy_xi)),
+                        imul(b0, uy_eta),
+                    )
+                    W.append((w0, w1, w2))
+
+                for k in range(8):
+                    for ell in range(8):
+                        value = iv(0)
+                        for r in range(3):
+                            for c in range(3):
+                                if D[r][c]:
+                                    value = iadd(
+                                        value,
+                                        imul(
+                                            iv(D[r][c]),
+                                            imul(W[k][r], W[ell][c]),
+                                        ),
+                                    )
+                        element_K[k][ell] = iadd(
+                            element_K[k][ell], imul(value, inv_det)
+                        )
+
+            dofs = model.elements[i*ny+j][1]
+            for k, global_k in enumerate(dofs):
+                if int(global_k) not in free_index:
+                    continue
+                row = free_index[int(global_k)]
+                for ell, global_ell in enumerate(dofs):
+                    if int(global_ell) not in free_index:
+                        continue
+                    col = free_index[int(global_ell)]
+                    global_K[row][col] = iadd(
+                        global_K[row][col], element_K[k][ell]
+                    )
+    return global_K
+
+
+def sqrt_upper_rational(value: F, scale: int = 10**12) -> F:
+    """Return a rational d with d >= sqrt(value), using integer arithmetic."""
+    if value < 0:
+        raise ValueError("square-root argument must be nonnegative")
+    scaled_ceiling = (
+        value.numerator*scale*scale + value.denominator - 1
+    ) // value.denominator
+    root = __import__("math").isqrt(scaled_ceiling)
+    if root*root < scaled_ceiling:
+        root += 1
+    return F(root, scale)
+
+
+def certified_compliance_upper_at_zero(model: TaperedBeamFE, trial,
+                                       inverse_decimals: int = 12):
+    """Certify C(0) from interval stiffness and a rational approximate inverse."""
+    K = stiffness_interval_at_zero(model)
+    n = len(K)
+    centers = [[(K[i][j][0]+K[i][j][1])/2 for j in range(n)]
+               for i in range(n)]
+    center_float = np.array([[float(x) for x in row] for row in centers])
+    inverse_float = np.linalg.inv(center_float)
+    scale = 10**inverse_decimals
+    B = [[F(int(round(float(inverse_float[i, j])*scale)), scale)
+          for j in range(n)] for i in range(n)]
+
+    # Prove ||I-BK||_2 <= ||I-BK||_F <= delta < 1.
+    delta_sq = F(0)
+    for i in range(n):
+        for j in range(n):
+            product_ij = iv(0)
+            for k in range(n):
+                product_ij = iadd(
+                    product_ij, imul(iv(B[i][k]), K[k][j])
+                )
+            residual_matrix_ij = isub(iv(1 if i == j else 0), product_ij)
+            delta_sq += iabsmax(residual_matrix_ij)**2
+    delta = sqrt_upper_rational(delta_sq)
+    if delta >= 1:
+        raise ArithmeticError(
+            f"approximate inverse failed validation: residual norm bound {delta}"
+        )
+
+    bnorm_sq = sum((x*x for row in B for x in row), F(0))
+    bnorm = sqrt_upper_rational(bnorm_sq)
+    inverse_norm_upper = bnorm/(1-delta)
+
+    # Residual r=f-Ku and its Euclidean norm enclosure.
+    residual = []
+    for i in range(n):
+        value = iv(q(model.load[i]))
+        for j in range(n):
+            value = isub(value, imul(K[i][j], iv(q(trial[j]))))
+        residual.append(value)
+    residual_norm_sq_upper = sum((iabsmax(x)**2 for x in residual), F(0))
+
+    # Lower bound u^T K u and exact work f^T u.
+    energy = iv(0)
+    for i in range(n):
+        for j in range(n):
+            energy = iadd(
+                energy,
+                imul(iv(q(trial[i])*q(trial[j])), K[i][j]),
+            )
+    work = sum((q(model.load[i])*q(trial[i]) for i in range(n)), F(0))
+    compliance_upper = (
+        2*work - energy[0] + inverse_norm_upper*residual_norm_sq_upper
+    )
+    return {
+        "compliance_upper": compliance_upper,
+        "energy_lower": energy[0],
+        "load_work": work,
+        "residual_norm_sq_upper": residual_norm_sq_upper,
+        "inverse_norm_upper": inverse_norm_upper,
+        "inverse_residual_norm_upper": delta,
+    }
