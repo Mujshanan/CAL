@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from fractions import Fraction
 import sys
 import time
 from collections import defaultdict
@@ -109,6 +110,11 @@ def fit_fields(model, points):
         },
         "global_fit_relative_residual": float(global_resid),
         "local_fit_relative_residual": float(local_resid),
+        "global_coefficients_decimal_rational": [
+            [str(Fraction(int(round(float(value)*10**12)), 10**12))
+             for value in row] for row in global_coef
+        ],
+        "global_exponents": [list(alpha) for alpha in exponents],
     }
 
 
@@ -391,6 +397,10 @@ def main():
         "training_count_after_exchange": len(training_points),
         "polished_incumbent_compliance": polished_compliance,
         "polished_incumbent_y": polished_y,
+        "polished_incumbent_y_decimal_rational": [
+            str(Fraction(int(round(float(value)*10**12)), 10**12))
+            for value in polished_y
+        ],
         "polish_optimizer_success": polish_success,
         "polish_optimizer_message": polish_message,
         "sample_incumbent_compliance": incumbent_upper,
