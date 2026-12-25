@@ -4,6 +4,7 @@ import pytest
 
 from bernstein_bounds import (
     bernstein_lower_bound,
+    coefficient_l1_error_bound,
     power_to_bernstein,
     subdivided_bernstein_bound,
 )
@@ -54,3 +55,13 @@ def test_depth_exhaustion_is_not_reported_as_certificate():
     )
     assert not result.certified
     assert result.lower_bound < 0
+
+
+
+def test_coefficient_radii_give_valid_uniform_error_bound():
+    radii = {(0,): F(1, 100), (2,): F(1, 200)}
+    box = ((F(-2), F(1)),)
+    error = coefficient_l1_error_bound(radii, box)
+    assert error == F(3, 100)
+    p = {(0,): F(3), (1,): F(1), (2,): F(2)}
+    assert bernstein_lower_bound(p, box, error) <= bernstein_lower_bound(p, box)
