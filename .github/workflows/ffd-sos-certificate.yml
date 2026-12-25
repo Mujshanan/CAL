@@ -33,4 +33,5 @@ jobs:
       - run: python -m pip install -r experiments/ffd_sos_certificate/requirements.txt pytest
       - run: python -m pytest -q experiments/ffd_sos_certificate/test_ffd_sos.py experiments/ffd_sos_certificate/test_family_b.py
       - run: python experiments/ffd_sos_certificate/family_b.py --family camber+thick --meshes 4x2 8x2 16x2 --box 1.5 0.3 --order 3 --degree 1 --grid-n 41
+      - run: python experiments/ffd_sos_certificate/family_b.py --family camber+thick --meshes 4x2 8x2 16x2 --box 1.5 0.3 --order 3 --vector-method taylor --m-values 0 1 2 3 --grid-n 41
       - run: python experiments/ffd_sos_certificate/ffd_sos.py --meshes 2x2 --order 3 --degrees 0 1 2 3 4 --skip-bnb --box 0.2 0.1
