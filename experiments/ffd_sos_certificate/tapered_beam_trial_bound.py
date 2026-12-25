@@ -142,7 +142,8 @@ def shape_derivatives_interval(xi: Interval, eta: Interval):
     return dxi, deta
 
 
-def node_height_coefficients(nx: int, m: int, column: int, eta_node: F):
+def node_height_coefficients(nx: int, m: int, column: int, eta_node: F,
+                             amplitude: F = F(1, 5)):
     t = F(column, nx)
     h0 = F(7, 5) - F(3, 5)*t
     spacing = F(1, m+1)
@@ -150,7 +151,7 @@ def node_height_coefficients(nx: int, m: int, column: int, eta_node: F):
     for k in range(m):
         center = F(k+1, m+1)
         phi = max(F(0), 1-abs(t-center)/spacing)
-        coefficients.append(eta_node*h0*F(1, 5)*phi)
+        coefficients.append(eta_node*h0*amplitude*phi)
     return coefficients
 
 
@@ -205,7 +206,7 @@ def build_trial_energy_majorant(model: TaperedBeamFE, trial, order: int):
                 F(j+1, ny)-F(1, 2),
             )
             y_coeffs = [
-                node_height_coefficients(nx, m, col, eta_node)
+                node_height_coefficients(nx, m, col, eta_node, q(model.amplitude))
                 for col, eta_node in zip(node_columns, node_etas)
             ]
             local_trial = []
@@ -410,7 +411,7 @@ def stiffness_interval_at_zero(model: TaperedBeamFE):
                 F(j+1, ny)-F(1, 2),
             )
             y0 = [
-                node_height_coefficients(nx, m, col, eta_node)[0]
+                node_height_coefficients(nx, m, col, eta_node, q(model.amplitude))[0]
                 for col, eta_node in zip(columns, etas)
             ]
             element_K = [[iv(0) for _ in range(8)] for _ in range(8)]
