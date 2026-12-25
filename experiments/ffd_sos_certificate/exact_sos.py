@@ -112,7 +112,7 @@ def certify_sos_lower_bound(g, t: float, grams, denominator: int = 10**9):
         raise ArithmeticError("could not prove shifted rational Gram matrices PD")
 
     rhs = {}
-    for M, basis, (multiplier, _) in zip(shifted, bases, specs):
+    for M, basis, (multiplier, _) in zip(rational_grams, bases, specs):
         for i, (a, b) in enumerate(basis):
             for j, (c, e) in enumerate(basis):
                 for (mx, my), factor in multiplier.items():
