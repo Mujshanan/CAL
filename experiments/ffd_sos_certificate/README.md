@@ -202,3 +202,42 @@ were between 5.68e-14 and 8.53e-14. Minimum Gram eigenvalues were
 PSD certificates. The full test, h-refinement, Sobol `m`-sweep, and FFD
 smoke workflow passed in CI run
 [51808825967](https://github.com/Mujshanan/CAL/actions/runs/51808825967).
+
+
+### Reciprocal-order and vector-degree isolation (CI run 51809365944)
+
+At fixed Family B model (`camber+thick`, `B=(1.5,0.3)), 8x2 mesh,
+degree-1 grid-selected vector, and the same 41x41 candidate grid, the
+reciprocal truncation order sweep gave:
+
+| Reciprocal order s | SOS lower estimate | Grid candidate upper | Candidate gap |
+|---:|---:|---:|---:|
+| 3 | 169.6292162291 | 172.2415486636 | 1.516668% |
+| 5 | 172.0714150964 | 172.2415486636 | 0.098776% |
+| 7 | 172.2297329113 | 172.2415486636 | 0.006860% |
+| 9 | 172.2406855800 | 172.2415486636 | 0.000501% |
+
+This isolates the reciprocal-surrogate truncation as the dominant contributor
+to the initial ~1.52% candidate gap for this fixed vector selector. It does
+not prove the global optimum: the grid value is a feasible candidate upper
+value, and the SOS lower values remain numerical until Gram PSD is discharged.
+Minimum Gram eigenvalues across the sweep were approximately
+-2.23e-7, -3.73e-8, and -8.24e-8 for s=5,7,9 respectively; s=3 had
+-2.94e-7. The coefficient identity residuals remained at or below
+5.68e-14.
+
+The degree-2 grid SDP at s=3 returned lower estimate 169.6292158530,
+essentially identical to degree 1 (169.6292162291), with the same
+1.516668% candidate gap. Its minimum Gram eigenvalue was -2.02e-8.
+Increasing vector degree from 1 to 2 therefore did not improve this case.
+Both jobs and the test suite passed in
+[CI run 51809365944](https://github.com/Mujshanan/CAL/actions/runs/51809365944).
+
+### Next refinement gates
+
+The next CI batch increases Sobol fitting to 256 and 512 points at degree 3,
+and extends the Family B h-refinement to 32x2. These are empirical
+sensitivity checks only. A boundary-weighted fit centered at the observed
+grid candidate is not yet implemented. Exact/rational Gram PSD discharge
+and a rigorous global upper bound remain open before any formal optimality
+claim.
