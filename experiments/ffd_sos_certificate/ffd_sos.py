@@ -228,9 +228,20 @@ def choose_u(model, degree, grid_n=9):
             )
     problem = cp.Problem(cp.Maximize(t), constraints)
     problem.solve(solver="CLARABEL")
-    if problem.status != cp.OPTIMAL or Y.value is None:
+    if problem.status not in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE) or Y.value is None or t.value is None:
         raise RuntimeError(f"u-selection SDP status: {problem.status}")
-    return basis, np.asarray(Y.value)
+    y_value = np.asarray(Y.value, dtype=float)
+    if not np.all(np.isfinite(y_value)) or not np.isfinite(float(t.value)):
+        raise RuntimeError("u-selection SDP returned non-finite primal values")
+    violations = [np.asarray(c.violation(), dtype=float) for c in constraints]
+    max_violation = max(float(np.max(v)) for v in violations)
+    if not np.isfinite(max_violation) or max_violation > 1e-5:
+        raise RuntimeError(
+            f"u-selection SDP primal residual too large: {max_violation:.3e}"
+        )
+    model.u_selection_status = problem.status
+    model.u_selection_max_violation = max_violation
+    return basis, y_value
 
 
 def polynomial_g(model,basis,Y):
@@ -399,6 +410,8 @@ def run_experiment(nx,ny=2,box=(0.2,0.1),order=6,degree=2,
           f"at=({grid[arg[0]]:.4g},{grid[arg[1]]:.4g})")
     basis,Y = choose_u(model,degree)
     g = polynomial_g(model,basis,Y)
+    print(f"  u-selection status={model.u_selection_status} "
+          f"max_constraint_violation={model.u_selection_max_violation:.3e}")
     lower,status,grams = sos_lower_bound(g)
     grid_gmin = min(
         evaluate_poly(g,(x,y)) for x in np.linspace(-1,1,61)
