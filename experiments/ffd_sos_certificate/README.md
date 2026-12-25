@@ -101,3 +101,52 @@ produced 15.0700462 instead of 120.5604. The implementation now assembles
 required by the reciprocal-determinant representation. This correction is
 driven by the mechanics contract and reference regression, not parameter
 fitting.
+
+
+### Family B h-refinement: first SOS diagnostic
+
+Run configuration: `camber+thick`, `B=(1.5,0.3)`, reciprocal order 3,
+degree-1 polynomial vector, CLARABEL settings inherited from
+`ffd_sos.py`, and a 41x41 grid for the compliance candidate upper value.
+The same grid is used to sample `g) for the diagnostic split.
+
+| Mesh | `theta` | Grid UB candidate | Argmin z | SOS lower estimate | Candidate gap |
+|---:|---:|---:|---:|---:|---:|
+| 4x2 | 0.268301270 | 121.9502312523 | (1, 1) | 120.1085734775 | 1.510172% |
+| 8x2 | 0.284150635 | 172.2415486636 | (0, 1) | 169.6292162291 | 1.516668% |
+| 16x2 | 0.292075318 | 183.0813085047 | (0, 1) | 180.3676358402 | 1.482223% |
+
+All three `theta` values are below 1. The observed sampled gap split
+(`grid UB - min_grid(g)`, then `min_grid(g) - SOS lower`) is:
+
+| Mesh | UB - sampled min(g) | sampled min(g) - SOS |
+|---:|---:|---:|
+| 4x2 | 1.8416581 | -3.13e-7 |
+| 8x2 | 2.6123338 | -1.41e-6 |
+| 16x2 | 2.7136727 | -3.50e-9 |
+
+The second term is at solver/numerical scale, so the current observed gap is
+dominated by the selected degree-1 vector field rather than by the SOS
+relaxation. This is only a diagnostic split: `min_grid(g)` is not a
+certified global minimum and cannot be used as an exact gap decomposition.
+The grid compliance value is likewise a candidate upper value, not a
+certified global upper bound.
+
+SOS statuses were `optimal`; coefficient-identity residuals were
+4.26e-14, 1.42e-14, and 2.84e-14. Minimum Gram eigenvalues were
+-1.22e-7, -2.94e-7, and -8.74e-9. These small negative eigenvalues mean the
+floating-point Gram matrices are not exact PSD certificates. Report the
+SOS values as numerical lower estimates, not formal certified lower bounds.
+The 13-test suite, including the sampled Family B stiffness-majorant check,
+and the complete workflow passed in CI run
+[51808084877](https://github.com/Mujshanan/CAL/actions/runs/51808084877).
+
+### Next experiment gate
+
+The h-refinement run validates the reconstructed Family B contract against
+the supplied baseline and provides a first degree-1 SOS diagnostic. It does
+not validate the historical `Prob` implementation or establish exact SOS
+certificates. Before the `m)-sweep, replace grid-based vector selection with
+a reproducible Taylor or Sobol vector construction, retain the same
+Jacobian-weighted mechanics, and report a certified/numerical gap split
+without calling sampled extrema global bounds.
