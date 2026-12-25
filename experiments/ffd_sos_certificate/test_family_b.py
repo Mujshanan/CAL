@@ -111,3 +111,24 @@ def test_interval_compliance_encloses_feasible_grid_point():
     assert value.a >= lower_ref.a
     assert value.b <= upper_ref.b
     assert value.b - value.a < family_b.mp.iv.mpf("1e-25")
+
+
+
+def test_interval_compliance_dispatches_all_family_b_geometries():
+    family_b.C.NY = 2
+    for family in (
+        "camber+thick",
+        "camber+camber2",
+        "camber+thick2",
+    ):
+        model = family_b.PropF(2, (0.4, 0.2), family)
+        z = (0.25, -0.4)
+        enclosure = family_b.interval_compliance(model, z, dps=35)
+        reference = model.omega(z)
+        lower, upper = float(enclosure.a), float(enclosure.b)
+        assert np.isfinite(lower) and np.isfinite(upper)
+        assert 0 < lower <= upper
+        # The float assembly is an independent regression reference, not
+        # the proof of enclosure; allow its ordinary double-rounding error.
+        assert lower - 1e-9 <= reference <= upper + 1e-9
+        assert upper - lower < 1e-20
