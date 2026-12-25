@@ -44,3 +44,4 @@ jobs:
       - run: python experiments/ffd_sos_certificate/family_b.py --family camber+thick --meshes 8x2 --box 1.5 0.3 --order 3 --vector-method sobol --m-values 3 --sobol-power 9 --validation-power 7 --seed 20261225 --grid-n 41
       - run: python experiments/ffd_sos_certificate/family_b.py --family camber+thick --meshes 32x2 --box 1.5 0.3 --order 3 --degree 1 --grid-n 41
       - run: python experiments/ffd_sos_certificate/family_b.py --family camber+thick --meshes 8x2 --box 1.5 0.3 --order 3 --vector-method sobol --m-values 3 --sobol-power 8 --validation-power 7 --seed 20261225 --sobol-center 0 1 --sobol-scale 0.35 --grid-n 41
+      - run: python experiments/ffd_sos_certificate/family_b.py --family camber+thick --meshes 8x2 --box 1.5 0.3 --order 3 --vector-method sobol --m-values 3 --sobol-power 8 --validation-power 7 --seed 20261225 --sobol-center 0 1 --sobol-scale 0.35 --grid-n 41
