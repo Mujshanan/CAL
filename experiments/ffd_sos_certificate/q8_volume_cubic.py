@@ -291,7 +291,7 @@ def fit_cubic_trial_field(model: Q8TaperedBeamFE, power: int = 8,
     residual = design @ floating_coefficients-values
     denominator = 10**decimals
     rational = tuple(
-        tuple(F(int(round(float(value)*denominator), denominator)
+        tuple(F(int(round(float(value)*denominator)), denominator)
               for value in row)
         for row in floating_coefficients
     )
