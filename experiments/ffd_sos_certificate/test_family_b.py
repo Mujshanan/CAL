@@ -219,3 +219,39 @@ def test_camber_thick_determinant_is_independent_of_camber_parameter():
             shifted = model.quad(model.b * np.array([z0, z1]))
             for (_, _, d0), (_, _, d1) in zip(reference, shifted):
                 assert abs(d1 - d0) <= 2e-12 * max(1.0, abs(d0))
+
+
+
+def test_camber_thick_local_q4_kernel_matches_rigid_body_modes():
+    """Numerically cross-check the analytic three-mode local kernel proof."""
+    family_b.C.NY = 2
+    model = family_b.PropF(3, (1.5, 0.3), "camber+thick")
+    for z in ((-1.0, -1.0), (0.23, -0.61), (1.0, 1.0)):
+        mu = model.b * np.asarray(z)
+        quadrature = model.quad(mu)
+        for element_index in range(model.NX * family_b.C.NY):
+            i, j = divmod(element_index, family_b.C.NY)
+            records = quadrature[4*element_index:4*(element_index+1)]
+            assert len(records) == 4
+            local_K = sum((record[1] for record in records), np.zeros((8, 8)))
+            nodes = (
+                (i, j), (i+1, j), (i+1, j+1), (i, j+1)
+            )
+            xy = np.asarray([
+                model.fam(mu, ii/model.NX, jj/family_b.C.NY - 0.5)
+                for ii, jj in nodes
+            ], dtype=float)
+            center = xy.mean(axis=0)
+            rigid = np.zeros((8, 3))
+            for a, (x, y) in enumerate(xy):
+                rigid[2*a, 0] = 1.0
+                rigid[2*a+1, 1] = 1.0
+                rigid[2*a, 2] = -(y-center[1])
+                rigid[2*a+1, 2] = x-center[0]
+
+            scale = max(1.0, np.linalg.norm(local_K, ord=2))
+            assert np.linalg.norm(local_K @ rigid, ord=2) <= 2e-10 * scale
+            eigenvalues = np.linalg.eigvalsh((local_K + local_K.T) / 2)
+            threshold = 2e-10 * max(1.0, eigenvalues[-1])
+            assert np.count_nonzero(np.abs(eigenvalues) <= threshold) == 3
+            assert eigenvalues[3] > threshold
