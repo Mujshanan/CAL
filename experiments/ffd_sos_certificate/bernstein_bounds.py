@@ -106,8 +106,8 @@ def subdivided_bernstein_bound(poly, box, target=Fraction(0), max_depth=8,
                                coefficient_error=Fraction(0)):
     """Return a valid global lower bound and whether all leaves meet target."""
     target = q(target)
-    if max_depth < 0:
-        raise ValueError("max_depth must be nonnegative")
+    if not isinstance(max_depth, int) or max_depth < 0:
+        raise ValueError("max_depth must be a nonnegative integer")
     leaves = []
 
     def visit(cell, depth):
