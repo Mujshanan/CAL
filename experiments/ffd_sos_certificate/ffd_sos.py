@@ -112,10 +112,13 @@ class FFDPlate:
         return float(self.p @ np.linalg.solve(K, self.p))
 
     def build_upper_surrogate(self, order):
-        """Build Taylor-truncated element stiffness with scalar remainder.
+        """Build a polynomial matrix majorant using an elementwise remainder bound.
 
-        Returns K polynomial coefficients and contraction theta. A caller
-        must abstain if theta >= 1 or the remainder assumptions fail.
+        For each quadrature contribution, N(z)=det(J) K_q(z) is polynomial.
+        The inverse-determinant Taylor remainder obeys |R(z)| <= rho.
+        Since ||N(z)||_2 <= sum_t ||N_t||_2 = B, adding rho*B*I
+        gives a pointwise Loewner upper bound. The bound is analytical;
+        sampled checks below are diagnostics only.
         """
         if order < 1:
             raise ValueError("order must be >= 1")
@@ -133,24 +136,39 @@ class FFDPlate:
         sampled = [self.element_data(point) for point in sample_points]
         coeff = {}
         theta = 0.0
+        remainder_records = []
         for q in range(len(self.quadrature)):
             dofs = sampled[0][q][0]
             numerators = np.array([
                 sampled[k][q][1] * sampled[k][q][2]
-                for k in range(6)
+                for k in range(len(sample_points))
             ])
-            determinants = np.array([sampled[k][q][2] for k in range(6)])
+            determinants = np.array([
+                sampled[k][q][2] for k in range(len(sample_points))
+            ])
             nc = np.einsum("mk,kab->mab", invV, numerators)
             dc = invV @ determinants
             scale = max(abs(dc[0]), 1e-300)
             if abs(dc[3])+abs(dc[4])+abs(dc[5]) > 1e-9*scale:
                 raise ValueError("det(J) is not affine in FFD parameters")
-            d0 = dc[0]
-            alpha, beta = dc[1]/d0, dc[2]/d0
+            d0 = float(dc[0])
+            if not np.isfinite(d0) or d0 <= 0:
+                raise ValueError("non-positive reference determinant")
+            alpha, beta = float(dc[1]/d0), float(dc[2]/d0)
             th = abs(alpha)+abs(beta)
             theta = max(theta, th)
             if th >= 1:
                 return None, theta
+
+            # Coefficient-norm bound for the polynomial numerator on [-1,1]^2.
+            if not np.allclose(nc, np.swapaxes(nc,1,2), rtol=1e-9, atol=1e-11):
+                raise ValueError("element numerator coefficients are not symmetric")
+            B_e = float(sum(np.linalg.norm(M, ord=2) for M in nc))
+            rho_e = th**order / ((1.0-th)*d0)
+            if not np.isfinite(B_e) or not np.isfinite(rho_e):
+                raise ValueError("non-finite element remainder bound")
+            remainder_records.append((rho_e, B_e, rho_e*B_e))
+
             series = {}
             for k in range(order):
                 for i in range(k+1):
@@ -158,22 +176,27 @@ class FFDPlate:
                         (-1)**k * math.comb(k,i)
                         * alpha**i * beta**(k-i) / d0
                     )
-            # Uniform geometric-series remainder, added to the constant.
-            series[(0,0)] = series.get((0,0),0.0) + (
-                th**order / ((1-th)*d0)
-            )
             for (mx,my), matrix in zip(monomials,nc):
                 for (i,j), value in series.items():
                     key = (mx+i,my+j)
                     if key not in coeff:
                         coeff[key] = np.zeros((self.ndof,self.ndof))
                     coeff[key][np.ix_(dofs,dofs)] += matrix*value
+
+            # R(z)N(z) <= rho_e*B_e*I in Loewner order.
+            if (0,0) not in coeff:
+                coeff[(0,0)] = np.zeros((self.ndof,self.ndof))
+            coeff[(0,0)][np.ix_(dofs,dofs)] += (
+                rho_e*B_e*np.eye(len(dofs))
+            )
+
         self.keys = sorted(coeff)
         self.kcoeff = np.array([
             coeff[key][np.ix_(self.free,self.free)]
             for key in self.keys
         ])
         self.theta = theta
+        self.remainder_records = remainder_records
         return self.kcoeff, theta
 
     def Ks(self,z):
@@ -392,6 +415,20 @@ def run_experiment(nx,ny=2,box=(0.2,0.1),order=6,degree=2,
         print(f"  BnB tol={tol:g}: boxes={count} "
               f"{'done' if done else 'CAP'}")
     print(f"  elapsed={time.time()-start:.2f}s")
+    identity_residual = sos_identity_residual(g, lower, grams)
+    majorant_min, majorant_at = stiffness_majorant_grid_check(model, n=3)
+    if identity_residual > 1e-5:
+        raise RuntimeError(f"SOS coefficient identity residual too large: {identity_residual:.3e}")
+    if min(psd_eigs) < -1e-6:
+        raise RuntimeError(f"SOS Gram matrix is not PSD within tolerance: {min(psd_eigs):.3e}")
+    if majorant_min < -1e-7:
+        raise RuntimeError(
+            f"analytical stiffness majorant failed sampled diagnostic: "
+            f"{majorant_min:.3e} at {majorant_at}"
+        )
+    print(f"  SOS identity residual={identity_residual:.3e}")
+    print(f"  majorant diagnostic min_eig={majorant_min:.3e} at={majorant_at}")
+    print(f"  remainder max(rho*B)={max(rhoB for _,_,rhoB in model.remainder_records):.3e}")
     return {
         "nx":nx,"ny":ny,"theta":theta,"grid_upper_candidate":upper,
         "sos_lower":lower,"relative_gap":gap,"grid_g_min":grid_gmin,
@@ -411,9 +448,12 @@ def main():
     for item in args.meshes:
         nx,ny = map(int,item.lower().split("x"))
         try:
-            run_experiment(nx,ny,tuple(args.box),args.order,args.degree)
+            result = run_experiment(nx,ny,tuple(args.box),args.order,args.degree)
+            if result is not None and result.get("status") == "UNEXPECTED_ABSTAIN":
+                raise RuntimeError(result.get("reason","unexpected abstention"))
         except Exception as exc:
-            print(f"NX={nx} NY={ny} ABSTAIN: {type(exc).__name__}: {exc}")
+            print(f"NX={nx} NY={ny} ABSTAIN: {type(exc).__name__}: {exc}", flush=True)
+            raise SystemExit(1) from exc
 
 if __name__ == "__main__":
     main()
