@@ -270,3 +270,54 @@ effective fix for the observed vector-fit gap in this experiment.
 The boundary-weighted Sobol experiment is tracked separately; it is not
 included in these conclusions until its CLI path and CI run pass. All SOS
 lower estimates remain numerical pending rigorous Gram PSD discharge.
+
+### Exact rational Gram discharge (4x2; CI run 51811700171)
+
+The numerical SOS Gram matrices are now rationalized entrywise, symmetrized,
+and shifted by a rational diagonal amount. Each shifted rational matrix is
+checked by exact Fraction LDL^T arithmetic. The coefficient identity is then
+reconstructed exactly from the unshifted rational matrices. Its exact
+coefficient residual is bounded in the l1 norm. On [-1,1]^2, every monomial
+square and each of the four localizing polynomials is between zero and one;
+therefore the residual l1 norm plus the diagonal-shift allowance
+(delta times the sum of Gram dimensions) gives a valid uniform correction
+to the numerical t.
+
+For the Family B `camber+thick`, B=(1.5,0.3), 4x2, order-3,
+degree-1 grid-selector case:
+
+| Quantity | Result |
+|---|---:|
+| Numerical SOS t | 120.1085734775 |
+| Rationally discharged lower bound | 120.108570188 |
+| Rational diagonal shift | 1.316e-7 |
+| Exact coefficient-residual l1 allowance | 5.681e-14 |
+| Exact LDL^T checks | all four shifted Gram matrices positive definite |
+
+This is an exact rational certificate for nonnegativity of the represented
+floating-coefficient polynomial g-(120.108570188...) on the box. It is not
+by itself an end-to-end proof for the physical compliance problem: the
+floating-point construction of the polynomial stiffness majorant, its
+interpolation identities, and the candidate upper bound still require
+independent rigorous enclosures or exact derivations. In particular, the
+41x41 grid compliance value remains a candidate upper value, not a global
+upper certificate.
+
+### Boundary-weighted Sobol negative result (CI run 51810390063)
+
+At Family B 8x2, degree 3, 256 fit points, seed 20261225, Gaussian weights
+centered at z=(0,1) with scale 0.35 produced:
+
+| Selector | SOS lower estimate | Candidate gap | Validation energy error |
+|---|---:|---:|---:|
+| Uniform Sobol | 169.0563567230 | 1.849259% | 4.504% |
+| Boundary-weighted Sobol | 169.6014352060 | 1.532797% | 9.739% |
+| Degree-1 grid selector | 169.6292162291 | 1.516668% | — |
+
+Boundary weighting improved the Sobol lower estimate but more than doubled
+the validation energy error and did not outperform the grid selector. It is
+retained as a negative experiment, not a recommended fitting strategy.
+The boundary-weighted Gram minimum eigenvalue was -3.621e-7 before rational
+discharge; this is not an exact PSD test. CI run
+[51810390063](https://github.com/Mujshanan/CAL/actions/runs/51810390063)
+passed syntax, tests, and all numerical commands.
