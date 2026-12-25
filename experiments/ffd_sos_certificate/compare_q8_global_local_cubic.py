@@ -188,14 +188,17 @@ def main():
     start = time.perf_counter()
     model = Q8TaperedBeamFE(nx=args.parameters+1, ny=args.ny,
                             m=args.parameters, amplitude=args.amplitude)
-    points = feasible_sobol(model, args.sobol_power)
-    global_eval, local_eval, fit = fit_fields(model, points)
-    # One common feasible incumbent and one common validation sample set.
+    training_points = feasible_sobol(model, args.sobol_power, seed=20261226)
+    # Independent validation sequence: both fields are assessed on precisely
+    # the same held-out feasible points, avoiding in-sample minimum bias.
+    points = feasible_sobol(model, max(6, args.sobol_power-1), seed=20261227)
+    global_eval, local_eval, fit = fit_fields(model, training_points)
+    # One common feasible incumbent selected from the training sequence.
     compliance = np.array([
-        model.compliance(model.independent_coordinates(y)) for y in points
+        model.compliance(model.independent_coordinates(y)) for y in training_points
     ])
     incumbent_index = int(np.argmin(compliance))
-    incumbent = points[incumbent_index]
+    incumbent = training_points[incumbent_index]
     incumbent_upper = float(compliance[incumbent_index])
 
     def g_at(field, y, with_terms=False):
@@ -253,7 +256,8 @@ def main():
         "independent_variables": args.parameters-1,
         "amplitude": args.amplitude,
         "mesh": [model.nx, model.ny],
-        "sample_count": len(points),
+        "training_sample_count": len(training_points),
+        "validation_sample_count": len(points),
         "feasible_slab_corner_count": len(corners),
         "incumbent_sample_index": incumbent_index,
         "incumbent_compliance": incumbent_upper,
