@@ -404,7 +404,20 @@ def main():
     parser.add_argument("--ny", type=int, default=2)
     parser.add_argument("--amplitude", type=float, default=0.30)
     parser.add_argument("--fit-power", type=int, default=7)
+    parser.add_argument("--mesh-refinement-only", action="store_true",
+                        help="run the Q8 compliance mesh gate without fitting a field")
     args = parser.parse_args()
+    if args.mesh_refinement_only:
+        result = mesh_refinement_check(args.parameters, args.amplitude, args.ny)
+        print("Q8_MESH_REFINEMENT_DIAGNOSTIC_ONLY")
+        print(f"coarse_mesh={result['coarse_mesh']}; fine_mesh={result['fine_mesh']}")
+        print(f"coarse_compliance={result['coarse_compliance']:.12g}; "
+              f"fine_compliance={result['fine_compliance']:.12g}")
+        print(f"relative_change={result['relative_change']:.12g}; "
+              f"threshold=0.005; pass={result['passes_half_percent']}")
+        if not result["passes_half_percent"]:
+            raise SystemExit("Q8 mesh-refinement gate failed")
+        return
     nx = args.nx if args.nx is not None else args.parameters+1
     start = time.perf_counter()
     model = Q8TaperedBeamFE(nx, args.ny, args.parameters, args.amplitude)
