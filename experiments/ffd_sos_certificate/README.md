@@ -789,3 +789,98 @@ semidefiniteness of the numerator, and the exact coefficient/interval
 enclosures used by the SOS certificate remain separate checks. In
 particular, the finite-dimensional result does not establish continuum
 coercivity or a mesh-independent lower eigenvalue bound.
+
+
+## Analytic determinant and numerator identities for Family B camber+thick
+
+The preceding positive-definiteness proof closes the inverse-order
+hypothesis for each fixed mesh. The following algebra records why the
+quadrature-local reciprocal majorant has the required polynomial structure;
+it is specific to the camber+thick mapping and the vertical-column mesh.
+
+At a fixed element and quadrature point, the isoparametric coordinate map
+has
+\[
+J=
+\begin{pmatrix}
+a & b(z_0,z_1)\\
+0 & c(z_1)
+\end{pmatrix},
+\qquad a>0.
+\]
+Here \(a=L/(2N_x)\) is parameter-independent. The upper-right entry
+contains both camber and thickness contributions and is affine in
+\((z_0,z_1)\). The lower-right entry is the vertical derivative. The
+camber displacement \(\mu_0\sin(\pi t)\) is identical at the two vertical
+nodes of a column, so it cancels from this derivative; consequently
+\(c\) is affine in \(z_1\) and independent of \(z_0\).
+
+It follows exactly that
+\[
+d(z)=\det J=a\,c(z_1)=d_0(1+\alpha z_1),
+\]
+where \(d_0=d(0)>0\). This is an identity from the bilinear Q4 coordinate
+map, not a fit to parameter samples.
+
+For the code's convention \(J=dN\,X\), the physical shape-function
+gradient is \(B=J^{-1}dN\). Therefore
+\[
+F(z):=d(z)B(z)=\operatorname{adj}(J(z))\,dN.
+\]
+Since
+\[
+\operatorname{adj}(J)=
+\begin{pmatrix}
+c(z_1)&-b(z_0,z_1)\\
+0&a
+\end{pmatrix},
+\]
+\(F(z)\) is affine in \((z_0,z_1)\). With the fixed positive-definite
+plane-stress matrix \(D\), define
+\[
+N(z):=d(z)^2B(z)^TDB(z)=F(z)^TDF(z).
+\]
+Thus \(N(z)\) is a matrix polynomial of total degree at most two and
+\(N(z)\succeq0\) pointwise, because
+\[
+w^TN(z)w=(F(z)w)^TD(F(z)w)\ge0
+\quad\text{for every vector }w.
+\]
+The degree-two coefficient construction in the implementation is exactly
+the expansion of this Gram form; no numerical interpolation assumption
+is needed for the identity.
+
+Finally, with \(t=\alpha z_1\), \(|t|\le\theta<1\), and
+\[
+P_s(t)=\sum_{k=0}^{s-1}(-t)^k+\frac{\theta^s}{1-\theta},
+\]
+the finite geometric-series identity gives
+\[
+P_s(t)-\frac1{1+t}
+=\frac{\theta^s}{1-\theta}
+-\frac{(-t)^s}{1+t}\ge0.
+\]
+The inequality follows from \(|t|\le\theta<1\) and
+\(1+t\ge1-\theta\). Therefore, at this quadrature point,
+\[
+K_{s,q}(z)-K_q(z)
+=\frac{1}{d_{0,q}}
+\left(P_s(t_q)-\frac1{1+t_q}\right)N_q(z)
+\succeq0.
+\]
+Positive Gauss weights, element assembly, and restriction to free DOFs
+preserve this Loewner order. Together with the constrained
+positive-definiteness result above, this supplies the mathematical
+hypotheses for the inverse-order comparison on the tested finite-element
+family.
+
+**Scope.** The argument depends on the vertical-column geometry
+\(x=Lt\), the fact that the camber term is independent of the vertical
+coordinate, the affine thickness factor, constant positive-definite
+material matrix, and positive quadrature weights. It must not be
+transferred without a new derivation to camber+camber2, camber+thick2,
+other FFD maps, or meshes with a parameter-dependent horizontal
+coordinate. The interval coefficient enclosure and exact rational Gram
+discharge remain necessary to certify the scalar SOS lower bound; the
+algebra above establishes the structural identities and pointwise
+matrix order, not those numerical certificate steps.
