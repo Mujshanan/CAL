@@ -105,7 +105,20 @@ class Prob:
             s.Kc = None
             return None, theta
         s.Kc = {m: M[np.ix_(s.FREE,s.FREE)] for m,M in Kc.items()}
+        s.keys = sorted(s.Kc)
+        s.kcoeff = np.array([s.Kc[m] for m in s.keys])
+        s.p = s.P
         return s.Kc, theta
+
+    def exact_stiffness(s, z):
+        K = np.zeros((s.NDOF, s.NDOF))
+        for dof, k, _ in s.quad(s.b*np.asarray(z, float)):
+            K[np.ix_(dof, dof)] += k
+        return K[np.ix_(s.FREE, s.FREE)]
+
+    def Ks(s, z):
+        mon = np.array([z[0]**a*z[1]**b for a,b in s.keys])
+        return np.tensordot(mon, s.kcoeff, axes=1)
 
 
 class PropF(Prob):
@@ -144,6 +157,8 @@ def main():
     parser.add_argument("--box", nargs=2, type=float, default=(1.5, 0.3))
     parser.add_argument("--order", type=int, default=3)
     parser.add_argument("--grid-n", type=int, default=41)
+    parser.add_argument("--degree", type=int, default=1)
+    parser.add_argument("--skip-sos", action="store_true")
     args = parser.parse_args()
     for item in args.meshes:
         nx, ny = map(int, item.lower().split("x"))
@@ -156,6 +171,25 @@ def main():
         upper, argmin = grid_minimum(model, args.grid_n)
         print(f"{args.family} {item}: theta={theta:.9g} "
               f"grid_UB_candidate={upper:.10f} argmin={argmin}")
+        if not args.skip_sos:
+            basis, Y = _ffd.choose_u(model, args.degree)
+            g = _ffd.polynomial_g(model, basis, Y)
+            lower, status, grams = _ffd.sos_lower_bound(g)
+            grid = np.linspace(-1.0, 1.0, args.grid_n)
+            grid_g_min = min(
+                _ffd.evaluate_poly(g, (x, y)) for x in grid for y in grid
+            )
+            total = upper - lower
+            vector_part = upper - grid_g_min
+            sos_part = grid_g_min - lower
+            identity = _ffd.sos_identity_residual(g, lower, grams)
+            print(f"  SOS status={status} lower={lower:.10f} "
+                  f"candidate_gap={100*total/abs(upper):.6f}%")
+            print(f"  sampled gap split: UB-grid_min(g)={vector_part:.8g}; "
+                  f"grid_min(g)-SOS={sos_part:.8g}; "
+                  f"sum={vector_part+sos_part:.8g}")
+            print(f"  SOS identity residual={identity:.3e}; "
+                  f"Gram min eigenvalue={min(np.linalg.eigvalsh((G+G.T)/2).min() for G in grams):.3e}")
 
 
 if __name__ == "__main__":
