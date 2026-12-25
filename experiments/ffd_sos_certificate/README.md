@@ -50,7 +50,7 @@ Allowing an affine polynomial vector raises the numerical SOS lower estimate by 
 
 The comparison is now solver-controlled: CLARABEL is the only permitted solver, with pinned package versions and explicit tolerances. The vector-selection status is optimal for degrees 0, 1, and 3, and optimal_inaccurate for degrees 2 and 4; those latter candidates pass the direct primal-residual check but should remain identified as such. The SOS SDP status is optimal for all five degrees.
 
-The remaining 1.56401% is not established to be solely an SOS-relaxation gap, because the grid value is only a candidate upper bound, not a rigorous global upper bound. Smallest Gram eigenvalues range from about -1.41e-8 to -5.96e-8 for degrees 1–4, and -1.47e-7 for degree 0. They lie within the current numerical acceptance tolerance but are not exact PSD proofs. SOS coefficient-identity residuals range from about 7.1e-15 to 1.9e-12; the degree-2 numerator interpolation relative residual is 1.74e-16. These are numerical diagnostics, not exact certificates.
+The remaining 1.56401% is not established to be solely an SOS-relaxation gap. The best grid point is a feasible point and therefore gives an upper bound on the discrete grid minimum; once its compliance is rigorously interval-evaluated, it also gives an upper bound on the continuous-box minimum. The grid search alone does not establish near-globality. Smallest Gram eigenvalues range from about -1.41e-8 to -5.96e-8 for degrees 1–4, and -1.47e-7 for degree 0. They lie within the current numerical acceptance tolerance but are not exact PSD proofs. SOS coefficient-identity residuals range from about 7.1e-15 to 1.9e-12; the degree-2 numerator interpolation relative residual is 1.74e-16. These are numerical diagnostics, not exact certificates.
 
 ## Scope
 
@@ -129,8 +129,10 @@ The second term is at solver/numerical scale, so the current observed gap is
 dominated by the selected degree-1 vector field rather than by the SOS
 relaxation. This is only a diagnostic split: `min_grid(g)` is not a
 certified global minimum and cannot be used as an exact gap decomposition.
-The grid compliance value is likewise a candidate upper value, not a
-certified global upper bound.
+The grid argmin is a feasible point, hence an upper bound on the discrete
+minimum. Rigorous interval evaluation of its compliance is still needed to
+certify the corresponding upper bound on the continuous-box minimum; the
+grid search itself does not establish near-globality.
 
 SOS statuses were `optimal`; coefficient-identity residuals were
 4.26e-14, 1.42e-14, and 2.84e-14. Minimum Gram eigenvalues were
@@ -153,8 +155,8 @@ Remaining work:
   energy-weighted fit without unstable Gram matrices;
 - discharge Gram PSD exactly (or with a separately justified rigorous
   numerical enclosure) before calling any SOS lower estimate certified;
-- replace the grid compliance candidate with a rigorous global upper bound
-  before reporting a closed optimization gap;
+- rigorously interval-evaluate the selected feasible parameter point before
+  reporting a certified continuous-box upper value and closed optimization gap;
 - recover or independently compare the historical `Prob` source before
   claiming historical-source equivalence.
 
