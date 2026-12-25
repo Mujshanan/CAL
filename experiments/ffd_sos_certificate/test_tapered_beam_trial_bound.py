@@ -27,6 +27,11 @@ def test_small_tapered_beam_variational_bound_is_exact_rational_data():
     assert isinstance(result["trial_energy_upper"], F)
     assert isinstance(result["compliance_upper"], F)
     assert result["compliance_lower"] <= result["compliance_upper"]
+    model = TaperedBeamFE(nx=2, ny=2, m=1)
+    reference_compliance = model.compliance(np.zeros(1))
+    tolerance = 1e-8 * max(1.0, reference_compliance)
+    assert float(result["compliance_lower"]) <= reference_compliance + tolerance
+    assert float(result["compliance_upper"]) >= reference_compliance - tolerance
     assert result["inverse_residual_norm_upper"] < 1
     if result["relative_gap_over_lower"] is not None:
         assert result["relative_gap_over_lower"] >= 0
