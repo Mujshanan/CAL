@@ -299,11 +299,12 @@ degree-1 grid-selector case:
 This is an exact rational certificate for nonnegativity of the represented
 floating-coefficient polynomial g-(120.108570188...) on the box. It is not
 by itself an end-to-end proof for the physical compliance problem: the
-floating-point construction of the polynomial stiffness majorant, its
-interpolation identities, and the candidate upper bound still require
-independent rigorous enclosures or exact derivations. In particular, the
-41x41 grid compliance value remains a candidate upper value, not a global
-upper certificate.
+floating-point construction of the polynomial stiffness majorant and its
+interpolation identities still require independent rigorous enclosures or
+exact derivations. The selected feasible-point compliance has since been
+enclosed by outward-rounded interval arithmetic (see the interval upper-bound
+section below). A feasible point gives an upper bound on the box minimum;
+the grid search itself does not establish near-globality.
 
 ### Frozen-rule high-order exact discharge gate
 
@@ -326,9 +327,11 @@ centered at z=(0,1) with scale 0.35 produced:
 | Boundary-weighted Sobol | 169.6014352060 | 1.532797% | 9.739% |
 | Degree-1 grid selector | 169.6292162291 | 1.516668% | — |
 
-Boundary weighting improved the Sobol lower estimate but more than doubled
-the validation energy error and did not outperform the grid selector. It is
-retained as a negative experiment, not a recommended fitting strategy.
+Boundary weighting improved the Sobol lower estimate and narrowed the
+candidate gap, at the cost of a larger validation energy error. It is
+classified as a positive-but-masked result: its value depends on the
+downstream certificate, and it did not outperform the grid selector in this
+comparison. It is not classified as a negative result.
 The boundary-weighted Gram minimum eigenvalue was -3.621e-7 before rational
 discharge; this is not an exact PSD test. CI run
 [51810390063](https://github.com/Mujshanan/CAL/actions/runs/51810390063)
@@ -363,9 +366,48 @@ At s=9 the relative correction remains below 8e-8 across 8x2--32x2.
 Its absolute size grows from 7.85e-6 to about 1.4e-5 and then slightly
 falls; it does not scale monotonically with mesh. The correction is
 negligible relative to the candidate value, but this does not close the
-separate physical-proof obligations: rigorous interval evaluation of the
-feasible point, exact/interval validation of the stiffness-majorant and
-interpolation identities, and continuum convergence.
+separate physical-proof obligations: exact/interval validation of the
+stiffness-majorant and interpolation identities, and continuum convergence.
+The feasible-point interval enclosure is now completed for all four meshes
+(see below).
 CI run [51813339119](https://github.com/Mujshanan/CAL/actions/runs/51813339119)
 passed both smoke and syntax jobs, including tests and all three order-9
 exact-discharge commands.
+
+
+### Interval-certified feasible-point upper bounds (CI run 51815104525)
+
+The selected 41x41-grid minimizer was evaluated independently using
+outward-rounded interval arithmetic. The implementation encloses the
+geometry, trigonometric terms, Gauss-point Jacobians, element stiffnesses,
+global assembly, and free-DOF linear solve. Every interval LU pivot was
+required to exclude zero. The resulting interval encloses the compliance at
+the exact decimal parameter point used by the run.
+
+| Mesh | Selected feasible point | Interval compliance enclosure (reported endpoints) | Exact SOS lower bound | Certified gap ceiling |
+|---|---:|---:|---:|---:|
+| 4x2 (s=3) | (1, 1) | [121.95023125230916122, 121.95023125230916122] | 120.108570188 | 1.51018% |
+| 8x2 (s=9) | (0, 1) | [172.24154866358462407, 172.24154866358462407] | 172.24067773 | 0.000506% |
+| 16x2 (s=9) | (0, 1) | [183.08130850469948571, 183.08130850469948571] | 183.0804043 | 0.000494% |
+| 32x2 (s=9) | (0, 1) | [186.13434475650426657, 186.13434475650426657] | 186.133434829 | 0.000489% |
+
+The displayed interval endpoints are rounded for readability; the runtime
+interval objects retain their outward-rounded endpoints. Gap ceilings are
+rounded upward using the reported interval upper endpoint and a conservative
+downward rounding of the displayed exact lower bound. The interval point
+evaluation supplies a rigorous feasible-point upper bound, while the exact
+rational Gram discharge supplies the lower bound for the represented
+polynomial optimization problem. Consequently, these are mesh-wise
+optimization-gap certificates for the represented finite-element model,
+conditional on the already stated stiffness-majorant and numerator
+interpolation identities being exact or rigorously enclosed.
+
+The 8x2--32x2 gaps are below 0.00051%. The 4x2 case retains the earlier
+order-3 reciprocal surrogate and is not directly comparable as a same-order
+mesh sequence. These results do not prove continuum convergence, certify
+the underlying engineering model, or replace independent verification of
+the stiffness-majorant/interpolation derivation.
+
+CI [run 51815104525](https://github.com/Mujshanan/CAL/actions/runs/51815104525)
+passed syntax, the full experiment test suite, and all four interval
+upper-bound evaluations, including 32x2.
