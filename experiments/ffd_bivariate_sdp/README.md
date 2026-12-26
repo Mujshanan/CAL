@@ -42,3 +42,39 @@ zero.
 The verifier has no SDP solver dependency. Stage 2 must not start unless all
 Stage 1 tests pass. Timeout and failed rationalization are never separation
 evidence. No inclusion claim follows from a null experiment.
+
+## Stage 2 — pinned SDP backend and experiment
+
+The selected shared backend is **CVXPY 1.10.0 + SCS 3.4.0**. SCS is called
+explicitly; there is no solver auto-fallback. The pins live in
+`requirements-sdp.txt`, and the shared adapter is
+`experiments/sdp_common/backend.py` so the Q8 SOS work can use the same
+backend contract. Runtime artifacts record actual Python, CVXPY, SCS, NumPy,
+and SciPy versions.
+
+SCS supports semidefinite cones and a fractional `time_limit_secs` setting.
+That solver-side limit does not include all setup/canonicalization time, so
+each solve is also isolated in a child process and terminated by the parent
+at the 5.0-second hard wall-clock cap. The worker attempts staged limits
+0.25/1.0/5.0 seconds, records every attempt, and uses no warm-start cache.
+A timeout or inaccurate/non-rationalizable result is ABSTAIN/INCONCLUSIVE,
+never separation evidence.
+
+Sampling uses independent `random.Random` draws (Mersenne Twister), with
+each control-net coordinate perturbed independently by
+`sigma*k/D`, where `k` is discrete-uniform on `[-D,D]` and `D=20`.
+Every artifact records the seed, distribution, sigma, actual net denominator
+bound, perturbation denominator bound, and exact rational 3x3 grid filter.
+The near-fold filter is `0 < grid_det_min <= 1/100` on the exact grid
+`{0,1/2,1}^2`; it is a search filter only, not a global positivity proof.
+
+Primal candidates are rationalized and repaired by fixing the rounded free
+(nullspace) coordinates and solving the 25 pivot coordinates over
+`Fraction` so the matching residual is exactly zero. Dual candidates are
+rationalized, positively rescaled to exact `L(a(f))=-1`, and checked by the
+Stage 1 exact verifier. Failure to preserve exact PSD is inconclusive.
+
+The artifact writer populates all required fields from the run configuration
+and fails closed if any required field is absent, null, or empty. The
+`experiment.py` runner writes one JSON artifact per sample plus a summary
+that explicitly gates Stage 3. It never reports inclusion from a null result.
