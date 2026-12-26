@@ -28,7 +28,10 @@ from scipy.linalg import eigvalsh
 from family_b import C, D, H, L, PropF
 
 
-KAPPA_D = 26.0 / 7.0  # lambda_max(D) / lambda_min(D), plane-stress tensor
+D_EIGENVALUES = np.linalg.eigvalsh(np.asarray(D, dtype=float))
+if D_EIGENVALUES[0] <= 0.0:
+    raise ValueError("constitutive matrix D must be positive definite")
+KAPPA_D = float(D_EIGENVALUES[-1] / D_EIGENVALUES[0])
 
 
 def parameter_grid():
