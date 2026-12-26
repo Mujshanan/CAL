@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -195,12 +196,62 @@ def _rotation_ratio(model,z,v,cache):
     return float(np.sqrt(num/max(den,1e-300)))
 
 
-def _cell_geometry(model, zcorners):
-    eta=0.0; jlo=float("inf"); jhi=0.0
-    for z in zcorners:
-        e,a,b,_=_relative_geometry(model,z)
-        eta=max(eta,e); jlo=min(jlo,a); jhi=max(jhi,b)
-    return eta,jlo,jhi
+def _outward_lo(x, steps=8):
+    for _ in range(steps):
+        x = float(np.nextafter(x, -np.inf))
+    return x
+
+
+def _outward_hi(x, steps=8):
+    for _ in range(steps):
+        x = float(np.nextafter(x, np.inf))
+    return x
+
+
+def _cell_geometry(model, zbox):
+    """Bound geometry over a whole parameter rectangle, not just its corners.
+
+    For camber+thick, each fixed-element/Gauss-point relative Jacobian has
+    A=[[1,0],[a(z),b(z)]], where a and b are affine in normalized parameters.
+    Thus extrema of a and b on a rectangle occur at its vertices. Recover
+    a,b at those vertices and use
+      ||A^-1-I||_2 <= ||A^-1-I||_F
+                         <= hypot(max|a|/b_min, max|1/b-1|).
+    nextafter expands computed endpoints. This is a floating-point enclosure,
+    not formal interval arithmetic or a certified continuum elasticity bound.
+    """
+    z0lo, z0hi, z1lo, z1hi = map(float, zbox)
+    corners = [(x, y) for x in (z0lo, z0hi) for y in (z1lo, z1hi)]
+    point_data = {}
+    for z in corners:
+        _eta, _jlo, _jhi, cache = _relative_geometry(model, z)
+        for key, _nodes, _J0, _dN, M in cache:
+            inv_b = 1.0 + float(M[1, 1])
+            if not np.isfinite(inv_b) or inv_b <= 0.0:
+                raise ArithmeticError(f"invalid inverse thickness at {key}: {inv_b}")
+            b = 1.0 / inv_b
+            a = -float(M[1, 0]) * b
+            point_data.setdefault(key, []).append((a, b))
+
+    eta_upper = 0.0
+    jlo = float("inf")
+    jhi = 0.0
+    for key, values in point_data.items():
+        if len(values) != 4:
+            raise ArithmeticError(f"incomplete parameter-corner data at {key}")
+        amax = _outward_hi(max(abs(a) for a, _b in values))
+        bmin = _outward_lo(min(b for _a, b in values))
+        bmax = _outward_hi(max(b for _a, b in values))
+        if bmin <= 0.0:
+            raise ArithmeticError(f"cell includes nonpositive thickness Jacobian at {key}")
+        shear_upper = _outward_hi(amax / bmin)
+        vertical_upper = _outward_hi(max(abs(1.0/bmin - 1.0),
+                                          abs(1.0/bmax - 1.0)))
+        local_eta = _outward_hi(float(np.hypot(shear_upper, vertical_upper)))
+        eta_upper = max(eta_upper, local_eta)
+        jlo = min(jlo, bmin)
+        jhi = max(jhi, bmax)
+    return eta_upper, jlo, jhi
 
 
 def _atlas(model, ck, kappa, sample_grid, sample_cache, nx_cells, ny_cells, label):
@@ -209,15 +260,16 @@ def _atlas(model, ck, kappa, sample_grid, sample_cache, nx_cells, ny_cells, labe
         for b in range(ny_cells):
             x0=-1+2*a/nx_cells; x1=-1+2*(a+1)/nx_cells
             y0=-1+2*b/ny_cells; y1=-1+2*(b+1)/ny_cells
-            corners=[(x,y) for x in (x0,x1) for y in (y0,y1)]
-            eta,jlo,jhi=_cell_geometry(model,corners)
+            eta,jlo,jhi=_cell_geometry(model,(x0,x1,y0,y1))
             gate,rho=_gate(eta,jlo,jhi,ck,kappa)
             pts=[z for z in sample_grid if x0-1e-12<=z[0]<=x1+1e-12
                                and y0-1e-12<=z[1]<=y1+1e-12]
             true=max((sample_cache[z]["true_theta"] for z in pts),default=float("nan"))
             rows.append({"atlas":label,"cell":[a,b],"z_box":[x0,x1,y0,y1],
-                         "eta_corner_envelope":eta,"j_minus_corner":jlo,
-                         "j_plus_corner":jhi,"rho":rho,"cell_theta_gate":gate,
+                         "eta_cell_upper":eta,"j_minus_cell_lower":jlo,
+                         "j_plus_cell_upper":jhi,
+                         "geometry_enclosure":"FLOATING_POINT_AFFINE_PARAMETER_ENCLOSURE",
+                         "rho":rho,"cell_theta_gate":gate,
                          "cell_sampled_true_theta":true,
                          "gate_to_sampled_truth":gate/true if true>0 and np.isfinite(gate) else float("inf")})
     return rows
@@ -244,8 +296,7 @@ def audit_one(nx,ny,box,sample_n):
         sampled.append({"z":list(z),"true_theta":theta,"lambda_extreme":lam,
                         "eigenpair_residual_relative":res})
     # Full-box coefficient gate is the one-cell atlas.
-    full_eta,full_jlo,full_jhi=_cell_geometry(
-        model,[(-1,-1),(-1,1),(1,-1),(1,1)])
+    full_eta,full_jlo,full_jhi=_cell_geometry(model,(-1,1,-1,1))
     full_gate,full_rho=_gate(full_eta,full_jlo,full_jhi,korn["C_K"],kappa)
     true_global=max(x["true_theta"] for x in sampled)
     sample_cache={tuple(row["z"]):row for row in sampled}
@@ -259,8 +310,10 @@ def audit_one(nx,ny,box,sample_n):
         "mu1":"0.3*z1" if abs(box[1]-0.3)<1e-12 else f"{box[1]}*z1",
         "sample_n_per_axis":sample_n,"sample_count":len(sampled),
         "sampled_true_theta":true_global,"worst_sample":worst,
-        "full_box_eta_corner_envelope":full_eta,
-        "full_box_j_minus_corner":full_jlo,"full_box_j_plus_corner":full_jhi,
+        "full_box_eta_cell_upper":full_eta,
+        "full_box_j_minus_cell_lower":full_jlo,
+        "full_box_j_plus_cell_upper":full_jhi,
+        "geometry_enclosure":"FLOATING_POINT_AFFINE_PARAMETER_ENCLOSURE",
         "full_box_rho":full_rho,"full_box_coefficient_gate_theta":full_gate,
         "full_box_gate_to_sampled_truth":full_gate/true_global if true_global>0 and np.isfinite(full_gate) else float("inf"),
         "korn":korn,"kappa_D":kappa,
@@ -288,15 +341,44 @@ def main():
     p.add_argument("--json",type=Path,default=Path(
         "experiments/ffd_sos_certificate/results/family_b_atlas.json"))
     p.add_argument("--csv",type=Path,default=None)
+    p.add_argument("--shard-dir",type=Path,default=None,
+                   help="per-mesh resumable JSONL checkpoints (default: JSON output sibling/shards)")
+    p.add_argument("--no-resume",action="store_true",
+                   help="ignore existing matching per-mesh checkpoints")
     a=p.parse_args()
     if a.sample_n<3 or a.sample_n%2==0:
         p.error("--sample-n must be odd and at least 3")
     if any(not np.isfinite(x) or x<0 for x in a.box):
         p.error("--box requires two finite nonnegative half-widths")
+    shard_dir = a.shard_dir or (a.json.parent / "shards")
+    shard_dir.mkdir(parents=True, exist_ok=True)
+    commit_sha = os.environ.get("GITHUB_SHA", "LOCAL")
+    config = {"commit_sha":commit_sha,"box":[float(x) for x in a.box],
+              "sample_n":a.sample_n}
     results=[]
     for nx,ny in a.meshes:
-        summary,detail=audit_one(nx,ny,a.box,a.sample_n)
-        results.append({"summary":summary,**detail})
+        mesh=f"{nx}x{ny}"
+        checkpoint_key={**config,"mesh":mesh}
+        shard=shard_dir/f"mesh_{mesh}.jsonl"
+        item=None
+        if shard.exists() and not a.no_resume:
+            try:
+                rows=[json.loads(line) for line in shard.read_text(encoding="utf-8").splitlines() if line.strip()]
+                if len(rows)==1 and rows[0].get("checkpoint_key")==checkpoint_key:
+                    item=rows[0]["result"]
+                    print(f"Resuming {mesh} from {shard}")
+            except (OSError, ValueError, KeyError, TypeError):
+                item=None
+        if item is None:
+            summary,detail=audit_one(nx,ny,a.box,a.sample_n)
+            item={"summary":summary,**detail}
+            payload={"checkpoint_key":checkpoint_key,"result":item}
+            tmp=shard.with_suffix(shard.suffix+".tmp")
+            tmp.write_text(json.dumps(payload,allow_nan=True,separators=(",",":"))+"\\n",encoding="utf-8")
+            tmp.replace(shard)
+            print(f"Checkpointed {mesh} to {shard}")
+        results.append(item)
+        summary=item["summary"]
         print(f"{summary['mesh']}: true theta={summary['sampled_true_theta']:.6g}; "
               f"full gate={summary['full_box_coefficient_gate_theta']:.6g}; "
               f"CK={summary['korn']['C_K']:.6g}; "
