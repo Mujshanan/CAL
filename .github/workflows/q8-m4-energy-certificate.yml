@@ -4,6 +4,7 @@ on:
     branches: ["experiment/ffd-sos-certificate"]
     paths:
       - "experiments/ffd_sos_certificate/q8_energy_certificate.py"
+      - "experiments/ffd_sos_certificate/test_q8_energy_certificate.py"
       - "experiments/ffd_sos_certificate/q8_energy_polynomial.py"
       - "experiments/ffd_sos_certificate/q8_chebyshev_majorant.py"
       - "experiments/ffd_sos_certificate/compare_q8_global_local_cubic.py"
