@@ -122,7 +122,6 @@ def build_reduced_primal_problem(polynomial: Polynomial):
     matrix = matching_matrix()
     exponents = tuple((k, ell) for k in range(5) for ell in range(5))
     layout = variable_layout()
-    upper = [(i, j) for i in range(4) for j in range(i, 4)]
     for row, exponent in enumerate(exponents):
         terms = []
         for col, (tag, i, j) in enumerate(layout):
@@ -139,7 +138,7 @@ def build_reduced_primal_problem(polynomial: Polynomial):
 def build_reduced_dual_problem(polynomial: Polynomial):
     """Dual separator on the exposed face; moment PSD is imposed on 4x4 blocks."""
     from experiments.ffd_bivariate_sdp.reduced_qm import (
-        REDUCED_FULL_INDICES, REDUCED_BASIS,
+        REDUCED_FULL_INDICES,
     )
     functional = cp.Variable(25, name="L_reduced")
     pairing = sum(
