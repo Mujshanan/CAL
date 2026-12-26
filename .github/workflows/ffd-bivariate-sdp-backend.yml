@@ -27,6 +27,6 @@ jobs:
       - name: Install pinned SDP backend
         run: python -m pip install -r experiments/ffd_bivariate_sdp/requirements-sdp.txt pytest ruff
       - name: Run SDP formulation smoke tests
-        run: python -m pytest experiments/ffd_bivariate_sdp/test_sdp_backend.py -q
+        run: python -m pytest experiments/ffd_bivariate_sdp/test_sdp_backend.py experiments/ffd_bivariate_sdp/test_rationalization.py -q
       - name: Focused lint
         run: ruff check experiments/ffd_bivariate_sdp experiments/sdp_common
