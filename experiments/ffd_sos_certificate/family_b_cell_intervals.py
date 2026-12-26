@@ -1,0 +1,212 @@
+"""Uniform interval assembly and rational operator bound for Family B cells."""
+from fractions import Fraction
+from math import isqrt
+
+import mpmath as mp
+import numpy as np
+from scipy.sparse import csc_matrix
+from scipy.sparse.linalg import splu
+
+from family_b import C, H, L
+
+
+def _q(x):
+    return x if isinstance(x, Fraction) else Fraction(str(x))
+
+
+def _ivq(iv, x):
+    x = _q(x)
+    return iv.mpf(x.numerator) / x.denominator
+
+
+def _mpf_fraction(t):
+    sign, man, exp, _ = t
+    v = Fraction(man) * Fraction(2) ** exp
+    return -v if sign else v
+
+
+def _bounds(x):
+    lo, hi = x._mpi_
+    return _mpf_fraction(lo), _mpf_fraction(hi)
+
+
+def _ceil_sqrt(x, scale=10**18):
+    x = _q(x)
+    if x < 0:
+        raise ValueError("negative square-root argument")
+    if not x:
+        return Fraction(0)
+    n, d = x.numerator * scale * scale, x.denominator
+    k = isqrt(n // d)
+    if k*k*d < n:
+        k += 1
+    return Fraction(k, scale)
+
+
+def _assemble(model, z0, z1, iv):
+    nx, ny = model.NX, C.NY
+    free = list(range(2*(ny+1), model.NDOF))
+    findex = {d:i for i,d in enumerate(free)}
+    b0, b1 = _ivq(iv, model.b[0]), _ivq(iv, model.b[1])
+    mu0, mu1 = b0*z0, b1*z1
+    coords = []
+    for i in range(nx+1):
+        t = Fraction(i,nx)
+        st = iv.sin(iv.pi*_ivq(iv,t))
+        for j in range(ny+1):
+            e = Fraction(j,ny)-Fraction(1,2)
+            if model.family_name != "camber+thick":
+                raise ValueError("only camber+thick is supported")
+            y = _ivq(iv,e*Fraction(str(H)))*(1+mu1*(1-2*t))+mu0*st
+            coords.append((_ivq(iv,Fraction(str(L))*t),y))
+
+    g = 1/iv.sqrt(3)
+    zero = iv.mpf(0)
+    D = ((_ivq(iv,Fraction(100,91)),_ivq(iv,Fraction(30,91)),zero),
+         (_ivq(iv,Fraction(30,91)),_ivq(iv,Fraction(100,91)),zero),
+         (zero,zero,_ivq(iv,Fraction(35,91))))
+    K, jac_lowers = {}, []
+    for i in range(nx):
+        for j in range(ny):
+            nodes=(i*(ny+1)+j,(i+1)*(ny+1)+j,
+                   (i+1)*(ny+1)+j+1,i*(ny+1)+j+1)
+            dofs=[d for node in nodes for d in (2*node,2*node+1)]
+            X=iv.matrix([[coords[k][0],coords[k][1]] for k in nodes])
+            for xi in (-g,g):
+                for et in (-g,g):
+                    dN=iv.matrix([
+                      [-(1-et)/4,(1-et)/4,(1+et)/4,-(1+et)/4],
+                      [-(1-xi)/4,-(1+xi)/4,(1+xi)/4,(1-xi)/4]])
+                    J=dN*X
+                    det=J[0,0]*J[1,1]-J[0,1]*J[1,0]
+                    dlo,_=_bounds(det)
+                    jac_lowers.append(dlo)
+                    if dlo<=0:
+                        raise ArithmeticError("Jacobian interval is not strictly positive")
+                    Ji=iv.matrix([[J[1,1]/det,-J[0,1]/det],
+                                  [-J[1,0]/det,J[0,0]/det]])
+                    G=Ji*dN
+                    B=iv.matrix(3,8)
+                    for a in range(4):
+                        B[0,2*a]=G[0,a]; B[1,2*a+1]=G[1,a]
+                        B[2,2*a]=G[1,a]; B[2,2*a+1]=G[0,a]
+                    DB=iv.matrix(3,8)
+                    for a in range(3):
+                        for c in range(8):
+                            DB[a,c]=sum((D[a][k]*B[k,c] for k in range(3)),zero)
+                    for a in range(8):
+                        ia=findex.get(dofs[a])
+                        if ia is None: continue
+                        for c in range(a,8):
+                            ic=findex.get(dofs[c])
+                            if ic is None: continue
+                            val=sum((B[k,a]*DB[k,c] for k in range(3)),zero)*det
+                            key=(min(ia,ic),max(ia,ic))
+                            K[key]=K.get(key,zero)+val
+    return K,min(jac_lowers),len(free)
+
+
+def _symmetric_bounds(K):
+    out={}
+    for (i,j),v in K.items():
+        out[(i,j)]=_bounds(v)
+        if i!=j: out[(j,i)]=_bounds(v)
+    return out
+
+
+def certify_family_b_cell(model, cell_box, dps=60, inverse_digits=14,
+                          include_proof_matrices=True):
+    """Enclose DeltaK uniformly and certify eta by an interval inverse residual.
+
+    B is a rationalized numerical inverse proposal. The proof uses exact
+    rational interval endpoints to establish ||I-BK0||F < 1, then
+    ||K0^-1||2 <= ||B||F/(1-||I-BK0||F).
+    """
+    if model.family_name!="camber+thick":
+        raise ValueError("only camber+thick is supported")
+    if type(dps) is not int or not 30<=dps<=200:
+        raise ValueError("dps must be in [30,200]")
+    if type(inverse_digits) is not int or not 8<=inverse_digits<=17:
+        raise ValueError("inverse_digits must be in [8,17]")
+    box=tuple((_q(a),_q(b)) for a,b in cell_box)
+    if len(box)!=2 or any(a>=b for a,b in box) or any(a< -1 or b>1 for a,b in box):
+        raise ValueError("cell_box must be a positive-width sub-box of [-1,1]^2")
+
+    iv=mp.iv
+    old=iv.dps
+    iv.dps=dps
+    try:
+        (a0,b0),(a1,b1)=box
+        z0=iv.mpf([_ivq(iv,a0),_ivq(iv,b0)])
+        z1=iv.mpf([_ivq(iv,a1),_ivq(iv,b1)])
+        Kb,jaclo,n=_assemble(model,z0,z1,iv)
+        c0,c1=(a+b)/2 for a,b in box
+        Kr,jacref,_=_assemble(model,_ivq(iv,c0),_ivq(iv,c1),iv)
+        Kbox,Kref=_symmetric_bounds(Kb),_symmetric_bounds(Kr)
+        delta={}
+        for key in set(Kbox)|set(Kref):
+            l,h=Kbox.get(key,(Fraction(0),Fraction(0)))
+            r,s=Kref.get(key,(Fraction(0),Fraction(0)))
+            delta[key]=(l-s,h-r)
+
+        rr,cc,vv=[],[],[]
+        for (i,j),(l,h) in Kref.items():
+            v=float((l+h)/2)
+            if v:
+                rr.append(i);cc.append(j);vv.append(v)
+        Kmid=csc_matrix((vv,(rr,cc)),shape=(n,n))
+        Bf=splu(Kmid).solve(np.eye(n))
+        B=[[Fraction(format(float(Bf[i,j]),f".{inverse_digits}g")) for j in range(n)]
+           for i in range(n)]
+        Bsq=sum(x*x for row in B for x in row)
+
+        columns=[[] for _ in range(n)]
+        for (k,j),(l,h) in Kref.items():
+            columns[j].append((k,l,h))
+        rsq=Fraction(0)
+        for i in range(n):
+            for j in range(n):
+                l=h=Fraction(int(i==j))
+                for k,kl,kh in columns[j]:
+                    x=B[i][k]
+                    if x>=0: l-=x*kh; h-=x*kl
+                    else: l-=x*kl; h-=x*kh
+                m=max(abs(l),abs(h))
+                rsq+=m*m
+
+        dsq=sum(max(abs(l),abs(h))**2 for l,h in delta.values())
+        bnorm=_ceil_sqrt(Bsq)
+        rnorm=_ceil_sqrt(rsq)
+        dnorm=_ceil_sqrt(dsq)
+        base={
+          "cell_box":[[str(a),str(b)] for a,b in box],
+          "jacobian_lower":str(jaclo),
+          "reference_jacobian_lower":str(jacref),
+          "jacobian_quadrature_checks":4*model.NX*C.NY,
+          "free_dofs":n,
+          "inverse_candidate_frobenius_upper":str(bnorm),
+          "inverse_residual_frobenius_upper":str(rnorm),
+          "delta_stiffness_frobenius_upper":str(dnorm),
+          "uniformity_source":"outward interval Q4 element assembly over full parameter cell",
+        }
+        if rnorm>=1:
+            return base|{"status":"ABSTAIN_REFERENCE_INVERSE_RESIDUAL"}
+        invnorm=bnorm/(1-rnorm)
+        eta=invnorm*dnorm
+        result=base|{
+          "status":"CERTIFIED" if eta<1 else "ABSTAIN_ETA_NOT_BELOW_ONE",
+          "eta":str(eta),
+          "eta_method":"||B||F/(1-||I-BK0||F) * ||DeltaK||F",
+          "residual_frobenius_squared_upper":str(rsq),
+          "delta_frobenius_squared_upper":str(dsq),
+          "inverse_candidate_frobenius_squared":str(Bsq),
+        }
+        if include_proof_matrices:
+            result["proof"]={
+              "inverse_candidate_rational":[[str(x) for x in row] for row in B],
+              "reference_matrix_interval":[[i,j,str(l),str(h)] for (i,j),(l,h) in sorted(Kref.items())],
+              "delta_matrix_interval":[[i,j,str(l),str(h)] for (i,j),(l,h) in sorted(delta.items())],
+            }
+        return result
+    finally:
+        iv.dps=old
