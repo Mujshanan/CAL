@@ -28,11 +28,18 @@ _ASSEMBLY_ALGORITHM_VERSION = 2
 
 
 def _rational_trial_field(exponents, coefficients):
-    exponents = tuple(tuple(int(k) for k in alpha) for alpha in exponents)
+    raw_exponents = tuple(tuple(alpha) for alpha in exponents)
+    if (not raw_exponents or len(raw_exponents) != len(coefficients)
+            or any(any(not isinstance(k, int) or isinstance(k, bool) for k in alpha)
+                   for alpha in raw_exponents)):
+        raise ValueError("invalid trial field dimensions or noninteger exponents")
+    exponents = raw_exponents
     coefficients = tuple(tuple(F(value) for value in row) for row in coefficients)
-    if not exponents or len(exponents) != len(coefficients):
-        raise ValueError("invalid trial field dimensions")
+    if not coefficients or not coefficients[0]:
+        raise ValueError("trial field must have at least one coefficient row and DOF")
     dimension = len(exponents[0])
+    if dimension == 0:
+        raise ValueError("trial field dimension must be positive")
     if any(len(alpha) != dimension for alpha in exponents):
         raise ValueError("inconsistent exponent dimensions")
     if any(any(k < 0 for k in alpha) for alpha in exponents):
@@ -390,10 +397,6 @@ def certified_q8_compliance_upper(model, trial, controls,
     # K^{-1} = (I - (I-BK))^{-1} B.  Thus the residual energy is
     # r^T B r plus a rigorously bounded Neumann correction.  This avoids
     # multiplying the entire residual norm by a global ||K^{-1}|| bound.
-    base_residual_energy = F(0)
-    for i in range(n):
-        for j in range(n):
-            base_residual_energy += residual[i][0] * B[i][j] * residual[j][0]
     # The interval residuals above are componentwise enclosures.  Bound
     # |r^T B r - r_mid^T B r_mid| by expanding interval products exactly.
     base_lo = base_hi = F(0)
@@ -523,7 +526,11 @@ def main():
         if bound["lower_bound"] > 0 else None
     )
     report = {
-        "status": "GLOBAL_Q8_COMPLIANCE_BRACKET_CERTIFIED",
+        "status": (
+            "GLOBAL_Q8_POSITIVE_LOWER_BOUND_CERTIFIED"
+            if bound["lower_bound"] > 0
+            else "GLOBAL_Q8_BRACKET_VALID_BUT_LOWER_BOUND_NONPOSITIVE"
+        ),
         "source_status": source["status"],
         "parameters": 4,
         "independent_variables": 3,
