@@ -140,7 +140,7 @@ def certify_family_b_cell(model, cell_box, dps=60, inverse_digits=14,
         z0=iv.mpf([_ivq(iv,a0),_ivq(iv,b0)])
         z1=iv.mpf([_ivq(iv,a1),_ivq(iv,b1)])
         Kb,jaclo,n=_assemble(model,z0,z1,iv)
-        c0,c1=(a+b)/2 for a,b in box
+        c0,c1=[(a+b)/2 for a,b in box]
         Kr,jacref,_=_assemble(model,_ivq(iv,c0),_ivq(iv,c1),iv)
         Kbox,Kref=_symmetric_bounds(Kb),_symmetric_bounds(Kr)
         delta={}
