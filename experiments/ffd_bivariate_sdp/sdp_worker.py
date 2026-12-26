@@ -173,6 +173,9 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
         "attempts": attempts,
         "versions": last_versions,
         "certificate": None,
+        "relative_margin_t_star": (
+            attempts[-1].get("relative_margin_t_star") if kind == "primal" and attempts else None
+        ),
     }
 
 
