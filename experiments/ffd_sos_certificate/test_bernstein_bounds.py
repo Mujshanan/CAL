@@ -120,3 +120,56 @@ def test_slab_bound_is_conservative_for_clipped_feasible_domain():
     )
     assert result.lower_bound <= F(1, 4)
     assert result.lower_bound >= F(0)
+
+
+
+def test_slab_subdivision_checkpoint_resumes_exact_frontier(tmp_path, monkeypatch):
+    import bernstein_bounds as module
+
+    poly = {(2,): F(1), (1,): F(-1, 2), (0,): F(1, 16)}
+    args = (poly, ((F(0), F(1)),), (F(1),), F(0), F(1))
+    checkpoint = tmp_path / "bernstein-frontier.json"
+    original = module.bernstein_lower_bound
+    calls = {"count": 0}
+
+    def interrupt_after_first_processed_box(*a, **kw):
+        calls["count"] += 1
+        if calls["count"] == 2:
+            raise RuntimeError("simulated interruption")
+        return original(*a, **kw)
+
+    monkeypatch.setattr(module, "bernstein_lower_bound",
+                        interrupt_after_first_processed_box)
+    with pytest.raises(RuntimeError, match="simulated interruption"):
+        module.subdivided_bernstein_slab_bound(
+            *args, target=F(1, 16), max_depth=4,
+            checkpoint_path=checkpoint,
+        )
+    assert checkpoint.exists()
+
+    monkeypatch.setattr(module, "bernstein_lower_bound", original)
+    resumed = module.subdivided_bernstein_slab_bound(
+        *args, target=F(1, 16), max_depth=4,
+        checkpoint_path=checkpoint,
+    )
+    uninterrupted = module.subdivided_bernstein_slab_bound(
+        *args, target=F(1, 16), max_depth=4,
+    )
+    assert resumed == uninterrupted
+
+
+def test_slab_subdivision_checkpoint_rejects_changed_problem(tmp_path):
+    from bernstein_bounds import subdivided_bernstein_slab_bound
+
+    checkpoint = tmp_path / "bernstein-frontier.json"
+    subdivided_bernstein_slab_bound(
+        {(1,): F(1)}, ((F(-1), F(1)),), (F(1),),
+        F(0), F(1), target=F(0), max_depth=1,
+        checkpoint_path=checkpoint,
+    )
+    with pytest.raises(ValueError, match="does not match"):
+        subdivided_bernstein_slab_bound(
+            {(1,): F(2)}, ((F(-1), F(1)),), (F(1),),
+            F(0), F(1), target=F(0), max_depth=1,
+            checkpoint_path=checkpoint,
+        )
