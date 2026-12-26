@@ -25,7 +25,6 @@ from q8_exact_quadrature import GAUSS_POINTS, enclose_q15
 from q8_volume_cubic import volume_coefficients
 from reciprocal_majorant_verification import (
     I,
-    reciprocal_polynomial,
     verify_majorant,
 )
 
@@ -211,11 +210,6 @@ def run_q8_reciprocal_integration(
                     statuses["taylor"].append(
                         scalar_taylor["positivity"]["status"]
                     )
-                    if scalar_cheb["positivity"]["status"] != "PASS":
-                        pass
-                    if scalar_taylor["positivity"]["status"] != "PASS":
-                        pass
-
                     maximum_theta = max(maximum_theta, theta)
                     minimum_d0 = d0_lo if minimum_d0 is None else min(minimum_d0, d0_lo)
                     minimum_det = (
