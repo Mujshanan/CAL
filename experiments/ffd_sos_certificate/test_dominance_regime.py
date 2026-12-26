@@ -15,8 +15,9 @@ from dominance_regime import (
 def test_log_undecided_band_matches_original_interval():
     c_ref, c_limit, eta = 1.7, 1.5, 0.12
     interval = (c_ref / (1 + eta), c_ref / (1 - eta))
-    expected = interval[0] <= c_limit <= interval[1]
+    expected = interval[0] <= c_limit < interval[1]
     assert log_margin_is_undecided(c_ref, c_limit, eta) is expected
+    assert not log_margin_is_undecided(c_ref, interval[1], eta)
 
 
 def test_exact_log_band_is_shifted_and_symmetric_about_its_centre():
