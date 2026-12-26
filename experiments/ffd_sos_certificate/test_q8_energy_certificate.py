@@ -139,3 +139,74 @@ def test_checkpoint_rejects_changed_assembly_algorithm_version(tmp_path, monkeyp
         assert "does not match" in str(exc)
     else:
         raise AssertionError("checkpoint must reject a changed assembly algorithm")
+
+def test_canonical_frozen_field_fingerprint_ignores_volatile_diagnostics():
+    source = {
+        "parameters": 4,
+        "independent_variables": 3,
+        "mesh": [5, 2],
+        "amplitude": 0.3,
+        "runtime_seconds": 1.0,
+        "exchange_and_incumbent_polish": {
+            "global_exponents": [[0, 0, 0], [1, 0, 0]],
+            "global_coefficients_decimal_rational": [
+                ["1/2", "0"], ["0", "3/7"]
+            ],
+            "fit_relative_residual": 0.01,
+            "optimizer_iterations": 12,
+        },
+    }
+    baseline = certificate.canonical_frozen_field_fingerprint(source)
+    changed_diagnostics = {
+        **source,
+        "runtime_seconds": 999.0,
+        "exchange_and_incumbent_polish": {
+            **source["exchange_and_incumbent_polish"],
+            "fit_relative_residual": 0.9,
+            "optimizer_iterations": 999,
+        },
+    }
+    assert certificate.canonical_frozen_field_fingerprint(
+        changed_diagnostics
+    ) == baseline
+
+    changed_math = {
+        **source,
+        "exchange_and_incumbent_polish": {
+            **source["exchange_and_incumbent_polish"],
+            "global_coefficients_decimal_rational": [
+                ["1/2", "0"], ["0", "4/7"]
+            ],
+        },
+    }
+    assert certificate.canonical_frozen_field_fingerprint(
+        changed_math
+    ) != baseline
+
+
+def test_certified_upper_bound_dominates_midpoint_stiffness_solve():
+    import numpy as np
+
+    model = Q8TaperedBeamFE(nx=5, ny=1, m=4, amplitude=0.30)
+    controls = (F(0),) * 4
+    trial = (F(0),) * len(model.free)
+    result = certificate.certified_q8_compliance_upper(
+        model, trial, controls, decimal_places=24, inverse_decimals=12
+    )
+    interval = certificate.q8_stiffness_interval(model, controls, 24)
+    midpoint = np.array([
+        [float((lo + hi) / 2) for lo, hi in row] for row in interval
+    ])
+    load = np.asarray(model.load, dtype=float)
+    midpoint_compliance = float(load @ np.linalg.solve(midpoint, load))
+
+    # The midpoint solve is a diagnostic; the rational interval result is the
+    # actual upper bound. Allow a small floating-point comparison tolerance.
+    assert float(result["compliance_upper"]) >= midpoint_compliance * (1 - 1e-9)
+    assert result["residual_energy_upper"] == (
+        result["residual_energy_base_upper"]
+        + result["residual_energy_neumann_correction"]
+    )
+    assert result["residual_energy_neumann_correction"] >= 0
+    assert result["inverse_residual_norm_upper"] < 1
+
