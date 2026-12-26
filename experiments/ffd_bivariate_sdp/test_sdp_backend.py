@@ -1,7 +1,5 @@
 from fractions import Fraction as F
 
-import pytest
-
 from experiments.ffd_bivariate_sdp.exact_verifier import (
     determinant_polynomial,
     folded_control_net,
@@ -14,9 +12,6 @@ from experiments.ffd_bivariate_sdp.sdp_models import (
     build_primal_problem,
 )
 from experiments.sdp_common.backend import backend_versions, solve_problem
-
-
-pytestmark = pytest.mark.sdp
 
 
 def test_pinned_sdp_backend_versions():
