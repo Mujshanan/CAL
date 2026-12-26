@@ -3,7 +3,9 @@ from fractions import Fraction as F
 import pytest
 
 from family_b import C, PropF
-from family_b_cell_intervals import certify_family_b_cell, decide_cell_query
+from family_b_cell_intervals import (
+    _bounds, _iv_interval, certify_family_b_cell, decide_cell_query,
+)
 
 
 def test_family_b_cell_assembly_proves_positive_jacobians_and_returns_uniform_eta(tmp_path):
@@ -76,3 +78,23 @@ def test_large_cell_inverse_witness_fails_closed_at_registered_size_cap():
     )
     assert result["status"] == "ABSTAIN_INVERSE_CERTIFICATION_SIZE_LIMIT"
     assert F(result["jacobian_lower"]) > 0
+
+
+
+def test_rational_cell_interval_constructor_encloses_both_endpoints():
+    import mpmath as mp
+
+    iv = mp.iv
+    old_dps = iv.dps
+    iv.dps = 50
+    try:
+        lower, upper = F(-7, 13), F(11, 17)
+        interval = _iv_interval(iv, lower, upper)
+        lo, hi = _bounds(interval)
+        assert lo <= lower
+        assert hi >= upper
+        assert lo <= hi
+        with pytest.raises(ValueError, match="lower endpoint"):
+            _iv_interval(iv, upper, lower)
+    finally:
+        iv.dps = old_dps

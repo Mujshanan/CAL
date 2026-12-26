@@ -15,8 +15,23 @@ def _q(x):
 
 
 def _ivq(iv, x):
+    """Convert a rational to an outward-rounded interval singleton."""
     x = _q(x)
     return iv.mpf(x.numerator) / x.denominator
+
+
+def _iv_interval(iv, lower, upper):
+    """Build an outward-rounded interval from rational endpoints.
+
+    Do not pass interval singletons to iv.mpf([lower, upper]): that
+    constructor expects scalar endpoints and may attempt to reconvert
+    the interval objects (or their Fraction inputs). Interval arithmetic
+    constructs the hull without a lossy float conversion.
+    """
+    lower, upper = _q(lower), _q(upper)
+    if lower > upper:
+        raise ValueError("interval lower endpoint exceeds upper endpoint")
+    return _ivq(iv, lower) + iv.mpf([0, 1]) * _ivq(iv, upper - lower)
 
 
 def _mpf_fraction(t):
@@ -144,8 +159,8 @@ def certify_family_b_cell(model, cell_box, dps=60, inverse_digits=14,
     iv.dps=dps
     try:
         (a0,b0),(a1,b1)=box
-        z0=iv.mpf([_ivq(iv,a0),_ivq(iv,b0)])
-        z1=iv.mpf([_ivq(iv,a1),_ivq(iv,b1)])
+        z0=_iv_interval(iv,a0,b0)
+        z1=_iv_interval(iv,a1,b1)
         Kb,jacbox,n=_assemble(model,z0,z1,iv)
         c0,c1=[(a+b)/2 for a,b in box]
         Kr,jacref,_=_assemble(model,_ivq(iv,c0),_ivq(iv,c1),iv)
