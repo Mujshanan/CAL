@@ -220,5 +220,5 @@ def sample_primal_certificate() -> tuple[list[list[F]], list[list[F]], list[list
     q1[0][0] = F(3)
     q2 = [[F(0) for _ in S2_BASIS] for _ in S2_BASIS]
     q2[0][0] = F(6)
-    q2[2][2] = F(6)
+    q2[1][1] = F(6)
     return q0, q1, q2
