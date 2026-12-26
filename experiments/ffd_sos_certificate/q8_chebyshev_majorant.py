@@ -1,5 +1,6 @@
 """Rigorous rational-interval Chebyshev reciprocal majorants for Q8 polynomials."""
 from fractions import Fraction as F
+from itertools import product
 from math import isqrt
 from q8_exact_quadrature import Q15, enclose_q15
 
