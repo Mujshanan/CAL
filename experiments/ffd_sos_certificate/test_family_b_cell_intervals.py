@@ -21,7 +21,7 @@ def test_family_b_cell_assembly_proves_positive_jacobians_and_returns_uniform_et
     assert F(result["reference_jacobian_lower"]) > 0
     assert result["free_dofs"] == len(model.FREE)
     assert result["status"] == "CERTIFIED"
-    assert F(result["inverse_residual_frobenius_upper"]) < 1
+    assert F(result["inverse_residual_operator_norm_upper"]) < 1
     assert F(result["eta"]) < 1
     assert len(result["compliance_interval"]) == 2
     assert len(result["displacement_interval"]) == 2
