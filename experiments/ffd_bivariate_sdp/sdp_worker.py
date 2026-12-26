@@ -75,9 +75,9 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
         solve = solve_problem(
             problem,
             time_limit_secs=effective_limit,
-            eps_abs=1e-8,
-            eps_rel=1e-8,
-            eps_infeas=1e-9,
+            eps_abs=1e-10,
+            eps_rel=1e-10,
+            eps_infeas=1e-11,
             max_iters=200_000,
         )
         last_versions = solve["versions"]
@@ -94,6 +94,7 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
                 if isinstance(solve["solver_info"], dict)
                 else None
             ),
+            "solver_settings": solve["settings"],
         }
 
         rationalized = None
