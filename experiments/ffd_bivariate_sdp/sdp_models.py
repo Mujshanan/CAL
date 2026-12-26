@@ -104,3 +104,57 @@ def build_dual_problem(polynomial: Polynomial):
     constraints = [pairing == -1, m0 >> 0, m1 >> 0, m2 >> 0]
     problem = cp.Problem(cp.Minimize(cp.sum_squares(functional)), constraints)
     return problem, functional
+
+
+def build_reduced_primal_problem(polynomial: Polynomial):
+    """Maximize the common eigenvalue lower bound on the exposed 4x4 face."""
+    from experiments.ffd_bivariate_sdp.reduced_qm import (
+        variable_layout,
+    )
+    q0 = cp.Variable((4, 4), symmetric=True, name="Q0_reduced")
+    q1 = cp.Variable((4, 4), symmetric=True, name="Q1_reduced")
+    q2 = cp.Variable((4, 4), symmetric=True, name="Q2_reduced")
+    t = cp.Variable(name="relative_margin")
+    grams = (q0, q1, q2)
+    constraints = [q >> t * cp.eye(4) for q in grams]
+    # Build each coefficient directly from the exact reduced matching map.
+    from experiments.ffd_bivariate_sdp.reduced_qm import matching_matrix
+    matrix = matching_matrix()
+    exponents = tuple((k, ell) for k in range(5) for ell in range(5))
+    layout = variable_layout()
+    upper = [(i, j) for i in range(4) for j in range(i, 4)]
+    for row, exponent in enumerate(exponents):
+        terms = []
+        for col, (tag, i, j) in enumerate(layout):
+            coefficient = matrix[row][col]
+            if coefficient:
+                block = {"q0": q0, "q1": q1, "q2": q2}[tag]
+                terms.append(float(coefficient) * block[i, j])
+        expression = cp.sum(cp.hstack(terms)) if terms else cp.Constant(0.0)
+        constraints.append(expression == float(polynomial.get(exponent, 0)))
+    problem = cp.Problem(cp.Maximize(t), constraints)
+    return problem, grams, t
+
+
+def build_reduced_dual_problem(polynomial: Polynomial):
+    """Dual separator on the exposed face; moment PSD is imposed on 4x4 blocks."""
+    from experiments.ffd_bivariate_sdp.reduced_qm import (
+        REDUCED_FULL_INDICES, REDUCED_BASIS,
+    )
+    functional = cp.Variable(25, name="L_reduced")
+    pairing = sum(
+        float(polynomial.get((i, j), 0)) * functional[i * 5 + j]
+        for i in range(5) for j in range(5)
+    )
+    full = (
+        _moment_matrix(functional, Q0_BASIS, "one"),
+        _moment_matrix(functional, Q1_BASIS, "x(1-x)"),
+        _moment_matrix(functional, Q2_BASIS, "y(1-y)"),
+    )
+    moments = tuple(
+        matrix[list(indices), :][:, list(indices)]
+        for matrix, indices in zip(full, REDUCED_FULL_INDICES)
+    )
+    constraints = [pairing == -1] + [matrix >> 0 for matrix in moments]
+    problem = cp.Problem(cp.Minimize(cp.sum_squares(functional)), constraints)
+    return problem, functional
