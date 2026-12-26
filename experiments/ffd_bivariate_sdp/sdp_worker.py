@@ -123,6 +123,8 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
                 "psd_reasons": exact.get("psd_reasons"),
                 "psd_failure_pivots": rationalized.get("psd_failure_pivots"),
                 "psd_failure_indices": rationalized.get("psd_failure_indices"),
+                "diagonal_regularization": rationalized.get("diagonal_regularization"),
+                "regularization_attempts": rationalized.get("regularization_attempts"),
                 "max_pivot_correction": rationalized.get("max_pivot_correction"),
             }
         else:
