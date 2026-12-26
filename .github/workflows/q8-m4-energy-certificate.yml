@@ -13,7 +13,7 @@ on:
 jobs:
   m4-certificate:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -35,11 +35,11 @@ jobs:
           restore-keys: |
             q8-m4-assembly-${{ github.ref_name }}-
       - name: Assemble full Q8 interval Chebyshev energy polynomial and slab Bernstein bound
-        timeout-minutes: 75
+        timeout-minutes: 85
         shell: bash
         run: |
           set -o pipefail
-          python -u experiments/ffd_sos_certificate/q8_energy_certificate.py --input q8-m4-frozen-field.json --output q8-m4-energy-certificate.json --max-depth 4 --target 0 --checkpoint q8-m4-assembly-checkpoint.json 2>&1 | tee q8-m4-certificate.log
+          python -u experiments/ffd_sos_certificate/q8_energy_certificate.py --input q8-m4-frozen-field.json --output q8-m4-energy-certificate.json --max-depth 5 --target 0 --checkpoint q8-m4-assembly-checkpoint.json 2>&1 | tee q8-m4-certificate.log
       - name: Save latest Q8 assembly checkpoint for the next run
         if: always() && hashFiles('q8-m4-assembly-checkpoint.json') != ''
         uses: actions/cache/save@v4
