@@ -1,0 +1,75 @@
+from fractions import Fraction as F
+
+from experiments.ffd_bivariate_sdp.exact_verifier import (
+    determinant_polynomial,
+    evaluation_functional,
+    folded_control_net,
+    identity_control_net,
+)
+from experiments.ffd_bivariate_sdp.rationalization import (
+    _independent_columns,
+    matching_matrix,
+    rationalize_dual_candidate,
+    rationalize_primal_candidate,
+)
+
+
+def test_matching_map_has_exact_rank_25():
+    matrix = matching_matrix()
+    assert len(matrix) == 25
+    assert len(matrix[0]) == 87
+    assert len(_independent_columns(matrix)) == 25
+
+
+def test_primal_rationalization_repairs_matching_residual_exactly():
+    polynomial = determinant_polynomial(identity_control_net())
+    q0 = [[0.0 for _ in range(9)] for _ in range(9)]
+    q1 = [[0.0 for _ in range(6)] for _ in range(6)]
+    q2 = [[0.0 for _ in range(6)] for _ in range(6)]
+    q0[0][0] = 0.999
+    result = rationalize_primal_candidate(
+        polynomial, (q0, q1, q2), denominator_bound=1000
+    )
+    assert result["verified"]
+    assert result["max_pivot_correction"] == F(1, 1000)
+    assert result["exact_verification"]["residual"] == (F(0),) * 25
+    assert result["gram_matrices"][0][0][0] == F(1)
+
+
+def test_primal_rationalization_rejects_exactly_indefinite_repair():
+    polynomial = determinant_polynomial(identity_control_net())
+    q0 = [[0.0 for _ in range(9)] for _ in range(9)]
+    q1 = [[0.0 for _ in range(6)] for _ in range(6)]
+    q2 = [[0.0 for _ in range(6)] for _ in range(6)]
+    q0[0][0] = 0.999
+    q0[1][1] = -0.25
+    result = rationalize_primal_candidate(
+        polynomial, (q0, q1, q2), denominator_bound=1000
+    )
+    assert not result["verified"]
+    assert result["reason"] == "exact_psd_or_identity_failed"
+
+
+def test_dual_rationalization_normalizes_then_verifies_exactly():
+    polynomial = determinant_polynomial(folded_control_net())
+    functional = tuple(
+        float(value)
+        for value in evaluation_functional(F(3, 4), F(1, 2), F(2))
+    )
+    result = rationalize_dual_candidate(
+        polynomial, functional, denominator_bound=1000
+    )
+    assert result["verified"]
+    assert result["exact_verification"]["pairing"] == F(-1)
+    assert result["functional"] == evaluation_functional(
+        F(3, 4), F(1, 2), F(2)
+    )
+
+
+def test_dual_rationalization_abstains_on_nonnegative_pairing():
+    polynomial = determinant_polynomial(folded_control_net())
+    functional = [0.0] * 25
+    functional[0] = 1.0
+    result = rationalize_dual_candidate(polynomial, functional)
+    assert not result["verified"]
+    assert result["reason"] == "dual_pairing_not_negative_after_rationalization"
