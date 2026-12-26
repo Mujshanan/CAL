@@ -2,7 +2,8 @@ import unittest
 from fractions import Fraction as F
 from reciprocal_majorant_verification import (
     I, reciprocal_polynomial, residual_coefficients, certify_nonnegative,
-    verify_majorant, sqrt_enclosure, power_to_bernstein_on_interval,
+    verify_majorant, reciprocal_tail_bound, sqrt_enclosure,
+    power_to_bernstein_on_interval,
 )
 
 
@@ -53,9 +54,27 @@ class ReciprocalVerificationTests(unittest.TestCase):
         self.assertEqual(failed["status"], "FAIL")
         self.assertEqual(failed["witness"], "0")
 
-    def test_taylor_majorant_has_whole_interval_bernstein_certificate(self):
-        result = verify_majorant("taylor", F(1,10), 4, max_depth=8)
-        self.assertEqual(result["positivity"]["status"], "PASS")
+    def test_analytic_tail_bounds(self):
+        theta, degree = F(1,10), 4
+        taylor = reciprocal_tail_bound("taylor", theta, degree)
+        exact_taylor = theta**(degree+1)/(1-theta)
+        self.assertLessEqual(taylor.lo, exact_taylor)
+        self.assertGreaterEqual(taylor.hi, exact_taylor)
+        cheb = reciprocal_tail_bound("chebyshev", theta, degree)
+        self.assertGreater(cheb.lo, 0)
+        self.assertLessEqual(cheb.lo, cheb.hi)
+        self.assertEqual(reciprocal_tail_bound("chebyshev", F(0), 12), I(0))
+
+    def test_taylor_and_chebyshev_whole_interval_certificates(self):
+        for method in ("taylor", "chebyshev"):
+            result = verify_majorant(method, F(1,10), 4, max_depth=12)
+            self.assertEqual(result["positivity"]["status"], "PASS", result)
+            self.assertGreaterEqual(
+                F(result["positivity"]["terminal_min_bernstein_lower"]), 0
+            )
+            self.assertGreaterEqual(
+                F(result["max_coefficient_interval_width"]), 0
+            )
 
     def test_small_theta_no_float_underflow_path(self):
         p = reciprocal_polynomial("chebyshev", F(1,10**12), 24)
@@ -77,6 +96,22 @@ class ReciprocalVerificationTests(unittest.TestCase):
                             enclosure.hi, 0,
                             (method, theta, degree, point, enclosure)
                         )
+
+    def test_adversarial_whole_interval_grid(self):
+        # These are actual whole-interval certificates, not point samples.
+        cases = (
+            (F(1,100), 2),
+            (F(1,10), 4),
+            (F(1,2), 4),
+            (F(9,10), 2),
+        )
+        for theta, degree in cases:
+            for method in ("taylor", "chebyshev"):
+                result = verify_majorant(method, theta, degree, max_depth=16)
+                self.assertEqual(
+                    result["positivity"]["status"], "PASS",
+                    (method, theta, degree, result["positivity"])
+                )
 
     def test_high_degree_chebyshev_coefficients_remain_defined(self):
         for theta in (F(1,10**12), F(1,10), F(9,10)):
