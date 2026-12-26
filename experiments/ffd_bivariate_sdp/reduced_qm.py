@@ -197,3 +197,24 @@ def rationalize_primal(polynomial: Polynomial, solver_grams,
         "psd_pivots": tuple(item["pivots"] for item in psd),
         "exact_verification": exact,
     }
+
+def reduced_dual_moment_matrices(functional):
+    from experiments.ffd_bivariate_sdp.exact_verifier import dual_moment_matrices
+    full = dual_moment_matrices(functional)
+    return tuple(
+        [[full[b][i][j] for j in indices] for i in indices]
+        for b, indices in enumerate(REDUCED_FULL_INDICES)
+    )
+
+
+def verify_reduced_dual(polynomial, functional):
+    if len(functional) != 25:
+        raise ValueError("dual functional must have 25 coordinates")
+    pairing = sum((Q(functional[k * 5 + ell]) * Q(polynomial.get((k, ell), 0))
+                   for k in range(5) for ell in range(5)), Q(0))
+    matrices = reduced_dual_moment_matrices(functional)
+    psd = tuple(exact_psd_ldlt(matrix) for matrix in matrices)
+    return {"verified": pairing == -1 and all(item["is_psd"] for item in psd),
+            "pairing": pairing,
+            "moment_psd": tuple(item["is_psd"] for item in psd),
+            "moment_matrices": tuple(tuple(tuple(row) for row in m) for m in matrices)}
