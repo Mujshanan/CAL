@@ -23,7 +23,8 @@ class I:
         if self.lo > self.hi:
             raise ValueError("reversed interval")
     def __add__(self, other):
-        o = as_i(other); return I(self.lo + o.lo, self.hi + o.hi)
+        o = as_i(other)
+        return I(self.lo + o.lo, self.hi + o.hi)
     __radd__ = __add__
     def __neg__(self):
         return I(-self.hi, -self.lo)
@@ -45,11 +46,16 @@ class I:
     def __rtruediv__(self, other):
         return as_i(other) / self
     def __pow__(self, n):
-        if n < 0: return (self ** (-n)).reciprocal()
-        out = I(1); base = self; k = n
+        if n < 0:
+            return (self ** (-n)).reciprocal()
+        out = I(1)
+        base = self
+        k = n
         while k:
-            if k & 1: out = out * base
-            base = base * base; k >>= 1
+            if k & 1:
+                out = out * base
+            base = base * base
+            k >>= 1
         return out
     def __eq__(self, other):
         o = as_i(other)
@@ -65,11 +71,13 @@ def as_i(x):
 def sqrt_enclosure(x, bits=160):
     """Rational enclosure of sqrt(x), using integer square root only."""
     x = Q(x)
-    if x < 0: raise ValueError("negative square root")
+    if x < 0:
+        raise ValueError("negative square root")
     scale = 1 << bits
     k = isqrt((x.numerator * scale * scale) // x.denominator)
     lo = F(k, scale)
-    if lo * lo == x: return I(lo)
+    if lo * lo == x:
+        return I(lo)
     return I(lo, F(k + 1, scale))
 
 
@@ -127,8 +135,10 @@ def chebyshev_power_coefficients(theta, degree):
 def reciprocal_tail_bound(method, theta, degree):
     """Return a rational interval enclosing the analytic truncation tail."""
     theta = Q(theta)
-    if not 0 <= theta < 1: raise ValueError("theta must lie in [0,1)")
-    if degree < 0: raise ValueError("degree must be nonnegative")
+    if not 0 <= theta < 1:
+        raise ValueError("theta must lie in [0,1)")
+    if degree < 0:
+        raise ValueError("degree must be nonnegative")
     if theta == 0:
         return I(0)
     if method == "taylor":
@@ -147,7 +157,8 @@ def reciprocal_polynomial(method, theta, degree):
     if degree < 0: raise ValueError("degree must be nonnegative")
     if method not in ("taylor", "chebyshev"):
         raise ValueError("method must be 'taylor' or 'chebyshev'")
-    if theta == 0: return [I(1)]
+    if theta == 0:
+        return [I(1)]
     if method == "taylor":
         p = [I((-1)**k) for k in range(degree+1)]
     else:
@@ -231,9 +242,9 @@ def certify_nonnegative(power, theta, max_depth=18, left_endpoint_zero=False):
             return {"status":"FAIL", "witness":str(mid), "upper":str(val.hi)}
         if depth >= max_depth:
             return {"status":"INCONCLUSIVE", "depth":depth}
-        l, r = split_bernstein(b)
-        stack.append((r, depth+1, mid, right))
-        stack.append((l, depth+1, left, mid))
+        left_coeffs, right_coeffs = split_bernstein(b)
+        stack.append((right_coeffs, depth+1, mid, right))
+        stack.append((left_coeffs, depth+1, left, mid))
     return {"status":"PASS", "subdivision_depth":max_seen,
             "terminal_min_bernstein_lower":str(terminal_min_lower),
             "terminal_bernstein_coefficient_count":terminal_coeff_count}
