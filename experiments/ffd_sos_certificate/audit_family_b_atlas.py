@@ -221,7 +221,7 @@ def _cell_geometry(model, zbox):
     """Bound geometry over a whole parameter rectangle, not just its corners.
 
     For camber+thick, each fixed-element/Gauss-point relative Jacobian has
-    A=[[1,0],[a(z),b(z)]], where a and b are affine in normalized parameters.
+    A=[[1,a(z)],[0,b(z)]], where a and b are affine in normalized parameters.
     Thus extrema of a and b on a rectangle occur at its vertices. Recover
     a,b at those vertices and use
       ||A^-1-I||_2 <= ||A^-1-I||_F
@@ -239,7 +239,7 @@ def _cell_geometry(model, zbox):
             if not np.isfinite(inv_b) or inv_b <= 0.0:
                 raise ArithmeticError(f"invalid inverse thickness at {key}: {inv_b}")
             b = 1.0 / inv_b
-            a = -float(M[1, 0]) * b
+            a = -float(M[0, 1]) * b
             point_data.setdefault(key, []).append((a, b))
 
     eta_upper = 0.0
