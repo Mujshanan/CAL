@@ -95,8 +95,8 @@ def control_net_to_map(
     for i in range(3):
         for j in range(3):
             tensor_basis = poly_mul(basis[i], {
-                (0, ell): coefficient
-                for (_, ell), coefficient in basis[j].items()
+                (0, power): coefficient
+                for (power, _), coefficient in basis[j].items()
             })
             for axis in (0, 1):
                 coords[axis] = poly_add(
