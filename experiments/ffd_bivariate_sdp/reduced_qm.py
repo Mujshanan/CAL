@@ -163,7 +163,6 @@ def rationalize_primal(polynomial: Polynomial, solver_grams,
             if target != 0:
                 return {"verified": False, "reason": "zero_row_rhs_inconsistent"}
         rhs.append(target - sum((matrix[row][j] * rounded[j] for j in free), Q(0)))
-    pivot_matrix = [[matrix[r][c] for c in pivots] for r in range(25)]
     # Drop the four structurally zero equations; the remaining 21 rows are square
     # after selecting independent pivot rows.
     pivot_rows = tuple(r for r in range(25) if any(matrix[r][c] for c in pivots))
