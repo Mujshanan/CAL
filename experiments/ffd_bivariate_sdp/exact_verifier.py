@@ -516,3 +516,81 @@ def run_exact_self_tests() -> dict[str, object]:
             "primal": primal_boundary,
         },
     }
+
+
+def _exact_nullspace(matrix: Matrix) -> tuple[tuple[Fraction, ...], ...]:
+    """Return a rational basis for the right kernel of a rectangular matrix."""
+    work = [[Q(value) for value in row] for row in matrix]
+    if not work:
+        return ()
+    ncols = len(work[0])
+    if any(len(row) != ncols for row in work):
+        raise ValueError("matrix rows must have equal length")
+    pivot_columns = []
+    pivot_row = 0
+    for col in range(ncols):
+        selected = next((r for r in range(pivot_row, len(work))
+                         if work[r][col] != 0), None)
+        if selected is None:
+            continue
+        work[pivot_row], work[selected] = work[selected], work[pivot_row]
+        pivot = work[pivot_row][col]
+        work[pivot_row] = [value / pivot for value in work[pivot_row]]
+        for row in range(len(work)):
+            if row == pivot_row:
+                continue
+            factor = work[row][col]
+            if factor:
+                work[row] = [
+                    a - factor * b
+                    for a, b in zip(work[row], work[pivot_row])
+                ]
+        pivot_columns.append(col)
+        pivot_row += 1
+        if pivot_row == len(work):
+            break
+    free_columns = [col for col in range(ncols) if col not in pivot_columns]
+    basis = []
+    for free in free_columns:
+        vector = [Q(0)] * ncols
+        vector[free] = Q(1)
+        for row, pivot_col in enumerate(pivot_columns):
+            vector[pivot_col] = -work[row][free]
+        basis.append(tuple(vector))
+    return tuple(basis)
+
+
+def verify_exposing_functional(
+    polynomial: Polynomial, functional: Sequence[Fraction]
+) -> dict[str, object]:
+    """Verify an exact facial-reduction witness for one primal RHS.
+
+    Pairing zero and PSD of all three full moment matrices imply that every
+    feasible Gram matrix has range contained in the corresponding moment
+    matrix kernel. The returned rational kernel bases are therefore safe
+    sample-specific reduced-face coordinates.
+    """
+    if len(functional) != 25:
+        raise ValueError("exposing functional must have exactly 25 coordinates")
+    values = tuple(Q(value) for value in functional)
+    pairing = sum(
+        (Q(coefficient) * _moment(values, i, j)
+         for (i, j), coefficient in polynomial.items()),
+        Q(0),
+    )
+    moments = dual_moment_matrices(values)
+    psd = tuple(exact_psd_ldlt(matrix) for matrix in moments)
+    kernels = tuple(_exact_nullspace(matrix) for matrix in moments)
+    verified = pairing == 0 and all(item["is_psd"] for item in psd)
+    return {
+        "verified": verified,
+        "pairing": pairing,
+        "moment_psd": tuple(item["is_psd"] for item in psd),
+        "moment_ranks": tuple(len(matrix) - len(kernel)
+                              for matrix, kernel in zip(moments, kernels)),
+        "moment_matrices": tuple(tuple(tuple(row) for row in matrix)
+                                 for matrix in moments),
+        "kernel_bases": kernels,
+        "reason": "verified_exposing_functional" if verified
+                  else "pairing_or_moment_psd_failed",
+    }
