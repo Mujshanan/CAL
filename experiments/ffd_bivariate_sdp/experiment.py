@@ -110,8 +110,6 @@ def _decision(bernstein, primal, dual):
         return "SEP_SOS_OVER_BERNSTEIN", None
     if primal_verified and bernstein["all_nonnegative"]:
         return "NO_SEPARATION_FOUND", None
-    if dual_verified and bernstein["any_negative"]:
-        return "NO_SEPARATION_FOUND", None
     return "INCONCLUSIVE", "no applicable verified separation rule"
 
 
