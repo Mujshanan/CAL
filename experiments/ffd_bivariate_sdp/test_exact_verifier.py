@@ -1,7 +1,5 @@
 from fractions import Fraction as F
 
-import pytest
-
 from experiments.ffd_bivariate_sdp.exact_verifier import (
     Q0_BASIS,
     Q1_BASIS,
