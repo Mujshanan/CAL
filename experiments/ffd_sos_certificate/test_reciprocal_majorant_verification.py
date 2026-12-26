@@ -1,9 +1,17 @@
 import unittest
 from fractions import Fraction as F
 from reciprocal_majorant_verification import (
-    reciprocal_polynomial, residual_coefficients, verify_majorant,
+    I, reciprocal_polynomial, residual_coefficients,
     sqrt_enclosure, power_to_bernstein_on_interval,
 )
+
+
+def horner_interval(coefficients, x):
+    value = I(0)
+    for coefficient in reversed(coefficients):
+        value = value * I(x) + coefficient
+    return value
+
 
 class ReciprocalVerificationTests(unittest.TestCase):
     def test_sqrt_enclosure_is_outward(self):
@@ -14,8 +22,8 @@ class ReciprocalVerificationTests(unittest.TestCase):
 
     def test_exact_zero_case(self):
         for method in ("taylor", "chebyshev"):
-            self.assertEqual(reciprocal_polynomial(method, F(0), 24)[0].lo, 1)
-            self.assertEqual(reciprocal_polynomial(method, F(0), 24)[0].hi, 1)
+            p = reciprocal_polynomial(method, F(0), 24)
+            self.assertEqual(p, [I(1)])
 
     def test_taylor_coefficients_are_enclosed(self):
         p = reciprocal_polynomial("taylor", F(1,10), 4)
@@ -25,12 +33,15 @@ class ReciprocalVerificationTests(unittest.TestCase):
             self.assertGreaterEqual(got.hi, want)
 
     def test_invalid_inputs(self):
-        with self.assertRaises(ValueError): reciprocal_polynomial("taylor", F(1), 4)
-        with self.assertRaises(ValueError): reciprocal_polynomial("bad", F(1,2), 4)
-        with self.assertRaises(ValueError): reciprocal_polynomial("taylor", F(1,2), -1)
+        with self.assertRaises(ValueError):
+            reciprocal_polynomial("taylor", F(1), 4)
+        with self.assertRaises(ValueError):
+            reciprocal_polynomial("bad", F(1,2), 4)
+        with self.assertRaises(ValueError):
+            reciprocal_polynomial("taylor", F(1,2), -1)
 
     def test_bernstein_constant_positive(self):
-        b = power_to_bernstein_on_interval([__import__("reciprocal_majorant_verification").I(2)], F(1,2))
+        b = power_to_bernstein_on_interval([I(2)], F(1,2))
         self.assertEqual(len(b), 1)
         self.assertEqual(b[0].lo, 2)
 
@@ -38,6 +49,30 @@ class ReciprocalVerificationTests(unittest.TestCase):
         p = reciprocal_polynomial("chebyshev", F(1,10**12), 24)
         self.assertEqual(len(p), 25)
         self.assertTrue(all(x.lo <= x.hi for x in p))
+
+    def test_both_methods_have_no_negative_rational_witnesses(self):
+        # Pointwise adversarial checks supplement (but do not replace) the
+        # whole-interval Bernstein proof.
+        for theta in (F(1,100), F(1,10), F(1,2), F(9,10)):
+            points = (-theta, -theta/2, F(0), theta/2, theta)
+            for method in ("taylor", "chebyshev"):
+                for degree in (2, 4, 8, 16):
+                    p = reciprocal_polynomial(method, theta, degree)
+                    residual = residual_coefficients(p)
+                    for point in points:
+                        enclosure = horner_interval(residual, point)
+                        self.assertGreaterEqual(
+                            enclosure.hi, 0,
+                            (method, theta, degree, point, enclosure)
+                        )
+
+    def test_high_degree_chebyshev_coefficients_remain_defined(self):
+        for theta in (F(1,10**12), F(1,10), F(9,10)):
+            for degree in (32, 48, 64):
+                p = reciprocal_polynomial("chebyshev", theta, degree)
+                self.assertEqual(len(p), degree+1)
+                self.assertTrue(all(c.lo <= c.hi for c in p))
+
 
 if __name__ == "__main__":
     unittest.main()
