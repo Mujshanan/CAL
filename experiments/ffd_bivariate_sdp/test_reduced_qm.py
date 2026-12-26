@@ -36,7 +36,7 @@ def test_reduced_map_shape_order_rank_and_zero_rows():
     assert any(matrix[8])  # flat index 8 is (1,3), i.e. x*y^3
     assert not any(matrix[18])  # flat index 18 is the forced (3,3) zero
     assert any(matrix[5 * 4 + 0]) and any(matrix[5 * 0 + 4])
-    assert sum(bool(row) for row in matrix[:16]) == 15
+    assert sum(bool(matrix[5 * k + ell]) for k in range(4) for ell in range(4)) == 15
     assert set(v for row in matrix for v in row) <= {-2, -1, 0, 1, 2}
 
 
