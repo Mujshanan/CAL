@@ -291,6 +291,7 @@ def verify_primal_certificate(
         and all(value == 0 for value in residual),
         "gram_psd": tuple(item["is_psd"] for item in psd),
         "psd_pivots": tuple(item["pivots"] for item in psd),
+        "psd_reasons": tuple(item["reason"] for item in psd),
         "residual": residual,
         "residual_is_zero": all(value == 0 for value in residual),
     }
@@ -362,6 +363,7 @@ def verify_dual_certificate(
         "normalization_is_minus_one": pairing == -1,
         "moment_psd": tuple(item["is_psd"] for item in psd),
         "psd_pivots": tuple(item["pivots"] for item in psd),
+        "psd_reasons": tuple(item["reason"] for item in psd),
         "moment_matrices": tuple(tuple(tuple(row) for row in m) for m in matrices),
     }
 
