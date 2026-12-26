@@ -173,3 +173,50 @@ def test_slab_subdivision_checkpoint_rejects_changed_problem(tmp_path):
             F(0), F(1), target=F(0), max_depth=1,
             checkpoint_path=checkpoint,
         )
+
+
+def test_upper_subdivision_rejects_noninteger_depth_and_caps_work():
+    p = {(2,): F(1), (1,): F(-1, 2), (0,): F(1, 16)}
+    with pytest.raises(ValueError, match="max_depth"):
+        subdivided_bernstein_upper_bound(
+            p, ((F(0), F(1)),), target=F(0), max_depth=F(5, 2)
+        )
+    with pytest.raises(TimeoutError, match="max_nodes"):
+        subdivided_bernstein_upper_bound(
+            p, ((F(0), F(1)),), target=F(0), max_depth=8, max_nodes=1
+        )
+
+
+def test_lower_subdivision_rejects_noninteger_depth_and_caps_work():
+    p = {(2,): F(1), (1,): F(-1, 2), (0,): F(1, 16)}
+    with pytest.raises(ValueError, match="max_depth"):
+        subdivided_bernstein_bound(
+            p, ((F(0), F(1)),), target=F(0), max_depth=F(3, 2)
+        )
+    with pytest.raises(TimeoutError, match="max_nodes"):
+        subdivided_bernstein_bound(
+            p, ((F(0), F(1)),), target=F(0), max_depth=8, max_nodes=1
+        )
+
+
+def test_slab_subdivision_rejects_corrupt_checkpoint_depth(tmp_path):
+    import json
+    from bernstein_bounds import subdivided_bernstein_slab_bound
+
+    checkpoint = tmp_path / "bad-frontier.json"
+    args = ({(2,): F(1), (1,): F(-1, 2), (0,): F(1, 16)},
+            ((F(0), F(1)),), (F(1),), F(0), F(1))
+    with pytest.raises(TimeoutError, match="max_nodes"):
+        subdivided_bernstein_slab_bound(
+            *args, target=F(1, 16), max_depth=2,
+            checkpoint_path=checkpoint, max_nodes=1,
+        )
+    saved = json.loads(checkpoint.read_text())
+    assert saved["frontier"]
+    saved["frontier"][0]["depth"] = 3
+    checkpoint.write_text(json.dumps(saved))
+    with pytest.raises(ValueError, match="invalid frontier depth"):
+        subdivided_bernstein_slab_bound(
+            *args, target=F(1, 16), max_depth=2,
+            checkpoint_path=checkpoint,
+        )

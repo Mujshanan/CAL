@@ -103,20 +103,28 @@ def _bisect(box):
 
 
 def subdivided_bernstein_bound(poly, box, target=Fraction(0), max_depth=8,
-                               coefficient_error=Fraction(0)):
+                               coefficient_error=Fraction(0), max_nodes=100000):
     """Return a valid global lower bound and whether all leaves meet target."""
     target = q(target)
-    if not isinstance(max_depth, int) or max_depth < 0:
-        raise ValueError("max_depth must be a nonnegative integer")
+    if type(max_depth) is not int or not 0 <= max_depth <= 128:
+        raise ValueError("max_depth must be an integer in [0, 128]")
+    if type(max_nodes) is not int or max_nodes < 1:
+        raise ValueError("max_nodes must be a positive integer")
     leaves = []
+    visited = 0
 
     def visit(cell, depth):
+        nonlocal visited
+        visited += 1
+        if visited > max_nodes:
+            raise TimeoutError("Bernstein lower-bound subdivision exceeded max_nodes")
         lower = bernstein_lower_bound(poly, cell, coefficient_error)
         if lower >= target or depth == max_depth:
             leaves.append(LeafCertificate(cell, lower, depth))
         else:
             left, right = _bisect(cell)
-            visit(left, depth+1); visit(right, depth+1)
+            visit(left, depth+1)
+            visit(right, depth+1)
 
     visit(tuple((q(a), q(b)) for a, b in box), 0)
     lower = min(leaf.lower_bound for leaf in leaves)
@@ -176,19 +184,21 @@ class UpperSubdivisionResult:
 
 
 def subdivided_bernstein_upper_bound(poly, box, target, max_depth=8,
-                                     coefficient_error=Fraction(0)):
-    """Certify a global polynomial upper bound by adaptive box subdivision.
-
-    The result is certified iff every terminal leaf has Bernstein upper bound
-    at most target. The maximum leaf bound is always a valid global upper
-    bound, including when the depth limit is reached.
-    """
+                                     coefficient_error=Fraction(0), max_nodes=100000):
+    """Certify a global polynomial upper bound by adaptive box subdivision."""
     target = q(target)
-    if max_depth < 0:
-        raise ValueError("max_depth must be nonnegative")
+    if type(max_depth) is not int or not 0 <= max_depth <= 128:
+        raise ValueError("max_depth must be an integer in [0, 128]")
+    if type(max_nodes) is not int or max_nodes < 1:
+        raise ValueError("max_nodes must be a positive integer")
     leaves = []
+    visited = 0
 
     def visit(cell, depth):
+        nonlocal visited
+        visited += 1
+        if visited > max_nodes:
+            raise TimeoutError("Bernstein upper-bound subdivision exceeded max_nodes")
         upper = bernstein_upper_bound(poly, cell, coefficient_error)
         if upper <= target or depth == max_depth:
             leaves.append(UpperLeafCertificate(cell, upper, depth))
@@ -226,18 +236,23 @@ def _affine_range(coefficients, box, constant=Fraction(0)):
 def subdivided_bernstein_slab_bound(
         poly, box, coefficients, slab_lower, slab_upper,
         target=Fraction(0), max_depth=8,
-        coefficient_error=Fraction(0), checkpoint_path=None):
+        coefficient_error=Fraction(0), checkpoint_path=None,
+        max_nodes=100000):
     """Bound p below on an affine-slab intersection, with resumable frontier.
 
-    A retained rectangular Bernstein bound is valid on its slab intersection.
-    Checkpoints persist the exact pending subdivision frontier and completed
-    leaves, keyed by every mathematical input; resuming cannot mix problems.
+    Checkpoint depths and boxes are validated before resuming. A hard node cap
+    bounds runtime; on exhaustion the remaining frontier is checkpointed and
+    TimeoutError is raised rather than silently returning a partial proof.
     """
     import hashlib
     import json
     from pathlib import Path
 
     normalized = tuple((q(a), q(b)) for a, b in box)
+    if type(max_depth) is not int or not 0 <= max_depth <= 128:
+        raise ValueError("max_depth must be an integer in [0, 128]")
+    if type(max_nodes) is not int or max_nodes < 1:
+        raise ValueError("max_nodes must be a positive integer")
     coeff = tuple(q(c) for c in coefficients)
     lower, upper, target = q(slab_lower), q(slab_upper), q(target)
     error = q(coefficient_error)
@@ -245,18 +260,20 @@ def subdivided_bernstein_slab_bound(
         raise ValueError("one affine coefficient is required per box axis")
     if any(a >= b for a, b in normalized):
         raise ValueError("box must have positive-width intervals")
-    if lower > upper or error < 0 or not isinstance(max_depth, int) or max_depth < 0:
-        raise ValueError("invalid slab, error, or subdivision depth")
+    if lower > upper or error < 0:
+        raise ValueError("invalid slab or coefficient error")
     p = _poly(poly, len(normalized))
+
     def frac(v):
         return str(q(v))
+
     config = {
         "poly": [[list(a), frac(c)] for a, c in sorted(p.items())],
         "box": [[frac(a), frac(b)] for a, b in normalized],
         "coefficients": [frac(c) for c in coeff],
         "slab": [frac(lower), frac(upper)], "target": frac(target),
         "max_depth": max_depth, "coefficient_error": frac(error),
-        "algorithm_version": 2,
+        "algorithm_version": 3,
     }
     fingerprint = hashlib.sha256(json.dumps(
         config, sort_keys=True, separators=(",", ":")
@@ -264,6 +281,7 @@ def subdivided_bernstein_slab_bound(
 
     def pack_cell(cell):
         return [[frac(a), frac(b)] for a, b in cell]
+
     def unpack_cell(cell):
         return tuple((q(a), q(b)) for a, b in cell)
 
@@ -274,11 +292,35 @@ def subdivided_bernstein_slab_bound(
         saved = json.loads(Path(checkpoint_path).read_text())
         if saved.get("fingerprint") != fingerprint:
             raise ValueError("Bernstein checkpoint does not match this exact problem")
-        frontier = [(unpack_cell(x["box"]), int(x["depth"]))
-                    for x in saved["frontier"]]
-        leaves = [LeafCertificate(unpack_cell(x["box"]), q(x["lower_bound"]),
-                                  int(x["depth"])) for x in saved["leaves"]]
+        if not isinstance(saved.get("frontier"), list) or not isinstance(saved.get("leaves"), list):
+            raise ValueError("Bernstein checkpoint has invalid frontier or leaves")
+        frontier = []
+        for item in saved["frontier"]:
+            depth = item.get("depth")
+            cell = unpack_cell(item["box"])
+            if type(depth) is not int or not 0 <= depth <= max_depth:
+                raise ValueError("Bernstein checkpoint contains an invalid frontier depth")
+            if len(cell) != len(normalized) or any(
+                a < lo or b > hi or a >= b
+                for (a, b), (lo, hi) in zip(cell, normalized)
+            ):
+                raise ValueError("Bernstein checkpoint contains a cell outside the registered box")
+            frontier.append((cell, depth))
+        leaves = []
+        for item in saved["leaves"]:
+            depth = item.get("depth")
+            cell = unpack_cell(item["box"])
+            if type(depth) is not int or not 0 <= depth <= max_depth:
+                raise ValueError("Bernstein checkpoint contains an invalid leaf depth")
+            if len(cell) != len(normalized) or any(
+                a < lo or b > hi or a >= b
+                for (a, b), (lo, hi) in zip(cell, normalized)
+            ):
+                raise ValueError("Bernstein checkpoint contains a leaf outside the registered box")
+            leaves.append(LeafCertificate(cell, q(item["lower_bound"]), depth))
         pruned = int(saved["pruned_boxes"])
+        if pruned < 0:
+            raise ValueError("Bernstein checkpoint has a negative pruned-box count")
     def save():
         if not checkpoint_path:
             return
@@ -296,8 +338,10 @@ def subdivided_bernstein_slab_bound(
         temporary.write_text(json.dumps(payload, sort_keys=True) + "\n")
         temporary.replace(target_path)
 
-    while frontier:
+    visited = 0
+    while frontier and visited < max_nodes:
         cell, depth = frontier.pop()
+        visited += 1
         affine_min, affine_max = _affine_range(coeff, cell)
         if affine_max < lower or affine_min > upper:
             pruned += 1
@@ -310,6 +354,12 @@ def subdivided_bernstein_slab_bound(
                 frontier.append((right, depth + 1))
                 frontier.append((left, depth + 1))
         save()
+    if frontier:
+        save()
+        raise TimeoutError(
+            f"Bernstein slab subdivision exceeded max_nodes={max_nodes}; "
+            "checkpoint preserves the remaining frontier"
+        )
     if not leaves:
         raise ValueError("the supplied box has empty intersection with the slab")
     result_lower = min(leaf.lower_bound for leaf in leaves)
