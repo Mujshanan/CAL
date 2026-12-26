@@ -51,7 +51,7 @@ def run_full_margin_experiment(output: Path, sample_limit: int | None = None):
         "results": rows,
     }
     (output / "full_cone_margin_summary.json").write_text(
-        json.dumps(summary, indent=2, sort_keys=True) + "\\n",
+        json.dumps(summary, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
     return summary
