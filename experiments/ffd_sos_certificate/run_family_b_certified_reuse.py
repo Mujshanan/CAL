@@ -170,6 +170,17 @@ def run(args):
         mesh_record["eta_by_cell"] = {
             k: v.get("eta") for k,v in mesh_record["cells"].items()
         }
+        def relative_width(interval):
+            if interval is None:
+                return None
+            lo,hi=map(float,interval)
+            return (hi-lo)/max(abs(0.5*(hi+lo)),1e-300)
+        mesh_record["relative_interval_width_by_cell"] = {
+            k: {
+                "compliance": relative_width(v.get("compliance_interval")),
+                "displacement": relative_width(v.get("displacement_interval")),
+            } for k,v in mesh_record["cells"].items()
+        }
         has_timeout = any(
             c.get("status") == "ABSTAIN_TIMEOUT"
             for c in mesh_record["cells"].values()
@@ -289,10 +300,18 @@ def run(args):
         len(x["cells"])==16 and x["status"]!="PARTIAL_TIMEOUT"
         for x in report["meshes"].values()
     ) else "PARTIAL"
+    mesh_stability_complete = all(
+        report["meshes"][m].get("certified_cell_count",0)==16
+        for m in report["meshes"]
+    )
+    report["main_run"]["main_mesh_acceptance"] = accepted
+    report["main_run"]["mesh_stability_complete"] = mesh_stability_complete
+    report["main_run"]["ground_truth_level"] = "floating-point FEM scoring only"
     report["disposition"] = (
-        "CLAIM_SUPPORTED_FOR_DECLARED_FAMILY_AND_CLAUSES"
-        if accepted else
-        "CLAIM_NOT_SUPPORTED_BY_THIS_RUN"
+        "CLAIM_SUPPORTED_ON_MAIN_MESH_WITH_MESH_STABILITY_COMPLETE"
+        if accepted and mesh_stability_complete else
+        ("MAIN_MESH_CLAIM_SUPPORTED_BUT_MESH_STABILITY_INCOMPLETE"
+         if accepted else "CLAIM_NOT_SUPPORTED_BY_THIS_RUN")
     )
     write_json(output,report)
     return report

@@ -211,6 +211,7 @@ def certify_family_b_cell(model, cell_box, dps=60, inverse_digits=14,
           "cell_box":[[str(a),str(b)] for a,b in box],
           "jacobian_lower":str(jaclo),
           "reference_jacobian_lower":str(jacreflo),
+          "reference_jacobian_lower_by_quadrature":[str(x) for x in jacref],
           "jacobian_quadrature_checks":4*model.NX*C.NY,
           "jacobian_lower_by_quadrature":[str(x) for x in jacbox],
           "free_dofs":n,
@@ -218,6 +219,8 @@ def certify_family_b_cell(model, cell_box, dps=60, inverse_digits=14,
           "inverse_residual_operator_norm_upper":str(rnorm),
           "delta_stiffness_operator_norm_upper":str(dnorm),
           "uniformity_source":"outward interval Q4 element assembly over full parameter cell",
+          "reference_spd_argument":"positive-definite material Gram form; positive Gauss Jacobians; full-integration Q4 element kernel consists only of rigid modes; connected mesh and full left clamp eliminate rigid modes",
+          "operator_inequality":"||K0^-1/2 DeltaK K0^-1/2||2 <= ||K0^-1||2 ||DeltaK||2",
         }
         if rnorm>=1:
             return base|{"status":"ABSTAIN_REFERENCE_INVERSE_RESIDUAL"}
