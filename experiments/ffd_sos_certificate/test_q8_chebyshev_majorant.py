@@ -59,3 +59,30 @@ def test_affine_theta_uses_exact_feasible_slab_vertices():
         raise AssertionError("unclipped cube bound should fail")
     theta = affine_theta_bound(t, slab=((F(1), F(1)), F(-1, 2), F(1, 2)))
     assert theta == F(3, 10)
+
+def test_all_90_exact_q8_points_crosscheck_and_certify():
+    from q8_reciprocal_integration import run_q8_reciprocal_integration
+
+    report = run_q8_reciprocal_integration(
+        m=4, amplitude="0.1", nx=5, ny=2, degree=4, max_depth=16
+    )
+    assert report["gauss_points"] == 90
+    assert report["unique_exact_determinant_profiles"] == 15
+    assert report["q8_scalar_coefficient_crosschecks"] == 90
+    assert report["all_positive_certificates_pass"]
+    for method in ("taylor", "chebyshev"):
+        assert report["positivity_counts"][method] == {
+            "PASS": 90, "FAIL": 0, "INCONCLUSIVE": 0
+        }
+
+
+def test_q8_zero_variation_majorant_requires_explicit_dimension():
+    import pytest
+
+    with pytest.raises(ValueError):
+        chebyshev_reciprocal_interval_polynomial({}, F(0), order=5)
+    polynomial, tail = chebyshev_reciprocal_interval_polynomial(
+        {}, F(0), order=5, dimension=3
+    )
+    assert polynomial == {(0, 0, 0): (F(1), F(1))}
+    assert tail == 0
