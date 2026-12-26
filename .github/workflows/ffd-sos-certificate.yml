@@ -35,7 +35,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install -r experiments/ffd_sos_certificate/requirements.txt pytest
-      - run: python experiments/ffd_sos_certificate/audit_family_b_atlas.py --meshes 8x2 --box 1.5 0.3 --sample-n 9 --json /tmp/family_b_atlas_smoke.json
+      - run: python experiments/ffd_sos_certificate/audit_family_b_atlas.py --meshes 40x2 80x2 160x2 --box 1.5 0.3 --sample-n 9 --json experiments/ffd_sos_certificate/results/family_b_atlas.json --csv experiments/ffd_sos_certificate/results/family_b_atlas.csv
       - run: python -m pytest -q experiments/ffd_sos_certificate/test_ffd_sos.py experiments/ffd_sos_certificate/test_family_b.py experiments/ffd_sos_certificate/test_exact_sos.py experiments/ffd_sos_certificate/test_tapered_beam_scaling.py experiments/ffd_sos_certificate/test_tapered_beam_fe.py experiments/ffd_sos_certificate/test_bernstein_bounds.py experiments/ffd_sos_certificate/test_tapered_beam_trial_bound.py experiments/ffd_sos_certificate/test_q8_volume_cubic.py experiments/ffd_sos_certificate/test_q8_exact_quadrature.py experiments/ffd_sos_certificate/test_q8_energy_polynomial.py experiments/ffd_sos_certificate/test_q8_chebyshev_majorant.py experiments/ffd_sos_certificate/test_q8_energy_certificate.py
       - run: python experiments/ffd_sos_certificate/q8_volume_cubic.py --parameters 4 --ny 2 --amplitude 0.30 --mesh-refinement-only
       - run: python experiments/ffd_sos_certificate/tapered_beam_scaling.py --meshes 16 32 64 128 --parameters 4 6 8
@@ -59,6 +59,11 @@ jobs:
       - run: python experiments/ffd_sos_certificate/family_b.py --family camber+thick --meshes 8x2 --box 1.5 0.3 --order 3 --vector-method sobol --m-values 3 --sobol-power 9 --validation-power 7 --seed 20261225 --grid-n 41
       - run: python experiments/ffd_sos_certificate/family_b.py --family camber+thick --meshes 32x2 --box 1.5 0.3 --order 3 --degree 1 --grid-n 41
       - run: python experiments/ffd_sos_certificate/family_b.py --family camber+thick --meshes 8x2 --box 1.5 0.3 --order 3 --vector-method sobol --m-values 3 --sobol-power 8 --validation-power 7 --seed 20261225 --sobol-center 0 1 --sobol-scale 0.35 --grid-n 41
+      - uses: actions/upload-artifact@v4
+        with:
+          name: family-b-atlas-audit
+          path: experiments/ffd_sos_certificate/results/family_b_atlas.*
+          if-no-files-found: error
       - run: python experiments/ffd_sos_certificate/family_b.py --family camber+thick --meshes 4x2 --box 1.5 0.3 --grid-n 41 --skip-sos --interval-upper
       - run: python experiments/ffd_sos_certificate/family_b.py --family camber+thick --meshes 8x2 --box 1.5 0.3 --grid-n 41 --skip-sos --interval-upper
       - run: python experiments/ffd_sos_certificate/family_b.py --family camber+thick --meshes 16x2 --box 1.5 0.3 --grid-n 41 --skip-sos --interval-upper
