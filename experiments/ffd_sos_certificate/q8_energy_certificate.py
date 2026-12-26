@@ -251,16 +251,20 @@ def _sqrt_upper_rational(value, scale=10**12):
     return F(root, scale)
 
 
-def q8_stiffness_interval_at_zero(model, decimal_places=24):
-    """Assemble the free Q8 stiffness enclosure at the feasible zero design."""
+def q8_stiffness_interval(model, controls, decimal_places=24):
+    """Assemble a free Q8 stiffness enclosure at exact feasible controls."""
     nfree = len(model.free)
     free_index = {int(dof): i for i, dof in enumerate(model.free)}
     matrix = [[(F(0), F(0)) for _ in range(nfree)] for _ in range(nfree)]
-    zero_controls = tuple(F(0) for _ in range(model.m))
+    controls = tuple(F(value) for value in controls)
+    if len(controls) != model.m or any(not -1 <= value <= 1 for value in controls):
+        raise ValueError("controls must satisfy the original physical box")
+    if sum((c*z for c, z in zip(model.volume_coefficients, controls)), F(0)) != 0:
+        raise ValueError("controls must satisfy the exact volume equality")
     for element_index, nodes in enumerate(model.elements):
         ex, ey = divmod(element_index, model.ny)
         local = exact_element_stiffness(
-            model.nx, model.ny, model.m, F(str(model.amplitude)), zero_controls, ex, ey
+            model.nx, model.ny, model.m, F(str(model.amplitude)), controls, ex, ey
         )
         enclosed = [[enclose_q15(value, decimal_places) for value in row]
                     for row in local]
@@ -279,13 +283,13 @@ def q8_stiffness_interval_at_zero(model, decimal_places=24):
     return matrix
 
 
-def certified_q8_compliance_upper_at_zero(model, trial,
-                                            decimal_places=24,
-                                            inverse_decimals=12):
-    """Certify C(0) with exact Q8 stiffness intervals and a rational inverse."""
+def certified_q8_compliance_upper(model, trial, controls,
+                                    decimal_places=24,
+                                    inverse_decimals=12):
+    """Certify compliance at exact feasible controls using interval stiffness."""
     import numpy as np
 
-    K = q8_stiffness_interval_at_zero(model, decimal_places)
+    K = q8_stiffness_interval(model, controls, decimal_places)
     n = len(K)
     midpoint = [[(K[i][j][0]+K[i][j][1])/2 for j in range(n)]
                 for i in range(n)]
@@ -364,14 +368,31 @@ def certified_q8_compliance_upper_at_zero(model, trial,
     }
 
 
+def trial_field_at_coordinates(exponents, coefficients, y):
+    """Evaluate a rational polynomial trial vector exactly at rational y."""
+    point = tuple(F(value) for value in y)
+    if not exponents or len(exponents) != len(coefficients):
+        raise ValueError("invalid trial-field dimensions")
+    if any(len(alpha) != len(point) for alpha in exponents):
+        raise ValueError("trial-field point dimension mismatch")
+    nfree = len(coefficients[0])
+    if any(len(row) != nfree for row in coefficients):
+        raise ValueError("inconsistent trial-field coefficient rows")
+    result = []
+    for j in range(nfree):
+        value = F(0)
+        for alpha, row in zip(exponents, coefficients):
+            monomial = F(1)
+            for coordinate, power in zip(point, alpha):
+                monomial *= coordinate**power
+            value += F(row[j])*monomial
+        result.append(value)
+    return tuple(result)
+
+
 def trial_field_at_zero(exponents, coefficients, dimension):
-    """Evaluate the rational polynomial trial vector at y=0."""
-    zero = (0,)*dimension
-    try:
-        index = tuple(tuple(alpha) for alpha in exponents).index(zero)
-    except ValueError:
-        return tuple(F(0) for _ in coefficients[0])
-    return tuple(F(value) for value in coefficients[index])
+    """Backward-compatible exact evaluation of the trial field at y=0."""
+    return trial_field_at_coordinates(exponents, coefficients, (F(0),)*dimension)
 
 
 def _fraction_strings(values):
@@ -429,9 +450,15 @@ def main():
     bound = certify_q8_slab_lower_bound(
         built, target=F(args.target), max_depth=args.max_depth
     )
-    trial_zero = trial_field_at_zero(exponents, coefficients, 3)
-    upper = certified_q8_compliance_upper_at_zero(
-        built["model"], trial_zero, decimal_places=24, inverse_decimals=12
+    trial_y = tuple(F(value) for value in exchange["polished_incumbent_y_decimal_rational"])
+    trial_z = built["model"].independent_coordinates(trial_y)
+    if (not built["model"].feasible(trial_y)
+            or any(not -1 <= value <= 1 for value in trial_z)):
+        raise ValueError("rationalized incumbent is outside the exact feasible domain")
+    trial_at_incumbent = trial_field_at_coordinates(exponents, coefficients, trial_y)
+    upper = certified_q8_compliance_upper(
+        built["model"], trial_at_incumbent, trial_z,
+        decimal_places=24, inverse_decimals=12
     )
     if bound["lower_bound"] > upper["compliance_upper"]:
         raise ArithmeticError("Q8 global lower bound exceeds certified feasible upper bound")
@@ -473,7 +500,9 @@ def main():
         "bernstein_max_depth_reached": bound["max_depth"],
         "lower_bound_certified": bound["certified"],
         "upper_bound_certified": True,
-        "upper_bound_at_zero": str(upper["compliance_upper"]),
+        "upper_bound_at_incumbent": str(upper["compliance_upper"]),
+        "upper_bound_design_y": _fraction_strings(trial_y),
+        "upper_bound_design_z": _fraction_strings(trial_z),
         "upper_bound_inverse_residual_norm": str(upper["inverse_residual_norm_upper"]),
         "upper_bound_inverse_norm": str(upper["inverse_norm_upper"]),
         "upper_bound_residual_norm_sq": str(upper["residual_norm_sq_upper"]),
@@ -486,7 +515,7 @@ def main():
         "limitations": [
             "this is a lower bound from one fixed rationalized cubic trial field",
             "the floating-point comparison artifact is used only to select and freeze rational trial coefficients",
-            "the feasible upper bound is evaluated at y=0 and may be loose",
+            "the feasible upper bound is evaluated at the rationalized polished incumbent", 
             "the lower bound still uses one fixed rationalized cubic trial field",
             "the four-factor slack decomposition is not yet available",
         ],
