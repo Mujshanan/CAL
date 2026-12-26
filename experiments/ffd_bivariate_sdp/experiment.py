@@ -22,7 +22,7 @@ from experiments.sdp_common.backend import backend_versions
 
 SPEC_VERSION = "ffd-b-2x2-sdp-v2"
 CONE_TAG = "qm"
-DENOMINATOR_BOUND = 1_000_000
+DENOMINATOR_BOUND = 1_000_000_000_000
 HARD_CAP_SEC = 5.0
 STAGED_TIMEOUTS_SEC = (0.25, 1.0, 5.0)
 
