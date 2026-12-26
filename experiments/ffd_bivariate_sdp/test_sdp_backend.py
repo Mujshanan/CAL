@@ -5,7 +5,6 @@ from experiments.ffd_bivariate_sdp.exact_verifier import (
     folded_control_net,
     identity_control_net,
     verify_dual_certificate,
-    verify_primal_certificate,
 )
 from experiments.ffd_bivariate_sdp.sdp_models import (
     build_dual_problem,
