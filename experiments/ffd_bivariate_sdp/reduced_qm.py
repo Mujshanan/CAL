@@ -147,7 +147,12 @@ def check_structure():
 
 def rationalize_primal(polynomial: Polynomial, solver_grams,
                        denominator_bound: int = 10**12):
-    """Pin nine free coordinates, solve 21 pivot coordinates exactly over Q."""
+    """Pin rational free coordinates and solve the 21 pivot coordinates over Q.
+
+    If rounding puts a candidate just outside the PSD cone, a recorded exact
+    rational lift is applied only to free diagonal coordinates before the
+    pivot system is solved again. Every returned identity is exact.
+    """
     if denominator_bound <= 0:
         raise ValueError("denominator_bound must be positive")
     matrix = matching_matrix()
@@ -155,48 +160,79 @@ def rationalize_primal(polynomial: Polynomial, solver_grams,
     if len(pivots) != 21:
         return {"verified": False, "reason": "unexpected_matching_rank"}
     free = tuple(i for i in range(30) if i not in pivots)
+    diagonal_free = tuple(i for i in free if variable_layout()[i][1] == variable_layout()[i][2])
     rounded = _candidate_vector(solver_grams, denominator_bound)
-    rhs = []
-    for row, exponent in enumerate(MATCHING_EXPONENTS):
-        target = Q(polynomial.get(exponent, 0))
-        if row in tuple(MATCHING_EXPONENTS.index(e) for e in EXPECTED_ZERO_ROWS):
-            if target != 0:
-                return {"verified": False, "reason": "zero_row_rhs_inconsistent"}
-        rhs.append(target - sum((matrix[row][j] * rounded[j] for j in free), Q(0)))
-    # Drop the four structurally zero equations; the remaining 21 rows are square
-    # after selecting independent pivot rows.
+    zero_rows = tuple(MATCHING_EXPONENTS.index(e) for e in EXPECTED_ZERO_ROWS)
+    inconsistent = tuple(MATCHING_EXPONENTS[r] for r in zero_rows
+                         if Q(polynomial.get(MATCHING_EXPONENTS[r], 0)) != 0)
+    if inconsistent:
+        return {"verified": False, "reason": "zero_row_rhs_inconsistent",
+                "wiring_error_rows": inconsistent}
     pivot_rows = tuple(r for r in range(25) if any(matrix[r][c] for c in pivots))
     square = [[matrix[r][c] for c in pivots] for r in pivot_rows]
-    pivot_rhs = [rhs[r] for r in pivot_rows]
-    pivot_values = _solve_square(square, pivot_rhs)
-    repaired = list(rounded)
-    for col, value in zip(pivots, pivot_values):
-        repaired[col] = value
-    reduced = _rebuild_reduced(repaired)
-    full = embed_full(reduced)
-    exact = verify_primal_certificate(polynomial, *full)
-    residual = tuple(sum((matrix[r][c] * repaired[c] for c in range(30)), Q(0))
-                     - Q(polynomial.get(e, 0))
-                     for r, e in enumerate(MATCHING_EXPONENTS))
-    psd = tuple(exact_psd_ldlt(q) for q in reduced)
-    verified = (all(v == 0 for v in residual)
-                and all(item["is_psd"] for item in psd)
-                and exact["verified"])
-    return {
-        "verified": verified,
-        "reason": "verified" if verified else "exact_identity_or_psd_failed",
-        "matching_rank": len(pivots),
-        "nullity": len(free),
-        "free_columns": free,
-        "gram_matrices_reduced": reduced,
-        "gram_matrices": full,
-        "residual": residual,
-        "residual_is_zero": all(v == 0 for v in residual),
-        "gram_psd": tuple(item["is_psd"] for item in psd),
-        "psd_pivots": tuple(item["pivots"] for item in psd),
-        "psd_margins": {f"Q{i}": min(item["pivots"], default=Q(0)) for i, item in enumerate(psd)},
-        "exact_verification": exact,
-    }
+    if len(pivot_rows) != 21:
+        return {"verified": False, "reason": "unexpected_nonzero_row_count"}
+    levels = (Q(0), Q(1, 10**14), Q(1, 10**12), Q(1, 10**10),
+              Q(1, 10**8), Q(1, 10**6))
+    attempts = []
+    selected = None
+    for lift in levels:
+        pinned = list(rounded)
+        for index in diagonal_free:
+            pinned[index] += lift
+        rhs = []
+        for row in pivot_rows:
+            exponent = MATCHING_EXPONENTS[row]
+            target = Q(polynomial.get(exponent, 0))
+            rhs.append(target - sum((matrix[row][j] * pinned[j] for j in free), Q(0)))
+        pivot_values = _solve_square(square, rhs)
+        repaired = list(pinned)
+        for col, value in zip(pivots, pivot_values):
+            repaired[col] = value
+        reduced = _rebuild_reduced(repaired)
+        full = embed_full(reduced)
+        exact = verify_primal_certificate(polynomial, *full)
+        residual = tuple(
+            sum((matrix[r][col] * repaired[col] for col in range(30)), Q(0))
+            - Q(polynomial.get(exponent, 0))
+            for r, exponent in enumerate(MATCHING_EXPONENTS)
+        )
+        psd = tuple(exact_psd_ldlt(q) for q in reduced)
+        verified = (all(v == 0 for v in residual)
+                    and all(item["is_psd"] for item in psd)
+                    and exact["verified"])
+        failures = {
+            f"Q{i}": item.get("failure_pivot")
+            for i, item in enumerate(psd) if not item["is_psd"]
+        }
+        attempts.append({"diagonal_free_lift": lift, "verified": verified,
+                         "psd_failure_pivots": failures})
+        selected = {
+            "verified": verified,
+            "reason": "verified" if verified else "exact_identity_or_psd_failed",
+            "matching_rank": len(pivots),
+            "nullity": len(free),
+            "free_columns": free,
+            "diagonal_free_columns": diagonal_free,
+            "diagonal_regularization": lift,
+            "regularization_attempts": tuple(attempts),
+            "gram_matrices_reduced": reduced,
+            "gram_matrices": full,
+            "residual": residual,
+            "residual_is_zero": all(v == 0 for v in residual),
+            "gram_psd": tuple(item["is_psd"] for item in psd),
+            "psd_pivots": tuple(item["pivots"] for item in psd),
+            "psd_margins": {
+                f"Q{i}": (item.get("failure_pivot") if not item["is_psd"]
+                         else min(item["pivots"], default=Q(0)))
+                for i, item in enumerate(psd)
+            },
+            "psd_failure_pivots": failures,
+            "exact_verification": exact,
+        }
+        if verified:
+            break
+    return selected
 
 def reduced_dual_moment_matrices(functional):
     from experiments.ffd_bivariate_sdp.exact_verifier import dual_moment_matrices
