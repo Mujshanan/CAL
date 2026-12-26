@@ -1,8 +1,8 @@
 import unittest
 from fractions import Fraction as F
 from reciprocal_majorant_verification import (
-    I, reciprocal_polynomial, residual_coefficients,
-    sqrt_enclosure, power_to_bernstein_on_interval,
+    I, reciprocal_polynomial, residual_coefficients, certify_nonnegative,
+    verify_majorant, sqrt_enclosure, power_to_bernstein_on_interval,
 )
 
 
@@ -44,6 +44,18 @@ class ReciprocalVerificationTests(unittest.TestCase):
         b = power_to_bernstein_on_interval([I(2)], F(1,2))
         self.assertEqual(len(b), 1)
         self.assertEqual(b[0].lo, 2)
+
+    def test_bernstein_verifier_passes_positive_and_finds_negative_witness(self):
+        self.assertEqual(
+            certify_nonnegative([I(1)], F(1,2))["status"], "PASS"
+        )
+        failed = certify_nonnegative([I(-1)], F(1,2))
+        self.assertEqual(failed["status"], "FAIL")
+        self.assertEqual(failed["witness"], "0")
+
+    def test_taylor_majorant_has_whole_interval_bernstein_certificate(self):
+        result = verify_majorant("taylor", F(1,10), 4, max_depth=8)
+        self.assertEqual(result["positivity"]["status"], "PASS")
 
     def test_small_theta_no_float_underflow_path(self):
         p = reciprocal_polynomial("chebyshev", F(1,10**12), 24)
