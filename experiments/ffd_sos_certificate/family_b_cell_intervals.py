@@ -57,7 +57,8 @@ def _assemble(model, z0, z1, iv):
             e = Fraction(j,ny)-Fraction(1,2)
             if model.family_name != "camber+thick":
                 raise ValueError("only camber+thick is supported")
-            t_iv = _ivq(iv, t)\n            y = _ivq(iv,e*Fraction(str(H)))*(1+mu1*(1-2*t_iv))+mu0*st
+            t_iv = _ivq(iv, t)
+            y = _ivq(iv,e*Fraction(str(H)))*(1+mu1*(1-2*t_iv))+mu0*st
             coords.append((_ivq(iv,Fraction(str(L))*t),y))
 
     g = 1/iv.sqrt(3)
