@@ -162,9 +162,10 @@ def _gate(eta,jlo,jhi,ck,kappa):
     return float(theta),rho
 
 
-def _sample_true_theta(model,z):
+def _sample_true_theta(model,z,K0=None):
     K=_sparse_element_matrix(model,z,"elastic")
-    K0=_sparse_element_matrix(model,(0,0),"elastic")
+    if K0 is None:
+        K0=_sparse_element_matrix(model,(0,0),"elastic")
     vals,vecs=eigsh(K,k=2,M=K0,which="BE",tol=2e-8,
                     maxiter=max(5000,20*K.shape[0]))
     idx=int(np.argmax(np.abs(vals-1.0)))
@@ -202,7 +203,7 @@ def _cell_geometry(model, zcorners):
     return eta,jlo,jhi
 
 
-def _atlas(model, ck, kappa, sample_grid, nx_cells, ny_cells, label):
+def _atlas(model, ck, kappa, sample_grid, sample_cache, nx_cells, ny_cells, label):
     rows=[]
     for a in range(nx_cells):
         for b in range(ny_cells):
@@ -213,7 +214,7 @@ def _atlas(model, ck, kappa, sample_grid, nx_cells, ny_cells, label):
             gate,rho=_gate(eta,jlo,jhi,ck,kappa)
             pts=[z for z in sample_grid if x0-1e-12<=z[0]<=x1+1e-12
                                and y0-1e-12<=z[1]<=y1+1e-12]
-            true=max((_sample_true_theta(model,z)[0] for z in pts),default=float("nan"))
+            true=max((sample_cache[z]["true_theta"] for z in pts),default=float("nan"))
             rows.append({"atlas":label,"cell":[a,b],"z_box":[x0,x1,y0,y1],
                          "eta_corner_envelope":eta,"j_minus_corner":jlo,
                          "j_plus_corner":jhi,"rho":rho,"cell_theta_gate":gate,
@@ -234,7 +235,7 @@ def audit_one(nx,ny,box,sample_n):
     worst={"theta":-1.0}
     sampled=[]
     for z in sample_grid:
-        theta,lam,v,res=_sample_true_theta(model,z)
+        theta,lam,v,res=_sample_true_theta(model,z,K0)
         eta,jlo,jhi,cache=_relative_geometry(model,z)
         if theta>worst["theta"]:
             worst={"theta":theta,"z":list(z),"lambda_extreme":lam,
@@ -247,10 +248,11 @@ def audit_one(nx,ny,box,sample_n):
         model,[(-1,-1),(-1,1),(1,-1),(1,1)])
     full_gate,full_rho=_gate(full_eta,full_jlo,full_jhi,korn["C_K"],kappa)
     true_global=max(x["true_theta"] for x in sampled)
+    sample_cache={tuple(row["z"]):row for row in sampled}
     atlases=[]
-    atlases += _atlas(model,korn["C_K"],kappa,sample_grid,1,4,"1x4")
-    atlases += _atlas(model,korn["C_K"],kappa,sample_grid,1,8,"1x8")
-    atlases += _atlas(model,korn["C_K"],kappa,sample_grid,4,4,"4x4")
+    atlases += _atlas(model,korn["C_K"],kappa,sample_grid,sample_cache,1,4,"1x4")
+    atlases += _atlas(model,korn["C_K"],kappa,sample_grid,sample_cache,1,8,"1x8")
+    atlases += _atlas(model,korn["C_K"],kappa,sample_grid,sample_cache,4,4,"4x4")
     summary={
         "mesh":f"{nx}x{ny}","nx":nx,"ny":ny,"box_halfwidths":list(box),
         "mu0":"1.5*z0" if abs(box[0]-1.5)<1e-12 else f"{box[0]}*z0",
