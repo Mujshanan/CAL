@@ -145,3 +145,27 @@ only; do not use them to classify the ten samples or claim full/reduced
 equivalence. A valid next reduction requires a complete facial-reduction
 proof that preserves certificates for the determinant support, followed by
 a margin defined only on the actually retained positive-definite faces.
+
+
+## Full-cone margin and facial-reduction policy
+
+The nine-row deletion is not a valid facial reduction: the exact full-cone
+certificate for y^3 given above is lost. No reduced t-star is reported.
+
+The replacement diagnostic maximizes a common eigenvalue margin on the
+original Gram blocks of sizes 9, 6, and 6, subject to all 25 coefficient
+equations. It is implemented in full_margin_experiment.py and runs on the
+same ten deterministic samples as Stage 2. The result is a numerical
+full-cone relative-interior estimate only. A positive value indicates a
+numerically strict feasible point in the original cone; a value near zero
+indicates boundary or numerical ambiguity; a negative optimum indicates
+infeasibility of the common-margin strengthening, not infeasibility of the
+original primal certificate problem.
+
+This is not a substitute for a proof of sample-specific minimal-face
+reduction. Such a reduction is admissible only when an exact exposing
+functional is supplied: its pairing with the sample RHS must be zero and
+its three full moment matrices must be PSD. The exposed kernels then define
+the retained Gram faces. In the absence of such an exact exposing
+certificate, retain the full 9/6/6 blocks. Solver eigenvectors and small
+eigenvalues alone do not justify deleting rows.
