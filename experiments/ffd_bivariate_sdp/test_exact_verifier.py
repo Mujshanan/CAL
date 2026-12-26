@@ -119,3 +119,21 @@ def test_dual_rejects_wrong_normalization():
     functional = [F(0)] * 25
     functional[0] = F(2)
     assert not verify_dual_certificate(polynomial, functional)["verified"]
+
+
+def test_exact_exposing_functional_proves_boundary_sample_face():
+    from experiments.ffd_bivariate_sdp.exact_verifier import (
+        box_module_boundary_polynomial,
+        verify_exposing_functional,
+    )
+
+    polynomial = box_module_boundary_polynomial()
+    evaluation_at_origin = (F(1),) + (F(0),) * 24
+    result = verify_exposing_functional(polynomial, evaluation_at_origin)
+    assert result["verified"], result
+    assert result["pairing"] == F(0)
+    assert result["moment_psd"] == (True, True, True)
+    assert result["moment_ranks"] == (1, 0, 0)
+    assert len(result["kernel_bases"][0]) == 8
+    assert len(result["kernel_bases"][1]) == 6
+    assert len(result["kernel_bases"][2]) == 6
