@@ -32,12 +32,36 @@ def _rational_trial_field(exponents, coefficients):
     coefficients = tuple(tuple(F(value) for value in row) for row in coefficients)
     if not exponents or len(exponents) != len(coefficients):
         raise ValueError("invalid trial field dimensions")
-    if any(len(alpha) != len(exponents[0]) for alpha in exponents):
+    dimension = len(exponents[0])
+    if any(len(alpha) != dimension for alpha in exponents):
         raise ValueError("inconsistent exponent dimensions")
+    if any(any(k < 0 for k in alpha) for alpha in exponents):
+        raise ValueError("trial-field exponents must be nonnegative")
+    if len(set(exponents)) != len(exponents):
+        raise ValueError("trial-field exponent rows must be unique")
     nfree = len(coefficients[0])
     if any(len(row) != nfree for row in coefficients):
         raise ValueError("inconsistent coefficient row dimensions")
     return exponents, coefficients, nfree
+
+
+def canonical_frozen_field_fingerprint(source):
+    """Return deterministic mathematical inputs, excluding volatile diagnostics."""
+    exchange = source.get("exchange_and_incumbent_polish", {})
+    exponents = exchange.get("global_exponents")
+    coefficients = exchange.get("global_coefficients_decimal_rational")
+    if not exponents or not coefficients:
+        raise ValueError("frozen field is missing rational polynomial data")
+    exponents, coefficients, _ = _rational_trial_field(exponents, coefficients)
+    payload = {
+        "parameters": source.get("parameters"),
+        "independent_variables": source.get("independent_variables"),
+        "mesh": source.get("mesh"),
+        "amplitude": str(F(str(source.get("amplitude")))),
+        "exponents": [list(a) for a in exponents],
+        "coefficients": [[str(v) for v in row] for row in coefficients],
+    }
+    return payload
 
 
 def _checkpoint_config(exponents, coefficients, nx, ny, m, amplitude,
@@ -220,7 +244,8 @@ def build_q8_energy_lower_polynomial(
     }
 
 
-def certify_q8_slab_lower_bound(build_result, target=F(0), max_depth=8):
+def certify_q8_slab_lower_bound(build_result, target=F(0), max_depth=8,
+                                  checkpoint_path=None):
     """Run exact Bernstein subdivision on the original volume-equality slab."""
     if not build_result["global_complete_assembly"]:
         raise ValueError("partial element assembly cannot be a global certificate")
@@ -230,6 +255,7 @@ def certify_q8_slab_lower_bound(build_result, target=F(0), max_depth=8):
     result = subdivided_bernstein_slab_bound(
         build_result["lower_polynomial"], [(-1, 1)]*(model.m-1),
         coefficients, lower, upper, target=target, max_depth=max_depth,
+        checkpoint_path=checkpoint_path,
     )
     bernstein_seconds = perf_counter() - bernstein_started
     return {
@@ -239,7 +265,10 @@ def certify_q8_slab_lower_bound(build_result, target=F(0), max_depth=8):
         "leaf_count": len(result.leaves),
         "pruned_box_count": result.pruned_boxes,
         "max_depth": max((leaf.depth for leaf in result.leaves), default=0),
-        "certified": True,
+        "lower_bound_valid": True,
+        "positive_lower_bound_proved": result.lower_bound > 0,
+        "bernstein_target_met": result.certified,
+        "certified": True,  # compatibility alias: the returned lower bound is valid
     }
 
 
@@ -330,7 +359,7 @@ def certified_q8_compliance_upper(model, trial, controls,
         )
 
     bnorm_sq = sum((value*value for row in B for value in row), F(0))
-    inverse_norm_upper = _sqrt_upper_rational(bnorm_sq)/(1-delta)
+    bnorm_upper = _sqrt_upper_rational(bnorm_sq)
 
     residual = []
     for i in range(n):
@@ -358,15 +387,34 @@ def certified_q8_compliance_upper(model, trial, controls,
     work = sum(
         (F(str(float(model.load[i])))*trial[i] for i in range(n)), F(0)
     )
-    compliance_upper = (
-        2*work-energy_lower
-        + inverse_norm_upper*residual_norm_sq_upper
-    )
+    # K^{-1} = (I - (I-BK))^{-1} B.  Thus the residual energy is
+    # r^T B r plus a rigorously bounded Neumann correction.  This avoids
+    # multiplying the entire residual norm by a global ||K^{-1}|| bound.
+    base_residual_energy = F(0)
+    for i in range(n):
+        for j in range(n):
+            base_residual_energy += residual[i][0] * B[i][j] * residual[j][0]
+    # The interval residuals above are componentwise enclosures.  Bound
+    # |r^T B r - r_mid^T B r_mid| by expanding interval products exactly.
+    base_lo = base_hi = F(0)
+    for i in range(n):
+        for j in range(n):
+            terms = [ri*b*rj for ri in residual[i] for b in (B[i][j],)
+                     for rj in residual[j]]
+            base_lo += min(terms)
+            base_hi += max(terms)
+    correction = bnorm_upper * delta/(1-delta) * residual_norm_sq_upper
+    residual_energy_upper = base_hi + correction
+    inverse_norm_upper = bnorm_upper/(1-delta)
+    compliance_upper = 2*work-energy_lower + residual_energy_upper
     return {
         "compliance_upper": compliance_upper,
         "energy_lower": energy_lower,
         "load_work": work,
         "residual_norm_sq_upper": residual_norm_sq_upper,
+        "residual_energy_base_upper": base_hi,
+        "residual_energy_neumann_correction": correction,
+        "residual_energy_upper": residual_energy_upper,
         "inverse_norm_upper": inverse_norm_upper,
         "inverse_residual_norm_upper": delta,
         "stiffness_interval_decimal_places": decimal_places,
@@ -418,6 +466,8 @@ def main():
                         help="Bernstein target as an exact rational string")
     parser.add_argument("--checkpoint", default=None,
                         help="optional exact per-element assembly checkpoint JSON")
+    parser.add_argument("--bernstein-checkpoint", default=None,
+                        help="optional resumable exact Bernstein frontier checkpoint")
     args = parser.parse_args()
 
     # Exact interval coefficients can produce rational numerators/denominators
@@ -453,7 +503,8 @@ def main():
     if not built["global_complete_assembly"] or built["quadrature_points_used"] != 90:
         raise ArithmeticError("full Q8 assembly must contain all 10x9 quadrature points")
     bound = certify_q8_slab_lower_bound(
-        built, target=F(args.target), max_depth=args.max_depth
+        built, target=F(args.target), max_depth=args.max_depth,
+        checkpoint_path=args.bernstein_checkpoint,
     )
     trial_y = tuple(F(value) for value in exchange["polished_incumbent_y_decimal_rational"])
     trial_z = built["model"].independent_coordinates(trial_y)
@@ -503,7 +554,8 @@ def main():
         "bernstein_leaf_count": bound["leaf_count"],
         "bernstein_pruned_box_count": bound["pruned_box_count"],
         "bernstein_max_depth_reached": bound["max_depth"],
-        "lower_bound_certified": bound["certified"],
+        "lower_bound_certified": bound["lower_bound_valid"],
+        "positive_lower_bound_proved": bound["positive_lower_bound_proved"],
         "upper_bound_certified": True,
         "upper_bound_at_incumbent": str(upper["compliance_upper"]),
         "upper_bound_design_y": _fraction_strings(trial_y),
@@ -511,12 +563,16 @@ def main():
         "upper_bound_inverse_residual_norm": str(upper["inverse_residual_norm_upper"]),
         "upper_bound_inverse_norm": str(upper["inverse_norm_upper"]),
         "upper_bound_residual_norm_sq": str(upper["residual_norm_sq_upper"]),
+        "upper_bound_residual_energy_base": str(upper["residual_energy_base_upper"]),
+        "upper_bound_residual_energy_correction": str(upper["residual_energy_neumann_correction"]),
+        "upper_bound_residual_energy_upper": str(upper["residual_energy_upper"]),
         "upper_bound_stiffness_interval_decimal_places": upper["stiffness_interval_decimal_places"],
         "absolute_compliance_gap": str(upper["compliance_upper"]-bound["lower_bound"]),
         "certified_relative_gap_over_lower": (
             str(relative_gap) if relative_gap is not None else None
         ),
         "compliance_bracket_certified": True,
+        "bernstein_target_met": bound["bernstein_target_met"],
         "limitations": [
             "this is a lower bound from one fixed rationalized cubic trial field",
             "the floating-point comparison artifact is used only to select and freeze rational trial coefficients",
