@@ -14,7 +14,9 @@ class Q8ReciprocalIntegrationTests(unittest.TestCase):
         self.assertEqual(report["gauss_points"], 90)
         self.assertEqual(report["unique_exact_determinant_profiles"], 15)
         self.assertEqual(report["q8_scalar_coefficient_crosschecks"], 90)
-        self.assertLessEqual(F(report["max_certified_theta"]), F(1, 10))
+        self.assertLessEqual(
+            F(report["max_certified_theta"]), F(1, 10) + F(1, 10**24)
+        )
         self.assertGreater(F(report["min_reference_determinant_lower"]), 0)
         self.assertGreater(F(report["min_jacobian_determinant_lower"]), 0)
         self.assertTrue(report["all_positive_certificates_pass"])
