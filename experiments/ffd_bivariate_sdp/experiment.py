@@ -33,6 +33,9 @@ DECISION_CLAIMS = {
     "SEP_SOS_OVER_BERNSTEIN": (
         "Sigma_box_2_qm cap F_{2,2} not subset B_{3,3}; witness = rational net"
     ),
+    "NO_SEPARATION_FOUND": (
+        "No separation witness for this sampled instance; no cone inclusion is implied"
+    ),
     "INCONCLUSIVE": (
         "No separation established; effort shifts to inclusion proof or higher degree"
     ),
@@ -105,6 +108,10 @@ def _decision(bernstein, primal, dual):
         return "SEP_BERNSTEIN_OVER_SOS", None
     if primal_verified and bernstein["any_negative"]:
         return "SEP_SOS_OVER_BERNSTEIN", None
+    if primal_verified and bernstein["all_nonnegative"]:
+        return "NO_SEPARATION_FOUND", None
+    if dual_verified and bernstein["any_negative"]:
+        return "NO_SEPARATION_FOUND", None
     return "INCONCLUSIVE", "no applicable verified separation rule"
 
 
@@ -271,16 +278,23 @@ def run_experiment(output_dir: Path, *, sample_limit: int | None = None):
         )
         summary["artifacts"].append(filename)
 
-    decisions = [key for key in summary["counts"] if key != "INCONCLUSIVE"]
+    decisions = [
+        key for key in summary["counts"]
+        if key not in {"INCONCLUSIVE", "NO_SEPARATION_FOUND"}
+    ]
     all_resolved = summary["counts"].get("INCONCLUSIVE", 0) == 0
-    summary["benchmark_eligible"] = bool(decisions) or all_resolved
+    clean_null = (
+        all_resolved
+        and summary["counts"].get("NO_SEPARATION_FOUND", 0) == len(samples)
+    )
+    summary["benchmark_eligible"] = bool(decisions) or clean_null
     summary["benchmark_gate_reason"] = (
         "verified separation witness found"
         if decisions
         else (
             "clean null: all sampled instances have exact certificates "
             "and no separation decision applies"
-            if all_resolved
+            if clean_null
             else "INCONCLUSIVE samples remain; Stage 3 benchmark is blocked"
         )
     )
