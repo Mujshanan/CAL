@@ -33,7 +33,7 @@ def log_margin_is_undecided(
     if not math.isfinite(eta) or not 0.0 <= eta < 1.0:
         raise ValueError("eta must be finite and lie in [0, 1)")
     margin = math.log(c_ref) - math.log(c_lim)
-    return math.log1p(-eta) <= margin <= math.log1p(eta)
+    return math.log1p(-eta) < margin <= math.log1p(eta)
 
 
 def log_band_parameters(eta: float) -> tuple[float, float]:
