@@ -202,7 +202,7 @@ def certify_family_b_cell(model, cell_box, dps=60, inverse_digits=14,
           "inverse_candidate_frobenius_squared":str(Bsq),
         }
         if eta < 1:
-            load_index = n - 1
+            load_index = 2*(model.NX*(C.NY+1)+C.NY//2)+1-2*(C.NY+1)
             if displacement_index is None:
                 displacement_index = load_index
             if type(displacement_index) is not int or not 0 <= displacement_index < n:
