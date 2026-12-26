@@ -49,15 +49,56 @@ def log_margin_band(eta: float) -> tuple[float, float, float, float]:
     return lower, upper, center, half_width
 
 
-def approximate_fallback_probability(eta: float, log_margin_density: float) -> float:
-    """First-order p_atlas ~= 2*eta*f_X(0); not a certified probability."""
-    eta = float(eta)
-    density = float(log_margin_density)
-    if not math.isfinite(eta) or not 0.0 <= eta < 1.0:
-        raise ValueError("eta must be finite and satisfy 0 <= eta < 1")
-    if not math.isfinite(density) or density < 0.0:
-        raise ValueError("log_margin_density must be finite and nonnegative")
-    return 2.0 * eta * density
+def cellwise_fallback_probability(cells) -> float:
+    """Compute exact-partition fallback mass from constant cell references.
+
+    Each cell is (measure, reference_compliance, eta).  The measure is
+    mu(Z_alpha); reference_compliance and eta are constant on that cell.
+    The strict lower margin endpoint matches the pass-first decision rule.
+    This is a discrete cell sum, not a density approximation.
+    """
+    total_mass = 0.0
+    fallback_mass = 0.0
+    for measure, reference_compliance, eta in cells:
+        measure = float(measure)
+        if not math.isfinite(measure) or measure < 0.0:
+            raise ValueError("cell measure must be finite and nonnegative")
+        c_ref = _positive_finite("reference_compliance", reference_compliance)
+        eta = float(eta)
+        if not math.isfinite(eta) or not 0.0 <= eta < 1.0:
+            raise ValueError("eta must be finite and satisfy 0 <= eta < 1")
+        total_mass += measure
+        x = math.log(c_ref)  # limit is normalized to C_max=1 below
+        # The caller supplies margins as log(C_ref/C_max) via the
+        # four-field form when the compliance limit is not one.
+        if math.log1p(-eta) < x <= math.log1p(eta):
+            fallback_mass += measure
+    if not math.isclose(total_mass, 1.0, rel_tol=1e-10, abs_tol=1e-12):
+        raise ValueError("cell measures must sum to one")
+    return fallback_mass
+
+
+def cellwise_fallback_probability_from_margins(cells) -> float:
+    """Compute sum mu(Z_alpha) 1[log(1-eta)<x_alpha<=log(1+eta)].
+
+    Each cell is (measure, log_margin, eta).  No within-cell density is
+    assumed; margins are constant on each registered cell.
+    """
+    total_mass = fallback_mass = 0.0
+    for measure, x, eta in cells:
+        measure, x, eta = float(measure), float(x), float(eta)
+        if not math.isfinite(measure) or measure < 0.0:
+            raise ValueError("cell measure must be finite and nonnegative")
+        if not math.isfinite(x):
+            raise ValueError("log_margin must be finite")
+        if not math.isfinite(eta) or not 0.0 <= eta < 1.0:
+            raise ValueError("eta must be finite and satisfy 0 <= eta < 1")
+        total_mass += measure
+        if math.log1p(-eta) < x <= math.log1p(eta):
+            fallback_mass += measure
+    if not math.isclose(total_mass, 1.0, rel_tol=1e-10, abs_tol=1e-12):
+        raise ValueError("cell measures must sum to one")
+    return fallback_mass
 
 
 def compare_dominance(A: float, D: float, query_count: float) -> dict:
