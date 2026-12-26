@@ -14,8 +14,13 @@ from experiments.ffd_bivariate_sdp.rationalization import (
 from experiments.ffd_bivariate_sdp.sdp_models import (
     build_dual_problem,
     build_primal_problem,
+    build_reduced_dual_problem,
+    build_reduced_primal_problem,
 )
 from experiments.sdp_common.backend import solve_problem
+from experiments.ffd_bivariate_sdp.reduced_qm import (
+    rationalize_primal, rationalize_reduced_dual,
+)
 
 STAGES = (0.25, 1.0, 5.0)
 HARD_CAP_SEC = 5.0
@@ -66,9 +71,9 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
         effective_limit = min(stage, remaining)
 
         if kind == "primal":
-            problem, grams = build_primal_problem(polynomial)
+            problem, grams, margin = build_reduced_primal_problem(polynomial)
         elif kind == "dual":
-            problem, functional = build_dual_problem(polynomial)
+            problem, functional = build_reduced_dual_problem(polynomial)
         else:
             raise ValueError("kind must be primal or dual")
 
@@ -89,6 +94,9 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
             "solver_time_sec": solve["solver_time_sec"],
             "iterations": solve["iterations"],
             "solver_error": solve["error"],
+            "relative_margin_t_star": (
+                float(margin.value) if kind == "primal" and margin.value is not None else None
+            ),
             "solver_info_status": (
                 solve["solver_info"].get("status")
                 if isinstance(solve["solver_info"], dict)
@@ -100,13 +108,14 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
         rationalized = None
         if kind == "primal" and all(matrix.value is not None for matrix in grams):
             candidate = [matrix.value.tolist() for matrix in grams]
-            rationalized = rationalize_primal_candidate(
+            margin_value = None if margin.value is None else float(margin.value)
+            rationalized = rationalize_primal(
                 polynomial, candidate, denominator_bound=denominator_bound
             )
+            rationalized["relative_margin_t_star"] = margin_value
         elif kind == "dual" and functional.value is not None:
-            rationalized = rationalize_dual_candidate(
-                polynomial,
-                functional.value.tolist(),
+            rationalized = rationalize_reduced_dual(
+                polynomial, functional.value.tolist(),
                 denominator_bound=denominator_bound,
             )
 
@@ -140,6 +149,9 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
                 "attempts": attempts,
                 "versions": last_versions,
                 "certificate": _json_safe(rationalized),
+                "relative_margin_t_star": (
+                    rationalized.get("relative_margin_t_star") if kind == "primal" else None
+                ),
             }
 
         elapsed = time.perf_counter() - started
