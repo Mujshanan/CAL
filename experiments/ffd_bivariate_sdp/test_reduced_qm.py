@@ -4,7 +4,7 @@ from fractions import Fraction as F
 from experiments.ffd_bivariate_sdp.exact_verifier import (
     Q0_BASIS, Q1_BASIS, Q2_BASIS, box_module_boundary_polynomial,
     constant_dual_functional, determinant_polynomial, folded_control_net,
-    identity_control_net, verify_primal_certificate,
+    identity_control_net, verify_dual_certificate, verify_primal_certificate,
 )
 from experiments.ffd_bivariate_sdp.reduced_qm import (
     EXPECTED_ZERO_ROWS, REDUCED_BASIS, REDUCED_FULL_INDICES,
@@ -88,3 +88,12 @@ def test_rational_recovery_pins_nine_free_coordinates_and_checks_all_25_rows():
     assert result["matching_rank"] == 21
     assert result["nullity"] == 9
     assert result["residual"] == (F(0),) * 25
+
+
+def test_reduced_and_full_dual_acceptance_agree_for_folded_net():
+    polynomial = determinant_polynomial(folded_control_net())
+    functional = constant_dual_functional()
+    full = verify_dual_certificate(polynomial, functional)
+    reduced = verify_reduced_dual(polynomial, functional)
+    assert full["verified"] and reduced["verified"]
+    assert full["pairing"] == reduced["pairing"] == F(-1)
