@@ -81,3 +81,35 @@ The artifact writer populates all required fields from the run configuration
 and fails closed if any required field is absent, null, or empty. The
 `experiment.py` runner writes one JSON artifact per sample plus a summary
 that explicitly gates Stage 3. It never reports inclusion from a null result.
+
+
+## Exact rational recovery and solver settings
+
+The staged worker uses SCS tolerances eps_abs=eps_rel=1e-12 and
+eps_infeas=1e-13, with Gram-entry rationalization denominator bound 10^12.
+The exact coefficient repair holds the rounded free coordinates fixed and
+solves the pivot coordinates over Fraction. If the first repair is not PSD,
+the verifier retries with exact diagonal lifts
+0, 10^-14, 10^-12, 10^-10, 10^-8, 10^-6 on free Gram diagonal variables.
+Every accepted candidate still has an exact zero matching residual and passes
+the exact rational PSD verifier; solver status or a small numerical eigenvalue
+is never accepted as a certificate. The chosen lift and exact LDL failure
+pivots are retained in the attempt diagnostics.
+
+## Stage 3 — gated benchmark
+
+benchmark.py runs only when the Stage 2 summary reports either a verified
+separation witness or a clean all-sample null result. Otherwise it writes a
+BLOCKED report and does not compute benchmark metrics. The report includes:
+
+- wall-clock and solver time per SDP instance, summarized by sampling regime;
+- primal and dual exact-rationalization success rates;
+- exact Bernstein minimum-coefficient and Gram LDL pivot margin distributions;
+- counts and frequencies for both separation directions, NO_SEPARATION_FOUND,
+  and INCONCLUSIVE.
+
+The benchmark keeps inconclusive outcomes separate from verified results.
+NO_SEPARATION_FOUND is sample-limited and is never an inclusion proof.
+Timing is computational diagnostics only, not mathematical evidence. Outputs
+are benchmark_summary.json and benchmark_summary.md in the Stage 2 artifact
+directory.
