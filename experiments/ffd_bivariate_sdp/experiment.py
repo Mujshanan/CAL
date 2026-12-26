@@ -90,7 +90,6 @@ def _solver_record(result):
         "hard_cap_sec": result.get("hard_cap_sec", HARD_CAP_SEC),
         "attempts": result["attempts"],
         "versions": result["versions"],
-        "relative_margin_t_star": result.get("relative_margin_t_star"),
         "worker_error": result.get("worker_error"),
     }
 
@@ -204,7 +203,6 @@ def build_artifact(sample, primal, dual):
             "dual": _solver_record(dual),
         },
         "solver_status": f"primal={primal['status']};dual={dual['status']}",
-        "relative_margin_t_star": primal.get("relative_margin_t_star"),
         "wall_time_sec": (
             primal.get("parent_wall_time_sec", primal["wall_time_sec"])
             + dual.get("parent_wall_time_sec", dual["wall_time_sec"])
@@ -247,7 +245,6 @@ def run_experiment(output_dir: Path, *, sample_limit: int | None = None):
         },
         "counts": {},
         "artifacts": [],
-        "relative_margin_t_star": [],
     }
 
     for index, sample in enumerate(samples):
@@ -278,12 +275,6 @@ def run_experiment(output_dir: Path, *, sample_limit: int | None = None):
             summary["counts"].get(artifact["decision"], 0) + 1
         )
         summary["artifacts"].append(filename)
-        summary["relative_margin_t_star"].append({
-            "sample": filename,
-            "t_star": artifact.get("relative_margin_t_star"),
-            "primal_status": primal["status"],
-            "exact_primal_verified": _verified(primal, "primal"),
-        })
 
     decisions = [
         key for key in summary["counts"]
