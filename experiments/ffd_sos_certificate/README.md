@@ -1207,3 +1207,79 @@ is positive, the script reports the conservative relative bracket width
 The approximate solve and inverse are proposal mechanisms only. Both are
 rationalized, and their roles in the proof are discharged by the exact
 interval residual checks. This is not a floating-point optimizer claim.
+
+## Certified-atlas margin and load-scope contract
+
+The atlas reference operator is constant on each registered cell
+\(\mathcal Z_\alpha\). Write
+\(K_\alpha\succ0\), with fixed nonzero load \(f\), and
+\[
+-\eta_\alpha K_\alpha\preceq K(z)-K_\alpha
+\preceq\eta_\alpha K_\alpha,
+\qquad 0\le\eta_\alpha<1.
+\]
+The SPD and nonzero-load assumptions ensure
+\(C_\alpha=f^TK_\alpha^{-1}f>0\), so the logarithmic margin is
+well-defined. The resulting compliance enclosure is
+\[
+\frac{C_\alpha}{1+\eta_\alpha}
+\le C(z)\le
+\frac{C_\alpha}{1-\eta_\alpha}.
+\]
+No smooth intra-cell trend \(\widehat C_\alpha(z)\) is used: the
+certified perturbation is relative to the constant cell operator
+\(K_\alpha\). A trend model is out of scope unless a separate
+operator/compliance deviation bound around that trend is proved.
+
+For \(x_\alpha=\log(C_\alpha/C_{\max})\), the pass-first
+three-state rule makes the undecided margin band half-open:
+\[
+\log(1-\eta_\alpha)<x_\alpha
+\le\log(1+\eta_\alpha).
+\]
+Because the margin is constant on each cell, there is no within-cell
+density \(f_{X,\alpha}(0)\). For a partition with cell measure
+\(\mu(\mathcal Z_\alpha)\), the exact fallback mass is
+\[
+p_{\rm atlas}=\sum_\alpha\mu(\mathcal Z_\alpha)
+\mathbf 1\!\left[
+\log(1-\eta_\alpha)<x_\alpha
+\le\log(1+\eta_\alpha)
+\right].
+\]
+The code computes this discrete sum from cell margins. The heuristic
+\(2\eta f_X(0)\) is retired for this piecewise-constant model. A
+density approximation may be reconsidered only after specifying a
+continuous margin distribution (for example, across cells or from a
+validated true-margin surrogate) and stating its approximation error.
+
+The current Family B benchmark uses a fixed, nonzero unit downward
+point load at the middle node of the right edge. Self-weight and
+geometry-dependent surface pressure are explicitly excluded. If either
+is introduced, the load perturbation must also be bounded; the
+stiffness-only \(\eta_\alpha\) certificate does not cover it.
+
+The reference compliance is not taken from an inexact solve as if it
+were exact. For a rationalized computed vector \(\hat u\), define
+\(r=f-K_\alpha\hat u\). Then
+\[
+C_\alpha=f^T\hat u+\hat u^Tr+
+r^TK_\alpha^{-1}r.
+\]
+The implementation encloses the first two terms using outward-rounded
+interval stiffness entries and bounds the nonnegative final term by
+\[
+0\le r^TK_\alpha^{-1}r
+\le \|K_\alpha^{-1}\|_2\,\|r\|_2^2.
+\]
+The inverse norm and residual norm are themselves bounded by rational
+outward enclosures. Only after obtaining this reference-compliance
+interval is the multiplicative \(\eta_\alpha\) enclosure applied.
+Thus floating-point factorization selects a candidate vector; it is not
+the proof of the compliance bound.
+
+The current atlas uses a disjoint registered partition. If future
+certificates cover overlapping cells, their valid compliance intervals
+at a query point may be intersected by taking the maximum lower endpoint
+and minimum upper endpoint; an empty intersection is a certificate
+inconsistency and must cause ABSTAIN.
