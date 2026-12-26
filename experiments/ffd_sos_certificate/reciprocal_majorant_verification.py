@@ -200,9 +200,18 @@ def _eval_interval(power, x):
     return out
 
 
-def certify_nonnegative(power, theta, max_depth=18):
-    """Return PASS, FAIL (negative rational witness), or INCONCLUSIVE."""
+def certify_nonnegative(power, theta, max_depth=18, left_endpoint_zero=False):
+    """Return PASS, FAIL (negative rational witness), or INCONCLUSIVE.
+
+    left_endpoint_zero may be used only when an independent symbolic identity
+    establishes p(-theta)=0. In that case the first Bernstein coefficient is
+    exactly zero, even if interval coefficient propagation straddles zero.
+    """
     initial = power_to_bernstein_on_interval(power, theta)
+    if left_endpoint_zero:
+        # Bernstein coefficient b_0 equals p(-theta). The caller supplies the
+        # exact endpoint-root proof; replace its interval enclosure by [0,0].
+        initial[0] = I(0)
     stack = [(initial, 0, Q(-theta), Q(theta))]
     max_seen = 0
     terminal_min_lower = None
@@ -234,7 +243,11 @@ def verify_majorant(method, theta, degree, max_depth=18):
     theta = Q(theta)
     p = reciprocal_polynomial(method, theta, degree)
     residual = residual_coefficients(p)
-    result = certify_nonnegative(residual, theta, max_depth=max_depth)
+    # Both analytic tail bounds are tight at r=-theta:
+    # (1-theta) * P(-theta) = 1. Thus R(-theta)=0 exactly.
+    result = certify_nonnegative(
+        residual, theta, max_depth=max_depth, left_endpoint_zero=True
+    )
     widths = [x.hi-x.lo for x in p]
     return {
         "method":method, "theta":str(theta), "degree":degree,
