@@ -195,6 +195,7 @@ def rationalize_primal(polynomial: Polynomial, solver_grams,
         "residual_is_zero": all(v == 0 for v in residual),
         "gram_psd": tuple(item["is_psd"] for item in psd),
         "psd_pivots": tuple(item["pivots"] for item in psd),
+        "psd_margins": {f"Q{i}": min(item["pivots"], default=Q(0)) for i, item in enumerate(psd)},
         "exact_verification": exact,
     }
 
@@ -218,3 +219,27 @@ def verify_reduced_dual(polynomial, functional):
             "pairing": pairing,
             "moment_psd": tuple(item["is_psd"] for item in psd),
             "moment_matrices": tuple(tuple(tuple(row) for row in m) for m in matrices)}
+
+
+def rationalize_reduced_dual(polynomial: Polynomial, values,
+                             denominator_bound: int = 10**12):
+    if len(values) != 25:
+        raise ValueError("dual candidate must have 25 values")
+    functional = tuple(
+        Q(float(value)).limit_denominator(denominator_bound) for value in values
+    )
+    pairing = sum((functional[k * 5 + ell] * Q(polynomial.get((k, ell), 0))
+                   for k in range(5) for ell in range(5)), Q(0))
+    if pairing >= 0:
+        return {"verified": False, "reason": "dual_pairing_not_negative"}
+    normalized = tuple((-Q(1) / pairing) * value for value in functional)
+    exact = verify_reduced_dual(polynomial, normalized)
+    psd = tuple(exact_psd_ldlt(m) for m in exact["moment_matrices"])
+    return {
+        "verified": exact["verified"],
+        "reason": "verified" if exact["verified"] else "reduced_moment_psd_failed",
+        "functional": normalized,
+        "exact_verification": exact,
+        "psd_margins": {f"M{i}": min(item["pivots"], default=Q(0))
+                        for i, item in enumerate(psd)},
+    }
