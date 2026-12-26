@@ -1,0 +1,30 @@
+from fractions import Fraction as F
+
+from experiments.ffd_p2q1_exact.exact import (
+    P_BASIS, S1_BASIS, S2_BASIS, SAMPLE_P, SAMPLE_Q,
+    bernstein_31, determinant, moment_matrices, verify_dual,
+)
+
+
+def test_exact_21_sample_is_in_determinant_image_and_bernstein_nonnegative():
+    f = determinant(SAMPLE_P, SAMPLE_Q)
+    assert f == {
+        (2, 1): F(-6), (2, 0): F(6), (1, 0): F(3),
+        (0, 1): F(-6), (0, 0): F(6),
+    }
+    assert bernstein_31(f) == tuple(map(F, (6, 0, 7, 1, 10, 2, 15, 3)))
+    assert min(bernstein_31(f)) == 0
+
+
+def test_21_intrinsic_module_and_dual_dimensions():
+    assert len(P_BASIS) == 6
+    assert len(S1_BASIS) == 4
+    assert len(S2_BASIS) == 3
+    L = (F(1),) + (F(0),) * 14
+    matrices = moment_matrices(L)
+    assert tuple(len(m) for m in matrices) == (6, 4, 3)
+    assert tuple(len(m[0]) for m in matrices) == (6, 4, 3)
+    # Evaluation at (0,0) is positive on the box module, not a separator
+    # for this nonnegative sample.
+    assert verify_dual(determinant(SAMPLE_P, SAMPLE_Q), L)["pairing"] == 6
+    assert not verify_dual(determinant(SAMPLE_P, SAMPLE_Q), L)["verified"]
