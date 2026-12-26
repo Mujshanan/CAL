@@ -13,6 +13,7 @@ from experiments.ffd_bivariate_sdp.rationalization import (
 )
 from experiments.ffd_bivariate_sdp.sdp_models import (
     build_dual_problem,
+    build_full_margin_primal_problem,
     build_primal_problem,
 )
 from experiments.sdp_common.backend import solve_problem
@@ -67,6 +68,8 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
 
         if kind == "primal":
             problem, grams = build_primal_problem(polynomial)
+        elif kind == "margin":
+            problem, grams, margin = build_full_margin_primal_problem(polynomial)
         elif kind == "dual":
             problem, functional = build_dual_problem(polynomial)
         else:
@@ -96,9 +99,25 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
             ),
             "solver_settings": solve["settings"],
         }
+        if kind == "margin":
+            attempt["relative_margin_t_star"] = (
+                float(margin.value) if margin.value is not None else None
+            )
 
         rationalized = None
-        if kind == "primal" and all(matrix.value is not None for matrix in grams):
+        if kind == "margin":
+            attempts.append(attempt)
+            if margin.value is not None and solve["status"] in {"optimal", "optimal_inaccurate"}:
+                return {
+                    "status": "MARGIN_ESTIMATE",
+                    "timeout_stage": "none",
+                    "wall_time_sec": time.perf_counter() - started,
+                    "attempts": attempts,
+                    "versions": last_versions,
+                    "relative_margin_t_star": float(margin.value),
+                    "certificate": None,
+                }
+        elif kind == "primal" and all(matrix.value is not None for matrix in grams):
             candidate = [matrix.value.tolist() for matrix in grams]
             rationalized = rationalize_primal_candidate(
                 polynomial, candidate, denominator_bound=denominator_bound
