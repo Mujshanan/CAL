@@ -98,6 +98,14 @@ def test_exact_psd_ldlt_accepts_singular_and_rejects_indefinite_matrices():
     assert not exact_psd_ldlt([[F(0), F(1)], [F(1), F(0)]])["is_psd"]
 
 
+def test_exact_psd_ldlt_reports_negative_schur_pivot():
+    result = exact_psd_ldlt([[F(1), F(0)], [F(0), F(-1)]])
+    assert not result["is_psd"]
+    assert result["reason"] == "negative_diagonal"
+    assert result["failure_pivot"] == F(-1)
+    assert result["failure_index"] == 1
+
+
 def test_primal_rejects_nonzero_matching_residual():
     polynomial = {(0, 0): F(1)}
     q0, q1, q2 = _zero_gram(Q0_BASIS), _zero_gram(Q1_BASIS), _zero_gram(Q2_BASIS)
