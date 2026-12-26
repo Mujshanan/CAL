@@ -248,9 +248,11 @@ def _cell_geometry(model, zbox):
         vertical_upper = _outward_hi(max(abs(1.0/bmin - 1.0),
                                           abs(1.0/bmax - 1.0)))
         local_eta = _outward_hi(float(np.hypot(shear_upper, vertical_upper)))
-        eta_upper = max(eta_upper, local_eta)
-        jlo = min(jlo, bmin)
-        jhi = max(jhi, bmax)
+        # Cover floating-point departure from the exact triangular structure.
+        guard = 128.0 * np.finfo(float).eps * max(1.0, local_eta, abs(bmin), abs(bmax))
+        eta_upper = max(eta_upper, _outward_hi(local_eta + guard))
+        jlo = min(jlo, _outward_lo(bmin - guard))
+        jhi = max(jhi, _outward_hi(bmax + guard))
     return eta_upper, jlo, jhi
 
 
