@@ -372,9 +372,7 @@ def sos_lower_bound(g):
 
     # Equality: t + sum_i multiplier_i * v_i' G_i v_i = g.
     # Symmetry makes an off-diagonal variable contribute twice.
-    equality_entries = {}
-    for monomial_index, monomial in enumerate(allm):
-        equality_entries[(monomial_index,0)] = 1.0
+    equality_entries = {(index[(0,0)],0): 1.0}
     for multiplier,basis,n,variables in gram_specs:
         for (row,col), variable in variables.items():
             factor = 1.0 if row == col else 2.0
