@@ -1,6 +1,7 @@
 """CVXPY formulations for the exact quadratic-module cone and its dual."""
 from __future__ import annotations
 
+from fractions import Fraction
 from typing import Sequence
 
 import cvxpy as cp
@@ -243,7 +244,7 @@ def build_exposed_face_primal_problem(polynomial: Polynomial, functional):
                        for row in range(n)]
             gram_exact = [
                 [sum((z_exact[k][i] * z_exact[k][j] for k in range(n)),
-                     start=__import__("fractions").Fraction(0))
+                     start=Fraction(0))
                  for j in range(rank)]
                 for i in range(rank)
             ]
