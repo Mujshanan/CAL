@@ -1,0 +1,35 @@
+name: Chebyshev reciprocal benchmark
+
+on:
+  pull_request:
+    paths:
+      - "experiments/ffd_sos_certificate/chebyshev_reciprocal_benchmark.py"
+      - "experiments/ffd_sos_certificate/test_chebyshev_reciprocal_benchmark.py"
+      - ".github/workflows/chebyshev-reciprocal-benchmark.yml"
+  push:
+    branches:
+      - "experiment/chebyshev-reciprocal-benchmark"
+    paths:
+      - "experiments/ffd_sos_certificate/chebyshev_reciprocal_benchmark.py"
+      - "experiments/ffd_sos_certificate/test_chebyshev_reciprocal_benchmark.py"
+      - ".github/workflows/chebyshev-reciprocal-benchmark.yml"
+
+jobs:
+  reciprocal-majorant:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install numpy pytest
+      - name: Test reciprocal majorants
+        working-directory: experiments/ffd_sos_certificate
+        run: python -m pytest -q test_chebyshev_reciprocal_benchmark.py
+      - name: Smoke benchmark with explicit illustrative theta inputs
+        working-directory: experiments/ffd_sos_certificate
+        run: >-
+          python chebyshev_reciprocal_benchmark.py
+          --B 0.1 --mesh 4x2 --parameters 4 5 6
+          --theta 4:0.15 5:0.20 6:0.25
+          --slack-tolerance 1e-4
