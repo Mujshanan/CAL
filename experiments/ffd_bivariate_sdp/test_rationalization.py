@@ -1,6 +1,7 @@
 from fractions import Fraction as F
 
 from experiments.ffd_bivariate_sdp.exact_verifier import (
+    Q0_BASIS,
     determinant_polynomial,
     evaluation_functional,
     folded_control_net,
@@ -51,6 +52,34 @@ def test_primal_rationalization_repairs_matching_residual_exactly():
     assert result["max_pivot_correction"] == F(1, 1000)
     assert result["exact_verification"]["residual"] == (F(0),) * 25
     assert result["gram_matrices"][0][0][0] == F(1)
+
+
+def test_primal_rationalization_uses_exact_diagonal_lift_when_needed():
+    layout = _variable_layout()
+    pivot_columns = set(_independent_columns(matching_matrix()))
+    descriptor_index = next(
+        index
+        for index, (tag, row, col) in enumerate(layout)
+        if tag == "q0"
+        and row == col
+        and index not in pivot_columns
+        and Q0_BASIS[row] != (0, 0)
+    )
+    _, row, _ = layout[descriptor_index]
+    i, j = Q0_BASIS[row]
+    polynomial = {(0, 0): F(1), (2 * i, 2 * j): F(1)}
+    q0 = [[0.0 for _ in range(9)] for _ in range(9)]
+    q1 = [[0.0 for _ in range(6)] for _ in range(6)]
+    q2 = [[0.0 for _ in range(6)] for _ in range(6)]
+    q0[0][0] = 1.0
+    q0[row][row] = 1.0 - 1e-12
+
+    result = rationalize_primal_candidate(
+        polynomial, (q0, q1, q2), denominator_bound=10**12
+    )
+    assert result["verified"], result
+    assert result["diagonal_regularization"] > F(0)
+    assert result["exact_verification"]["residual"] == (F(0),) * 25
 
 
 def test_primal_rationalization_rejects_exactly_indefinite_repair():
