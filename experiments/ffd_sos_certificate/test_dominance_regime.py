@@ -30,7 +30,7 @@ def test_exact_log_band_is_shifted_and_symmetric_about_its_centre():
 
 
 def test_zero_eta_has_no_nonzero_width_band():
-    assert log_margin_is_undecided(2.0, 2.0, 0.0)
+    assert not log_margin_is_undecided(2.0, 2.0, 0.0)
     assert not log_margin_is_undecided(2.0, 2.00001, 0.0)
     assert log_band_parameters(0.0) == (0.0, 0.0)
 
