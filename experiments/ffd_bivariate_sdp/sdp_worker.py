@@ -73,7 +73,7 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
         elif kind == "dual":
             problem, functional = build_dual_problem(polynomial)
         else:
-            raise ValueError("kind must be primal or dual")
+            raise ValueError("kind must be primal, dual, or margin")
 
         solve = solve_problem(
             problem,
