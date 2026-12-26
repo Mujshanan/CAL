@@ -14,6 +14,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy.sparse.linalg import LinearOperator, eigsh
+from scipy.linalg import eigh as dense_eigh
 from sksparse.cholmod import cho_factor
 
 from family_b import C, PropF, D
@@ -21,6 +22,45 @@ from audit_family_b_atlas import _sparse_element_matrix, _korn_estimate, _cell_g
 
 
 ATLAS = {"1x4": (1, 4), "1x8": (1, 8), "4x4": (4, 4)}
+MAX_RELATIVE_EIGENPAIR_RESIDUAL = 1e-6
+
+
+def json_safe(value):
+    """Replace non-finite floats with JSON null recursively."""
+    if isinstance(value, dict):
+        return {str(k): json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [json_safe(v) for v in value]
+    if isinstance(value, (float, np.floating)):
+        return float(value) if np.isfinite(value) else None
+    if isinstance(value, (int, np.integer)):
+        return int(value)
+    return value
+
+
+def write_strict_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(json_safe(value), indent=2, allow_nan=False) + "\n", encoding="utf-8")
+
+
+def dense_eigensolver_self_test():
+    """Cross-check sparse generalized extremes against dense scipy.linalg.eigh."""
+    C.NY = 1
+    model = PropF(2, (1.5, 0.3), "camber+thick")
+    K0 = _sparse_element_matrix(model, (0.0, 0.0), "elastic").tocsc()
+    K = _sparse_element_matrix(model, (0.37, -0.61), "elastic").tocsc()
+    K0 = (0.5 * (K0 + K0.T)).tocsc()
+    K = (0.5 * (K + K.T)).tocsc()
+    factor = cho_factor(K0, lower=True)
+    sparse = generalized_extremes(K, K0, factor)
+    dense = dense_eigh(K.toarray(), K0.toarray(), eigvals_only=True, check_finite=True)
+    observed = [min(x["lambda"] for x in sparse), max(x["lambda"] for x in sparse)]
+    expected = [float(dense[0]), float(dense[-1])]
+    errors = [abs(a-b) / max(1.0, abs(b)) for a,b in zip(observed, expected)]
+    if max(errors) > 1e-7:
+        raise AssertionError(f"sparse/dense generalized eigenvalue mismatch: {observed} vs {expected}")
+    return {"status": "PASS", "mesh": "2x1", "sparse_extremes": observed,
+            "dense_extremes": expected, "relative_errors": errors}
 MESHES = [(40, 4), (80, 8), (160, 16)]
 
 
@@ -59,6 +99,10 @@ def generalized_extremes(K, K0, factor, tol=2e-8):
         kv, k0v = K @ v, K0 @ v
         residual = float(np.linalg.norm(kv-lam*k0v) /
                          max(np.linalg.norm(kv)+abs(lam)*np.linalg.norm(k0v), 1e-300))
+        if not np.isfinite(lam) or not np.isfinite(residual):
+            raise ArithmeticError("non-finite generalized eigenvalue or residual")
+        if residual > MAX_RELATIVE_EIGENPAIR_RESIDUAL:
+            raise ArithmeticError(f"eigenpair residual {residual:.3e} exceeds {MAX_RELATIVE_EIGENPAIR_RESIDUAL:.1e}")
         results.append({"lambda": lam, "vector": v,
                         "K0_norm_squared": float(v @ (K0 @ v)),
                         "residual_relative": residual, "which": which})
@@ -114,7 +158,9 @@ def rotation_cs_ratio(model, z, zc, v):
                     omega_sq += wq * omega * omega
                     shear_sq += wq * gamma * gamma * delta * delta
 
-    if omega_sq <= 0.0 or shear_sq <= 0.0:
+    if not all(np.isfinite(x) for x in (numerator, omega_sq, shear_sq)):
+        raise ArithmeticError("non-finite rotation--shear quadrature sum")
+    if omega_sq == 0.0 or shear_sq == 0.0:
         return {
             "R": None, "status": "ABSTAIN_ZERO_DENOMINATOR_FACTOR",
             "rotation_squared_integral": omega_sq,
@@ -122,8 +168,11 @@ def rotation_cs_ratio(model, z, zc, v):
             "cross_integral": numerator,
         }
     ratio = abs(numerator) / (np.sqrt(omega_sq) * np.sqrt(shear_sq))
+    if not np.isfinite(ratio) or ratio > 1.0 + 1e-10:
+        raise ArithmeticError(f"rotation--shear Cauchy--Schwarz check failed: R={ratio}")
+    ratio = min(1.0, float(ratio))
     return {
-        "R": float(ratio), "status": "COMPUTED",
+        "R": ratio, "status": "COMPUTED",
         "rotation_squared_integral": float(omega_sq),
         "shear_thickness_squared_integral": float(shear_sq),
         "cross_integral": float(numerator),
@@ -236,9 +285,13 @@ def run_mesh(nx, ny, box, kappa):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--json", type=Path, required=True)
+    p.add_argument("--self-test", action="store_true", help="run the small dense/sparse eigenvalue cross-check and exit")
     p.add_argument("--meshes", nargs="+", default=[f"{x}x{y}" for x,y in MESHES])
     p.add_argument("--box", nargs=2, type=float, default=[1.5, 0.3])
     a = p.parse_args()
+    if a.self_test:
+        print(json.dumps(dense_eigensolver_self_test(), indent=2, allow_nan=False), flush=True)
+        return
     if [(int(v.split("x")[0]), int(v.split("x")[1])) for v in a.meshes] != MESHES:
         p.error("this registered run is fixed to 40x4, 80x8, 160x16")
     if list(a.box) != [1.5, 0.3]:
@@ -253,7 +306,9 @@ def main():
             "mesh_sequence": ["40x4","80x8","160x16"],
             "sample_rule": "9 per cell: four corners, four edge midpoints, centre",
             "cell_recentring": "K0 is assembled at each cell centre",
-            "eigensolver": "CHOLMOD sparse Cholesky + Lanczos SA and LA",
+            "eigensolver": "CHOLMOD sparse Cholesky + Lanczos SA and LA; small-mesh dense cross-check required",
+            "max_relative_eigenpair_residual": MAX_RELATIVE_EIGENPAIR_RESIDUAL,
+            "json_nonfinite_policy": "non-finite numerical values are serialized as null; strict JSON",
             "kappa_D": kappa,
             "atlas_divisions": {k: list(v) for k,v in ATLAS.items()},
             "decision_criteria": {
@@ -275,8 +330,7 @@ def main():
         result["cell_table"].extend(cells)
         result["rotation_alignment_per_mesh"].append(rotation)
         result["eigenpair_residuals"].extend(residuals)
-        a.json.parent.mkdir(parents=True, exist_ok=True)
-        a.json.write_text(json.dumps(result, indent=2, allow_nan=True)+"\n", encoding="utf-8")
+        write_strict_json(a.json, result)
         print(f"{spec}: atlas measurements checkpointed to {a.json}", flush=True)
     print(f"Wrote {a.json}", flush=True)
 
