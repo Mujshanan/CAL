@@ -182,3 +182,94 @@ def build_full_margin_primal_problem(polynomial: Polynomial):
         for exponent in MATCHING_EXPONENTS
     )
     return cp.Problem(cp.Maximize(t), constraints), grams, t
+
+
+def _fraction_inverse(matrix):
+    from fractions import Fraction
+
+    n = len(matrix)
+    work = [
+        [Fraction(value) for value in row]
+        + [Fraction(int(i == j)) for j in range(n)]
+        for i, row in enumerate(matrix)
+    ]
+    for col in range(n):
+        pivot = next((row for row in range(col, n) if work[row][col]), None)
+        if pivot is None:
+            raise ValueError("kernel basis Gram matrix is singular")
+        work[col], work[pivot] = work[pivot], work[col]
+        scale = work[col][col]
+        work[col] = [value / scale for value in work[col]]
+        for row in range(n):
+            if row == col:
+                continue
+            factor = work[row][col]
+            if factor:
+                work[row] = [
+                    a - factor * b for a, b in zip(work[row], work[col])
+                ]
+    return [row[n:] for row in work]
+
+
+def build_exposed_face_primal_problem(polynomial: Polynomial, functional):
+    """Build a primal SDP on a face certified by an exact exposing functional.
+
+    The functional must pair to zero with this RHS and have PSD full moment
+    matrices. For each Gram block, Z spans the exact rational moment kernel;
+    Q=Z R Z^T and Q >= t P, where P is the orthogonal projector onto range(Z).
+    Thus t is the smallest eigenvalue on the certified face, not on its
+    structurally zero orthogonal complement.
+    """
+    from experiments.ffd_bivariate_sdp.exact_verifier import (
+        verify_exposing_functional,
+    )
+
+    exposure = verify_exposing_functional(polynomial, functional)
+    if not exposure["verified"]:
+        raise ValueError("functional is not an exact exposing certificate")
+    bases = (Q0_BASIS, Q1_BASIS, Q2_BASIS)
+    grams = []
+    projectors = []
+    variables = []
+    constraints = []
+    t = cp.Variable(name="exposed_face_relative_margin")
+    for index, (basis, kernel) in enumerate(zip(bases, exposure["kernel_bases"])):
+        n, rank = len(basis), len(kernel)
+        if rank == 0:
+            gram = cp.Constant([[0.0] * n for _ in range(n)])
+            projector = cp.Constant([[0.0] * n for _ in range(n)])
+        else:
+            z_exact = [[kernel[col][row] for col in range(rank)]
+                       for row in range(n)]
+            gram_exact = [
+                [sum((z_exact[k][i] * z_exact[k][j] for k in range(n)),
+                     start=__import__("fractions").Fraction(0))
+                 for j in range(rank)]
+                for i in range(rank)
+            ]
+            inverse = _fraction_inverse(gram_exact)
+            projector_exact = [
+                [
+                    sum((z_exact[i][a] * inverse[a][b] * z_exact[j][b]
+                         for a in range(rank) for b in range(rank)),
+                        start=__import__("fractions").Fraction(0))
+                    for j in range(n)
+                ]
+                for i in range(n)
+            ]
+            z = cp.Constant([[float(value) for value in row] for row in z_exact])
+            reduced = cp.Variable((rank, rank), symmetric=True, name=f"R{index}_face")
+            gram = z @ reduced @ z.T
+            projector = cp.Constant(
+                [[float(value) for value in row] for row in projector_exact]
+            )
+            constraints.append(gram >> t * projector)
+            variables.append(reduced)
+        grams.append(gram)
+        projectors.append(projector)
+    constraints.extend(
+        _coefficient_expression(*grams, exponent)
+        == float(polynomial.get(exponent, 0))
+        for exponent in MATCHING_EXPONENTS
+    )
+    return cp.Problem(cp.Maximize(t), constraints), tuple(variables), t, exposure
