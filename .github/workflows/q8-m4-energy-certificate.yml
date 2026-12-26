@@ -5,6 +5,8 @@ on:
     paths:
       - "experiments/ffd_sos_certificate/q8_energy_certificate.py"
       - "experiments/ffd_sos_certificate/test_q8_energy_certificate.py"
+      - "experiments/ffd_sos_certificate/bernstein_bounds.py"
+      - "experiments/ffd_sos_certificate/test_bernstein_bounds.py"
       - "experiments/ffd_sos_certificate/q8_energy_polynomial.py"
       - "experiments/ffd_sos_certificate/q8_chebyshev_majorant.py"
       - "experiments/ffd_sos_certificate/compare_q8_global_local_cubic.py"
@@ -31,10 +33,19 @@ jobs:
         run: |
           python - <<'PY'
           import json
+          from fractions import Fraction
           from pathlib import Path
-          from experiments.ffd_sos_certificate.q8_energy_certificate import canonical_frozen_field_fingerprint
           source = json.loads(Path("q8-m4-frozen-field.json").read_text())
-          payload = canonical_frozen_field_fingerprint(source)
+          exchange = source["exchange_and_incumbent_polish"]
+          payload = {
+              "parameters": source["parameters"],
+              "independent_variables": source["independent_variables"],
+              "mesh": source["mesh"],
+              "amplitude": str(Fraction(str(source["amplitude"]))),
+              "exponents": exchange["global_exponents"],
+              "coefficients": [[str(Fraction(value)) for value in row]
+                               for row in exchange["global_coefficients_decimal_rational"]],
+          }
           Path("q8-m4-field-fingerprint.json").write_text(
               json.dumps(payload, sort_keys=True, separators=(",", ":")) + "\\n"
           )
