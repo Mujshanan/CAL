@@ -5,7 +5,7 @@ import pytest
 from dominance_regime import (
     atlas_strictly_dominates,
     cost_coefficients,
-    fallback_probability_first_order,
+    cellwise_fallback_probability,
     log_band_parameters,
     log_margin_is_undecided,
     query_count_regime,
@@ -34,9 +34,16 @@ def test_zero_eta_has_no_nonzero_width_band():
     assert log_band_parameters(0.0) == (0.0, 0.0)
 
 
-def test_fallback_approximation_is_first_order_not_clipped():
-    assert fallback_probability_first_order(0.02, 1.5) == pytest.approx(0.06)
-    assert fallback_probability_first_order(0.8, 1.0) == pytest.approx(1.6)
+def test_exact_cellwise_fallback_probability_uses_half_open_margin_band():
+    eta = 0.2
+    lo, hi = math.log1p(-eta), math.log1p(eta)
+    cells = [(0.2, lo, eta), (0.3, hi, eta), (0.5, 0.0, eta)]
+    assert cellwise_fallback_probability(cells) == pytest.approx(0.8)
+
+
+def test_exact_cellwise_fallback_probability_requires_partition_mass_one():
+    with pytest.raises(ValueError):
+        cellwise_fallback_probability([(0.4, 0.0, 0.2)])
 
 
 def test_cost_coefficients_match_a_minus_qd_model():
