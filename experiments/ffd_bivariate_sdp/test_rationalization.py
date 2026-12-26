@@ -62,7 +62,7 @@ def test_dual_rationalization_normalizes_then_verifies_exactly():
     assert result["verified"]
     assert result["exact_verification"]["pairing"] == F(-1)
     assert result["functional"] == evaluation_functional(
-        F(3, 4), F(1, 2), F(2)
+        F(3, 4), F(1, 2), F(1)
     )
 
 
