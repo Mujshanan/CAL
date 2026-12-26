@@ -70,7 +70,7 @@ def solve_problem(
             acceleration_lookback=10,
         )
         error = None
-    except Exception as exc:  # solver and modeling errors become logged abstentions
+    except cp.error.SolverError as exc:
         value = None
         error = f"{type(exc).__name__}: {exc}"
     wall_time = time.perf_counter() - started
