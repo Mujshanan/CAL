@@ -273,7 +273,7 @@ def subdivided_bernstein_slab_bound(
         "coefficients": [frac(c) for c in coeff],
         "slab": [frac(lower), frac(upper)], "target": frac(target),
         "max_depth": max_depth, "coefficient_error": frac(error),
-        "algorithm_version": 3,
+        "algorithm_version": 2,
     }
     fingerprint = hashlib.sha256(json.dumps(
         config, sort_keys=True, separators=(",", ":")
