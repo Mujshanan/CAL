@@ -5,6 +5,7 @@ from fractions import Fraction
 from typing import Sequence
 
 import cvxpy as cp
+import numpy as np
 
 from experiments.ffd_bivariate_sdp.exact_verifier import (
     MATCHING_EXPONENTS,
@@ -254,16 +255,16 @@ def build_exposed_face_primal_problem(polynomial: Polynomial, functional):
                 [
                     sum((z_exact[i][a] * inverse[a][b] * z_exact[j][b]
                          for a in range(rank) for b in range(rank)),
-                        start=__import__("fractions").Fraction(0))
+                        start=Fraction(0))
                     for j in range(n)
                 ]
                 for i in range(n)
             ]
-            z = cp.Constant([[float(value) for value in row] for row in z_exact])
+            z = cp.Constant(np.asarray(z_exact, dtype=float))
             reduced = cp.Variable((rank, rank), symmetric=True, name=f"R{index}_face")
             gram = z @ reduced @ z.T
             projector = cp.Constant(
-                [[float(value) for value in row] for row in projector_exact]
+                np.asarray(projector_exact, dtype=float)
             )
             constraints.extend([reduced >> 0, gram >> t * projector])
             variables.append(reduced)
