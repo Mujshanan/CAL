@@ -55,8 +55,8 @@ def checked_symmetrize(matrix, label, relative_tolerance=1e-10):
     relative_asymmetry = float(np.linalg.norm(skew.data)) / denominator
     if not np.isfinite(relative_asymmetry) or relative_asymmetry > relative_tolerance:
         raise ArithmeticError(
-            f\"{label} assembly asymmetry {relative_asymmetry:.3e} exceeds \"
-            f\"{relative_tolerance:.1e}\"
+            f"{label} assembly asymmetry {relative_asymmetry:.3e} exceeds "
+            f"{relative_tolerance:.1e}"
         )
     return (0.5 * (matrix + matrix.T)).tocsc(), relative_asymmetry
 
@@ -215,7 +215,7 @@ def run_mesh(nx, ny, box, kappa):
                 center = (0.5*(zbox[0]+zbox[1]), 0.5*(zbox[2]+zbox[3]))
                 K0, _ = checked_symmetrize(
                     _sparse_element_matrix(model, center, "elastic"),
-                    f\"K0 mesh={nx}x{ny} atlas={atlas} cell={(ia, ib)}\",
+                    f"K0 mesh={nx}x{ny} atlas={atlas} cell={(ia, ib)}",
                 )
                 factor = cho_factor(K0, lower=True)
                 theta = -1.0
@@ -225,7 +225,7 @@ def run_mesh(nx, ny, box, kappa):
                     full_box_sample_points.add(tuple(z))
                     K, _ = checked_symmetrize(
                         _sparse_element_matrix(model, z, "elastic"),
-                        f\"K mesh={nx}x{ny} z={z}\",
+                        f"K mesh={nx}x{ny} z={z}",
                     )
                     extremes = generalized_extremes(K, K0, factor)
                     lo = min(extremes, key=lambda x: x["lambda"])
@@ -263,14 +263,14 @@ def run_mesh(nx, ny, box, kappa):
     # The point set is deduplicated across atlas boundaries before eigensolves.
     K0_global, global_k0_asymmetry = checked_symmetrize(
         _sparse_element_matrix(model, (0.0, 0.0), "elastic"),
-        f\"global K0 mesh={nx}x{ny} at z=(0,0)\",
+        f"global K0 mesh={nx}x{ny} at z=(0,0)",
     )
     global_factor = cho_factor(K0_global, lower=True)
     worst_for_rotation = None
     for z in sorted(full_box_sample_points):
         K_global, _ = checked_symmetrize(
             _sparse_element_matrix(model, z, "elastic"),
-            f\"global-reference K mesh={nx}x{ny} z={z}\",
+            f"global-reference K mesh={nx}x{ny} z={z}",
         )
         extremes = generalized_extremes(K_global, K0_global, global_factor)
         lo = min(extremes, key=lambda item: item["lambda"])
@@ -362,6 +362,7 @@ def main():
                 "h_independence_falls": "decisive quantities grow without saturation",
             },
             "interpretation": "sampled numerical evidence only; no global/continuous bound",
+            "practical_coefficient_gate": "NOT_COMPUTED_IN_THIS_RUN; only the labelled non-decisive Korn diagnostic is reported, so this atlas does not measure practical coefficient-gate sharpness on the full box",
             "rotation_alignment_definition_verbatim": "Exact definitions, at each Gauss point of the reference configuration: Take the worst sampled full-box mode v, normalised by v^T K(0,0) v = 1, selected by maximizing the extreme generalized-eigenvalue deviation over the deduplicated union of atlas sample points, with every candidate mode computed against the single full-box reference K0=K(0,0). Let F=grad u be its reference displacement gradient. Decompose F=[[F11,F12],[F21,F22]], omega=(F21-F12)/2, gamma=(F21+F12)/2. The factor r is the local thickness stretch relative to the full-box reference: A=J(z)J(0,0)^(-1), r=A_22 in beam coordinates. R=|sum_q w_q omega_q gamma_q (1/r_q-1)|/(sqrt(sum_q w_q omega_q^2)*sqrt(sum_q w_q gamma_q^2(1/r_q-1)^2)), with reference Jacobian weights. Signed omega and gamma are retained. R is in [0,1] by Cauchy-Schwarz. R<=0.25 stable across meshes indicates factor-4 headroom. Mark ABSTAIN if either denominator factor vanishes.",
             "rotation_coordinate_convention": "beam-aligned element coordinates; e2 is the through-thickness reference direction; r=A[1,1]",
         },
