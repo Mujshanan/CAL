@@ -50,14 +50,14 @@ def test_single_element_interval_chebyshev_energy_lower_polynomial():
 
 
 def test_element_checkpoint_resume_matches_uninterrupted_assembly(tmp_path):
-    model = Q8TaperedBeamFE(nx=2, ny=1, m=4, amplitude=0.30)
+    model = Q8TaperedBeamFE(nx=5, ny=1, m=4, amplitude=0.30)
     zero_row = tuple(F(0) for _ in model.free)
     exponents = ((0, 0, 0),)
     coefficients = (zero_row,)
     checkpoint = tmp_path / "q8-energy-checkpoint.json"
 
     partial = build_q8_energy_lower_polynomial(
-        exponents, coefficients, nx=2, ny=1, m=4, amplitude=F(3, 10),
+        exponents, coefficients, nx=5, ny=1, m=4, amplitude=F(3, 10),
         element_limit=1, checkpoint_path=checkpoint,
     )
     assert partial["quadrature_points_used"] == 9
@@ -65,14 +65,14 @@ def test_element_checkpoint_resume_matches_uninterrupted_assembly(tmp_path):
     assert checkpoint.exists()
 
     resumed = build_q8_energy_lower_polynomial(
-        exponents, coefficients, nx=2, ny=1, m=4, amplitude=F(3, 10),
+        exponents, coefficients, nx=5, ny=1, m=4, amplitude=F(3, 10),
         checkpoint_path=checkpoint,
     )
     uninterrupted = build_q8_energy_lower_polynomial(
-        exponents, coefficients, nx=2, ny=1, m=4, amplitude=F(3, 10),
+        exponents, coefficients, nx=5, ny=1, m=4, amplitude=F(3, 10),
     )
     assert resumed["global_complete_assembly"]
-    assert resumed["quadrature_points_used"] == 18
+    assert resumed["quadrature_points_used"] == 45
     assert resumed["energy_midpoint_polynomial"] == uninterrupted["energy_midpoint_polynomial"]
     assert resumed["energy_uniform_coefficient_error"] == uninterrupted["energy_uniform_coefficient_error"]
     assert resumed["lower_polynomial"] == uninterrupted["lower_polynomial"]
@@ -81,17 +81,17 @@ def test_element_checkpoint_resume_matches_uninterrupted_assembly(tmp_path):
 
 
 def test_checkpoint_rejects_different_trial_field(tmp_path):
-    model = Q8TaperedBeamFE(nx=2, ny=1, m=4, amplitude=0.30)
+    model = Q8TaperedBeamFE(nx=5, ny=1, m=4, amplitude=0.30)
     zero_row = tuple(F(0) for _ in model.free)
     checkpoint = tmp_path / "q8-energy-checkpoint.json"
     build_q8_energy_lower_polynomial(
-        ((0, 0, 0),), (zero_row,), nx=2, ny=1, m=4,
+        ((0, 0, 0),), (zero_row,), nx=5, ny=1, m=4,
         element_limit=1, checkpoint_path=checkpoint,
     )
     changed_row = tuple(F(1) for _ in model.free)
     try:
         build_q8_energy_lower_polynomial(
-            ((0, 0, 0),), (changed_row,), nx=2, ny=1, m=4,
+            ((0, 0, 0),), (changed_row,), nx=5, ny=1, m=4,
             checkpoint_path=checkpoint,
         )
     except ValueError as exc:
