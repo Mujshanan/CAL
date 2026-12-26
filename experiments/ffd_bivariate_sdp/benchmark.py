@@ -35,6 +35,9 @@ def _fraction_summary(values: list[Fraction]) -> dict[str, Any]:
         "min": str(ordered[0]),
         "median": str(median),
         "max": str(ordered[-1]),
+        "min_approx": float(ordered[0]),
+        "median_approx": float(median),
+        "max_approx": float(ordered[-1]),
     }
 
 
@@ -256,9 +259,18 @@ def _markdown_report(result: dict[str, Any]) -> str:
         "",
         "## Margin distributions",
         "",
-        "Exact rational min/median/max are recorded in benchmark_summary.json "
-        "for Bernstein coefficients, verified primal Gram LDL pivots, and "
-        "failed primal LDL pivots.",
+        "| Margin | n | Min | Median | Max |",
+        "|---|---:|---:|---:|---:|",
+    ])
+    for name, margin in result["overall"]["margin_distributions"].items():
+        if margin["count"]:
+            lines.append(
+                f"| {name} | {margin['count']} | {margin['min_approx']:.6g} | "
+                f"{margin['median_approx']:.6g} | {margin['max_approx']:.6g} |"
+            )
+    lines.extend([
+        "",
+        "Exact rational min/median/max are retained in benchmark_summary.json.",
         "",
         result["timing_note"],
         "",
