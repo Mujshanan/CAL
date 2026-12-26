@@ -114,3 +114,35 @@ def test_boundary_rationalization_pins_nonzero_nullspace_coordinates():
     assert result["residual"] == (F(0),) * 25
     assert result["gram_matrices_reduced"][1][0][0] == F(1)
     assert result["gram_matrices_reduced"][2][0][0] == F(1)
+
+
+def test_nine_row_deletion_is_not_equivalent_to_full_qm_cone():
+    # Full-basis exact certificate: y^4 + y(1-y)y^2 = y^3.
+    polynomial = {(0, 3): F(1)}
+    q0 = _zeros(9)
+    q1 = _zeros(6)
+    q2 = _zeros(6)
+    q0[2][2] = F(1)  # Q0 basis exponent (0,2), proposed deleted row.
+    q2[1][1] = F(1)  # Q2 basis exponent (0,1).
+    full = verify_primal_certificate(polynomial, q0, q1, q2)
+    assert full["verified"], full
+
+    # In the proposed reduced map, coefficient (0,4) is exactly
+    # -Q2[(0,1),(0,1)]; RHS zero forces this diagonal to zero.
+    matrix = matching_matrix()
+    layout = variable_layout()
+    row_y4 = 5 * 0 + 4
+    y4_columns = [i for i, value in enumerate(matrix[row_y4]) if value]
+    assert len(y4_columns) == 1
+    tag, i, j = layout[y4_columns[0]]
+    assert (tag, i, j) == ("q2", 1, 1)
+    assert matrix[row_y4][y4_columns[0]] == F(-1)
+
+    # PSD then kills the entire reduced Q2 row for basis monomial y.
+    # Every possible (0,3) contribution uses that row, while Q0 has
+    # y-degree at most two and Q1 carries a positive x power.
+    row_y3 = 5 * 0 + 3
+    y3_columns = [i for i, value in enumerate(matrix[row_y3]) if value]
+    assert y3_columns
+    assert all(layout[i][0] == "q2" and 1 in layout[i][1:]
+               for i in y3_columns)
