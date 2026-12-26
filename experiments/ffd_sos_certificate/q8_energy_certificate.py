@@ -8,6 +8,7 @@ from fractions import Fraction as F
 from time import perf_counter
 import hashlib
 import json
+import sys
 
 from q8_exact_quadrature import (
     GAUSS_POINTS, GAUSS_WEIGHTS, exact_element_stiffness, enclose_q15,
@@ -392,6 +393,12 @@ def main():
     parser.add_argument("--checkpoint", default=None,
                         help="optional exact per-element assembly checkpoint JSON")
     args = parser.parse_args()
+
+    # Exact interval coefficients can produce rational numerators/denominators
+    # longer than Python 3.11's defensive 4,300-digit conversion limit. The
+    # certificate serializes these internally generated values exactly.
+    if hasattr(sys, "set_int_max_str_digits"):
+        sys.set_int_max_str_digits(0)
 
     source = json.loads(Path(args.input).read_text())
     exchange = source.get("exchange_and_incumbent_polish", {})
