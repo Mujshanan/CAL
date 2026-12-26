@@ -46,15 +46,27 @@ def log_band_parameters(eta: float) -> tuple[float, float]:
     return centre_shift, half_width
 
 
-def fallback_probability_first_order(eta: float, log_margin_density: float) -> float:
-    """First-order approximation 2*eta*f_X(0), not a probability guarantee."""
-    eta = float(eta)
-    density = float(log_margin_density)
-    if not math.isfinite(eta) or not 0.0 <= eta < 1.0:
-        raise ValueError("eta must be finite and lie in [0, 1)")
-    if not math.isfinite(density) or density < 0.0:
-        raise ValueError("log_margin_density must be finite and nonnegative")
-    return 2.0 * eta * density
+def cellwise_fallback_probability(cells) -> float:
+    """Compute fallback mass for a partition with constant cell margins.
+
+    Each item is (cell_measure, log_margin, eta).  This is the exact
+    discrete sum; no within-cell density is assumed.
+    """
+    total = fallback = 0.0
+    for measure, margin, eta in cells:
+        measure, margin, eta = float(measure), float(margin), float(eta)
+        if not math.isfinite(measure) or measure < 0.0:
+            raise ValueError("cell measure must be finite and nonnegative")
+        if not math.isfinite(margin):
+            raise ValueError("log margin must be finite")
+        if not math.isfinite(eta) or not 0.0 <= eta < 1.0:
+            raise ValueError("eta must be finite and lie in [0, 1)")
+        total += measure
+        if math.log1p(-eta) < margin <= math.log1p(eta):
+            fallback += measure
+    if not math.isclose(total, 1.0, rel_tol=1e-10, abs_tol=1e-12):
+        raise ValueError("cell measures must sum to one")
+    return fallback
 
 
 def cost_coefficients(
