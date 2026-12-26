@@ -90,10 +90,10 @@ def test_simpler_exact_21_counterexample_and_bernstein_coefficients():
 
 
 
-
 def test_full_quadratic_module_boundary_derivative_obstruction_is_exact():
     f = COUNTEREXAMPLE_F
     # Restricting f to y=0 gives zero; its y-derivative there is 4x(1-x).
+    assert all(j > 0 for _, j in f)
     assert deriv(f, 1) == {(1, 0): F(4), (2, 0): F(-4)}
     # The forced SOS restriction would have value -8 at x=2.
     assert F(4) * F(2) * (1 - F(2)) == F(-8)
