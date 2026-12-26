@@ -2,7 +2,7 @@ from fractions import Fraction as F
 
 from experiments.ffd_p2q1_exact.exact import (
     P_BASIS, S1_BASIS, S2_BASIS, SAMPLE_P, SAMPLE_Q,
-    bernstein_31, determinant, moment_matrices, verify_dual,
+    bernstein_31, determinant, moment_matrices, verify_dual,\n    sample_primal_certificate, verify_primal,
 )
 
 
@@ -28,3 +28,13 @@ def test_21_intrinsic_module_and_dual_dimensions():
     # for this nonnegative sample.
     assert verify_dual(determinant(SAMPLE_P, SAMPLE_Q), L)["pairing"] == 6
     assert not verify_dual(determinant(SAMPLE_P, SAMPLE_Q), L)["verified"]
+
+
+
+def test_boundary_bernstein_sample_has_exact_primal_qm_certificate():
+    f = determinant(SAMPLE_P, SAMPLE_Q)
+    q0, q1, q2 = sample_primal_certificate()
+    result = verify_primal(f, q0, q1, q2)
+    assert result["verified"], result
+    assert result["gram_psd"] == (True, True, True)
+    assert result["residual"] == (F(0),) * 15
