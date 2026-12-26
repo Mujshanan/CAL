@@ -158,6 +158,17 @@ def verify_dual(f: Poly, L: Sequence[F]) -> dict[str, object]:
     }
 
 
+# Simpler exact (2,1) counterexample: det D(y*A, y*B) = 4*x*y*(1-x).
+COUNTEREXAMPLE_P: Poly = {
+    (0, 1): F(-1, 2), (1, 1): F(1), (2, 1): F(1),
+}
+COUNTEREXAMPLE_Q: Poly = {
+    (0, 1): F(3, 2), (1, 1): F(-3), (2, 1): F(1),
+}
+COUNTEREXAMPLE_F: Poly = {
+    (1, 1): F(4), (2, 1): F(-4),
+}
+
 # An exact determinant-image sample found by a small-coefficient search.
 SAMPLE_P: Poly = {
     (2, 1): F(-2), (2, 0): F(2), (1, 1): F(2),
