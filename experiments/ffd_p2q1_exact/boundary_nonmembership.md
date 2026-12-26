@@ -99,19 +99,24 @@ refutation.
 ## Stronger unrestricted result and preordering comparison
 
 The coefficient-comparison argument above proves non-membership in the
-specified truncation. A stronger statement is now recorded separately:
-[
-f
-otinmathcal Q(x(1-x),y(1-y))
-]
-even when the SOS multipliers have arbitrary degrees. The proof differentiates
-the identity at (y=0) and forces the SOS polynomial
-(sigma_2(x,0)=4x(1-x)), which is negative at (x=2).
+specified truncation. A stronger statement is now established:
+\[
+f\notin\mathcal Q(x(1-x),y(1-y))
+\]
+even when the SOS multipliers have arbitrary degrees. Setting \(y=0\)
+forces \(\sigma_0(x,0)=\sigma_1(x,0)=0\), so both SOS polynomials are
+divisible by \(y^2\). Differentiating the identity in \(y\) at \(y=0\)
+then forces
+\[
+\sigma_2(x,0)=4x(1-x),
+\]
+which is impossible for an SOS polynomial because its value at \(x=2\)
+would be \(-8\).
 
-In contrast, (f) has an explicit rational preordering representation:
-[
+In contrast, \(f\) has an explicit rational preordering representation:
+\[
 f=x(1-x)(2y)^2+x(1-x)y(1-y)(2)^2.
-]
-Thus (f) belongs to the preordering but not to the full quadratic module.
-See [`full_module_preordering.md`](full_module_preordering.md) for the
+\]
+Thus \(f\) belongs to the preordering but not to the full quadratic module.
+See [\`full_module_preordering.md\`](full_module_preordering.md) for the
 complete proof and the combined Jacobian–Bernstein–preordering theorem.
