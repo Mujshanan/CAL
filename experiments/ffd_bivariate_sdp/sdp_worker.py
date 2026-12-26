@@ -106,8 +106,27 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
 
         rationalized = None
         if kind == "margin":
-            attempts.append(attempt)
-            if margin.value is not None and solve["status"] in {"optimal", "optimal_inaccurate"}:
+            if (margin.value is not None
+                    and solve["status"] in {"optimal", "optimal_inaccurate"}
+                    and all(matrix.value is not None for matrix in grams)):
+                candidate = [matrix.value.tolist() for matrix in grams]
+                exact_candidate = rationalize_primal_candidate(
+                    polynomial, candidate, denominator_bound=denominator_bound
+                )
+                attempt["exact_primal_verified"] = bool(exact_candidate["verified"])
+                attempt["exact_primal_reason"] = exact_candidate["reason"]
+                exact = exact_candidate.get("exact_verification", {})
+                pivots = exact.get("psd_pivots", ())
+                dimensions = (9, 6, 6)
+                full_face_interior = (
+                    exact_candidate["verified"]
+                    and len(pivots) == 3
+                    and all(len(block) == dimension and all(pivot > 0 for pivot in block)
+                            for block, dimension in zip(pivots, dimensions))
+                )
+                attempt["full_face_interior_verified"] = full_face_interior
+                attempt["exact_psd_pivots"] = pivots
+                attempts.append(attempt)
                 return {
                     "status": "MARGIN_ESTIMATE",
                     "timeout_stage": "none",
@@ -115,8 +134,10 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
                     "attempts": attempts,
                     "versions": last_versions,
                     "relative_margin_t_star": float(margin.value),
-                    "certificate": None,
+                    "full_face_interior_verified": full_face_interior,
+                    "certificate": _json_safe(exact_candidate) if exact_candidate["verified"] else None,
                 }
+            attempts.append(attempt)
         elif kind == "primal" and all(matrix.value is not None for matrix in grams):
             candidate = [matrix.value.tolist() for matrix in grams]
             rationalized = rationalize_primal_candidate(
