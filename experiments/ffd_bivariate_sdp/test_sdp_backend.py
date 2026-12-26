@@ -91,4 +91,4 @@ def test_exact_exposing_functional_builds_face_relative_margin_model():
     assert exposure["moment_ranks"] == (1, 0, 0)
     assert [gram.shape for gram in face_grams] == [(8, 8), (6, 6), (6, 6)]
     assert margin.shape == ()
-    assert len(problem.constraints) == 28
+    assert len(problem.constraints) == 31
