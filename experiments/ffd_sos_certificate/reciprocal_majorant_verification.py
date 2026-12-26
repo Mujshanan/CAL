@@ -124,23 +124,35 @@ def chebyshev_power_coefficients(theta, degree):
     return poly_scale(total, invs)
 
 
+def reciprocal_tail_bound(method, theta, degree):
+    """Return a rational interval enclosing the analytic truncation tail."""
+    theta = Q(theta)
+    if not 0 <= theta < 1: raise ValueError("theta must lie in [0,1)")
+    if degree < 0: raise ValueError("degree must be nonnegative")
+    if theta == 0:
+        return I(0)
+    if method == "taylor":
+        return I(theta**(degree+1) / (1-theta))
+    if method == "chebyshev":
+        s = sqrt_enclosure(1-theta*theta)
+        q = I(theta)/(I(1)+s)
+        return (I(2) * (q ** (degree+1))) / (s * (I(1)-q))
+    raise ValueError("method must be 'taylor' or 'chebyshev'")
+
+
 def reciprocal_polynomial(method, theta, degree):
     """Return interval monomial coefficients of the proposed majorant."""
     theta = Q(theta)
     if not 0 <= theta < 1: raise ValueError("theta must lie in [0,1)")
     if degree < 0: raise ValueError("degree must be nonnegative")
+    if method not in ("taylor", "chebyshev"):
+        raise ValueError("method must be 'taylor' or 'chebyshev'")
     if theta == 0: return [I(1)]
     if method == "taylor":
         p = [I((-1)**k) for k in range(degree+1)]
-        tail = I(theta**(degree+1) / (1-theta))
-    elif method == "chebyshev":
-        p = chebyshev_power_coefficients(theta, degree)
-        s = sqrt_enclosure(1-theta*theta)
-        q = I(theta)/(I(1)+s)
-        tail = (I(2) * (q ** (degree+1))) / (s * (I(1)-q))
     else:
-        raise ValueError("method must be 'taylor' or 'chebyshev'")
-    p[0] = p[0] + tail
+        p = chebyshev_power_coefficients(theta, degree)
+    p[0] = p[0] + reciprocal_tail_bound(method, theta, degree)
     return p
 
 
@@ -193,10 +205,15 @@ def certify_nonnegative(power, theta, max_depth=18):
     initial = power_to_bernstein_on_interval(power, theta)
     stack = [(initial, 0, Q(-theta), Q(theta))]
     max_seen = 0
+    terminal_min_lower = None
+    terminal_coeff_count = 0
     while stack:
         b, depth, left, right = stack.pop()
         max_seen = max(max_seen, depth)
         if all(x.lo >= 0 for x in b):
+            local_min = min(x.lo for x in b)
+            terminal_min_lower = local_min if terminal_min_lower is None else min(terminal_min_lower, local_min)
+            terminal_coeff_count += len(b)
             continue
         # Exact rational point witness at subinterval midpoint.
         mid = (left+right)/2
@@ -208,7 +225,9 @@ def certify_nonnegative(power, theta, max_depth=18):
         l, r = split_bernstein(b)
         stack.append((r, depth+1, mid, right))
         stack.append((l, depth+1, left, mid))
-    return {"status":"PASS", "subdivision_depth":max_seen}
+    return {"status":"PASS", "subdivision_depth":max_seen,
+            "terminal_min_bernstein_lower":str(terminal_min_lower),
+            "terminal_bernstein_coefficient_count":terminal_coeff_count}
 
 
 def verify_majorant(method, theta, degree, max_depth=18):
@@ -216,9 +235,12 @@ def verify_majorant(method, theta, degree, max_depth=18):
     p = reciprocal_polynomial(method, theta, degree)
     residual = residual_coefficients(p)
     result = certify_nonnegative(residual, theta, max_depth=max_depth)
+    widths = [x.hi-x.lo for x in p]
     return {
         "method":method, "theta":str(theta), "degree":degree,
         "coefficient_count":len(p),
         "max_coefficient_abs_upper":str(max(max(abs(x.lo),abs(x.hi)) for x in p)),
+        "max_coefficient_interval_width":str(max(widths)),
+        "tail_bound_interval":reciprocal_tail_bound(method, theta, degree),
         "positivity":result, "coefficients":p,
     }
