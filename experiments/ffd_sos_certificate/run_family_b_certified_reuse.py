@@ -193,6 +193,17 @@ def run(args):
         if mesh == "80x8":
             main_cells = mesh_record["cells"]
 
+    # Do not start query scoring if the registered certification budget
+    # expired or the main-mesh cell table is incomplete.
+    if (time.monotonic() >= deadline or main_cells is None or
+        len(main_cells) != 16 or any(
+            c.get("status") == "ABSTAIN_TIMEOUT" for c in main_cells.values()
+        )):
+        report["status"] = "PARTIAL_TIMEOUT"
+        report["disposition"] = "ABSTAIN_TIMEOUT_BEFORE_QUERY_SCORING"
+        write_json(output, report)
+        return report
+
     # Ground-truth pool is a separate design step used only to choose
     # deliberately near-limit test points; its cost is reported separately.
     C.NY = 8
@@ -200,6 +211,11 @@ def run(args):
     pool_start = time.perf_counter()
     pool = {}
     for z in grid_points(17):
+        if time.monotonic() >= deadline:
+            report["status"] = "PARTIAL_TIMEOUT"
+            report["disposition"] = "ABSTAIN_TIMEOUT_DURING_BOUNDARY_SELECTION_POOL"
+            write_json(output, report)
+            return report
         pool[z] = solve_full_fem(main_model, z)
     selection_pool_seconds = time.perf_counter()-pool_start
     uniform, near_c, near_d = select_queries(
