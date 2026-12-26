@@ -72,3 +72,23 @@ def test_full_cone_margin_model_keeps_all_gram_rows_and_matching_slots():
     assert [gram.shape for gram in grams] == [(9, 9), (6, 6), (6, 6)]
     assert margin.shape == ()
     assert len(problem.constraints) == 28
+
+
+def test_exact_exposing_functional_builds_face_relative_margin_model():
+    from experiments.ffd_bivariate_sdp.exact_verifier import (
+        box_module_boundary_polynomial,
+    )
+    from experiments.ffd_bivariate_sdp.sdp_models import (
+        build_exposed_face_primal_problem,
+    )
+
+    polynomial = box_module_boundary_polynomial()
+    evaluation_at_origin = (F(1),) + (F(0),) * 24
+    problem, face_grams, margin, exposure = build_exposed_face_primal_problem(
+        polynomial, evaluation_at_origin
+    )
+    assert exposure["verified"]
+    assert exposure["moment_ranks"] == (1, 0, 0)
+    assert [gram.shape for gram in face_grams] == [(8, 8), (6, 6), (6, 6)]
+    assert margin.shape == ()
+    assert len(problem.constraints) == 28
