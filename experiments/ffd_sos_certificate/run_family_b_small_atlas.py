@@ -351,6 +351,7 @@ def main():
             "sample_rule": "9 per cell: four corners, four edge midpoints, centre",
             "cell_recentring": "K0 is assembled at each cell centre",
             "eigensolver": "CHOLMOD sparse Cholesky + Lanczos SA and LA; small-mesh dense cross-check required",
+            "eigensolver_limitation": "SA with ncv=24 can miss the true smallest eigenvalue in clustered spectra; residual checks validate returned eigenpairs, not extremality; exploratory numerical evidence only",
             "max_relative_eigenpair_residual": MAX_RELATIVE_EIGENPAIR_RESIDUAL,
             "json_nonfinite_policy": "non-finite numerical values are serialized as null; strict JSON",
             "kappa_D": kappa,
