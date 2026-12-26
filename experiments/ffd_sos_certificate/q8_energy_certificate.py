@@ -561,6 +561,7 @@ def main():
         "bernstein_leaf_count": bound["leaf_count"],
         "bernstein_pruned_box_count": bound["pruned_box_count"],
         "bernstein_max_depth_reached": bound["max_depth"],
+        "lower_bound_valid": bound["lower_bound_valid"],
         "lower_bound_certified": bound["lower_bound_valid"],
         "positive_lower_bound_proved": bound["positive_lower_bound_proved"],
         "upper_bound_certified": True,
@@ -578,6 +579,7 @@ def main():
         "certified_relative_gap_over_lower": (
             str(relative_gap) if relative_gap is not None else None
         ),
+        "compliance_bracket_valid": True,
         "compliance_bracket_certified": True,
         "bernstein_target_met": bound["bernstein_target_met"],
         "limitations": [
