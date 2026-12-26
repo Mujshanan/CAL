@@ -51,6 +51,9 @@ class I:
             if k & 1: out = out * base
             base = base * base; k >>= 1
         return out
+    def __eq__(self, other):
+        o = as_i(other)
+        return self.lo == o.lo and self.hi == o.hi
     def __repr__(self):
         return f"I({self.lo}, {self.hi})"
 
