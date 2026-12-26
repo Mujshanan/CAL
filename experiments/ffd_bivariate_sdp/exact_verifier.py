@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from fractions import Fraction
 from math import comb
-from typing import Iterable, Sequence
+from typing import Sequence
 
 Q = Fraction
 Exponent = tuple[int, int]
