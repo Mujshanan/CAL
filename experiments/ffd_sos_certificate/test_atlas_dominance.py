@@ -3,7 +3,7 @@ import math
 import pytest
 
 from atlas_dominance import (
-    approximate_fallback_probability,
+    cellwise_fallback_probability_from_margins,
     compare_dominance,
     compliance_interval,
     fallback_threshold,
@@ -18,7 +18,7 @@ def test_exact_log_band_is_asymmetric_and_matches_interval():
     assert lower == pytest.approx(100.0 / 1.2)
     assert upper == pytest.approx(100.0 / 0.8)
     assert is_undecided(100.0, eta, lower)
-    assert is_undecided(100.0, eta, upper)
+    assert not is_undecided(100.0, eta, upper)
     assert not is_undecided(100.0, eta, lower * 0.999)
     lo, hi, center, half = log_margin_band(eta)
     assert lo == pytest.approx(math.log1p(-eta))
@@ -28,8 +28,21 @@ def test_exact_log_band_is_asymmetric_and_matches_interval():
     assert not math.isclose(abs(lo), hi)
 
 
-def test_small_eta_fallback_approximation():
-    assert approximate_fallback_probability(0.01, 1.5) == pytest.approx(0.03)
+def test_cellwise_fallback_probability_uses_exact_half_open_band():
+    eta = 0.2
+    lo, hi = math.log1p(-eta), math.log1p(eta)
+    cells = [
+        (0.2, lo, eta),       # strict lower endpoint: not undecided
+        (0.3, hi, eta),       # upper endpoint: undecided
+        (0.1, 0.0, eta),      # interior: undecided
+        (0.4, hi + 1e-6, eta) # outside: not undecided
+    ]
+    assert cellwise_fallback_probability_from_margins(cells) == pytest.approx(0.4)
+
+
+def test_cellwise_probability_requires_normalized_partition():
+    with pytest.raises(ValueError):
+        cellwise_fallback_probability_from_margins([(0.5, 0.0, 0.2)])
 
 
 @pytest.mark.parametrize(
