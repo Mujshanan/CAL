@@ -220,6 +220,8 @@ def exact_psd_ldlt(matrix: Matrix) -> dict[str, object]:
                 "is_psd": False,
                 "reason": "negative_diagonal",
                 "pivots": tuple(pivots),
+                "failure_pivot": work[k][k],
+                "failure_index": permutation[k],
                 "permutation": tuple(permutation),
             }
 
@@ -237,6 +239,8 @@ def exact_psd_ldlt(matrix: Matrix) -> dict[str, object]:
                     "is_psd": False,
                     "reason": "zero_diagonal_nonzero_block",
                     "pivots": tuple(pivots),
+                    "failure_pivot": Q(0),
+                    "failure_index": permutation[k],
                     "permutation": tuple(permutation),
                 }
             return {
