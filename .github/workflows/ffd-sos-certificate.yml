@@ -42,6 +42,8 @@ jobs:
           python -m pip install pytest==8.3.5
           cd experiments/ffd_sos_certificate
           python -m pytest -q
+      - name: Validate certified-reuse runner entry point
+        run: python experiments/ffd_sos_certificate/run_family_b_certified_reuse.py --help
       - name: Validate sparse eigensolver against dense reference
         run: python experiments/ffd_sos_certificate/run_family_b_small_atlas.py --json /tmp/self-test.json --self-test
       - name: Run the registered small atlas

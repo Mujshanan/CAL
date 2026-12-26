@@ -9,7 +9,9 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import signal
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -29,6 +31,37 @@ NON_COVERED = [
     "non-rigid connections unless represented by declared stiffness",
     "continuum-mesh error and other geometry families",
 ]
+
+
+class WallClockTimeout(TimeoutError):
+    """A bounded experiment stage exceeded its registered wall-clock budget."""
+
+
+@contextmanager
+def wall_clock_timeout(seconds):
+    """Interrupt a single blocking stage on the Linux CI runner."""
+    if seconds <= 0:
+        raise WallClockTimeout("no wall-clock budget remains")
+    if not hasattr(signal, "setitimer"):
+        raise RuntimeError("hard stage timeouts require POSIX setitimer support")
+    started = time.monotonic()
+    previous_handler = signal.getsignal(signal.SIGALRM)
+    previous_timer = signal.getitimer(signal.ITIMER_REAL)
+
+    def expire(_signum, _frame):
+        raise WallClockTimeout(f"stage exceeded {seconds:.3f}s timeout")
+
+    signal.signal(signal.SIGALRM, expire)
+    signal.setitimer(signal.ITIMER_REAL, seconds)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous_handler)
+        if previous_timer[0] > 0:
+            remaining = max(0.0, previous_timer[0]-(time.monotonic()-started))
+            if remaining > 0:
+                signal.setitimer(signal.ITIMER_REAL, remaining, previous_timer[1])
 
 
 def write_json(path, data):
@@ -149,11 +182,15 @@ def run(args):
                     continue
                 start = time.perf_counter()
                 try:
-                    cert = certify_family_b_cell(
-                        model, cell_box(i,j), dps=60, inverse_digits=14,
-                        include_proof_matrices=False, max_free_dofs=2000,
-                        proof_dir=proof_dir/mesh, proof_name=f"cell_{i}_{j}",
-                    )
+                    remaining = deadline-time.monotonic()
+                    with wall_clock_timeout(min(args.cell_timeout_seconds, remaining)):
+                        cert = certify_family_b_cell(
+                            model, cell_box(i,j), dps=60, inverse_digits=14,
+                            include_proof_matrices=False, max_free_dofs=2000,
+                            proof_dir=proof_dir/mesh, proof_name=f"cell_{i}_{j}",
+                        )
+                except WallClockTimeout as exc:
+                    cert = {"status":"ABSTAIN_TIMEOUT", "reason":str(exc)}
                 except Exception as exc:
                     cert = {"status": "ABSTAIN_CERTIFICATION_EXCEPTION",
                             "reason": f"{type(exc).__name__}: {exc}"}
@@ -216,7 +253,16 @@ def run(args):
             report["disposition"] = "ABSTAIN_TIMEOUT_DURING_BOUNDARY_SELECTION_POOL"
             write_json(output, report)
             return report
-        pool[z] = solve_full_fem(main_model, z)
+        try:
+            remaining = deadline-time.monotonic()
+            with wall_clock_timeout(min(args.fem_solve_timeout_seconds, remaining)):
+                pool[z] = solve_full_fem(main_model, z)
+        except WallClockTimeout as exc:
+            report["status"] = "PARTIAL_TIMEOUT"
+            report["boundary_selection_pool_completed"] = len(pool)
+            report["disposition"] = f"ABSTAIN_TIMEOUT_DURING_BOUNDARY_SELECTION_POOL: {exc}"
+            write_json(output, report)
+            return report
     selection_pool_seconds = time.perf_counter()-pool_start
     uniform, near_c, near_d = select_queries(
         pool, args.compliance_limit, args.displacement_limit
@@ -346,11 +392,14 @@ def main():
     parser.add_argument("--minimum-decision-rate",type=float,required=True)
     parser.add_argument("--minimum-speedup",type=float,required=True)
     parser.add_argument("--timeout-seconds",type=int,default=2400)
+    parser.add_argument("--cell-timeout-seconds",type=float,default=180.0)
+    parser.add_argument("--fem-solve-timeout-seconds",type=float,default=30.0)
     args=parser.parse_args()
     if not 0<=args.minimum_decision_rate<=1:
         parser.error("--minimum-decision-rate must lie in [0,1]")
-    if args.minimum_speedup<=0 or args.timeout_seconds<1:
-        parser.error("speedup and timeout must be positive")
+    if (args.minimum_speedup<=0 or args.timeout_seconds<1 or
+        args.cell_timeout_seconds<=0 or args.fem_solve_timeout_seconds<=0):
+        parser.error("speedup and all timeout values must be positive")
     if args.compliance_limit<0 or args.displacement_limit<0:
         parser.error("engineering limits must be nonnegative")
     for name in ("compliance_clause","compliance_version",
