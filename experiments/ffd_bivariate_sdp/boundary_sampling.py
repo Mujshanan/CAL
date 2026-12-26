@@ -51,15 +51,26 @@ def generate_boundary_bernstein_samples(
     samples = []
     seen = set()
     for index in range(sample_count):
-        seed = seed_base + index
-        rng = random.Random(seed)
-        x_low = rng.choice(LOW_SLOPES)
-        y_low = rng.choice(LOW_SLOPES)
-        x_high = rng.choice(HIGH_SLOPES)
-        y_high = rng.choice(HIGH_SLOPES)
-        x_slopes = (x_low, x_high) if rng.randrange(2) == 0 else (x_high, x_low)
-        y_slopes = (y_low, y_high) if rng.randrange(2) == 0 else (y_high, y_low)
-        net = boundary_control_net(x_slopes, y_slopes)
+        attempt = 0
+        while True:
+            seed = seed_base + index * 1000 + attempt
+            rng = random.Random(seed)
+            x_low = rng.choice(LOW_SLOPES)
+            y_low = rng.choice(LOW_SLOPES)
+            x_high = rng.choice(HIGH_SLOPES)
+            y_high = rng.choice(HIGH_SLOPES)
+            x_slopes = (x_low, x_high) if rng.randrange(2) == 0 else (x_high, x_low)
+            y_slopes = (y_low, y_high) if rng.randrange(2) == 0 else (y_high, y_low)
+            net = boundary_control_net(x_slopes, y_slopes)
+            signature = tuple(
+                coordinate for row in net for point in row for coordinate in point
+            )
+            if signature not in seen:
+                seen.add(signature)
+                break
+            attempt += 1
+            if attempt > 100:
+                raise RuntimeError("could not draw a distinct boundary sample")
         polynomial = determinant_polynomial(net)
         bernstein = bernstein_sign_check(polynomial)
         minimum = bernstein["min_coefficient"]
@@ -67,12 +78,6 @@ def generate_boundary_bernstein_samples(
             raise ArithmeticError(
                 f"constructed sample {index} missed boundary band: {minimum}"
             )
-        signature = tuple(
-            coordinate for row in net for point in row for coordinate in point
-        )
-        if signature in seen:
-            raise ArithmeticError("duplicate deterministic boundary sample")
-        seen.add(signature)
         grid_values = tuple(poly_evaluate(polynomial, x, y) for x, y in GRID)
         samples.append({
             "net": net,
