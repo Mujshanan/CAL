@@ -137,3 +137,37 @@ def test_exact_exposing_functional_proves_boundary_sample_face():
     assert len(result["kernel_bases"][0]) == 8
     assert len(result["kernel_bases"][1]) == 6
     assert len(result["kernel_bases"][2]) == 6
+
+
+def test_four_corner_exposure_strictly_improves_boundary_face():
+    from experiments.ffd_bivariate_sdp.exact_verifier import (
+        box_module_boundary_polynomial,
+        evaluation_functional,
+        verify_exposing_functional,
+    )
+
+    polynomial = box_module_boundary_polynomial()
+    corner_functionals = (
+        evaluation_functional(F(0), F(0), F(1)),
+        evaluation_functional(F(1), F(0), F(1)),
+        evaluation_functional(F(0), F(1), F(1)),
+        evaluation_functional(F(1), F(1), F(1)),
+    )
+    functional = tuple(
+        sum((corner[index] for corner in corner_functionals), F(0))
+        for index in range(25)
+    )
+
+    result = verify_exposing_functional(polynomial, functional)
+    assert result["verified"], result
+    assert result["pairing"] == F(0)
+    assert result["moment_psd"] == (True, True, True)
+    assert result["moment_ranks"] == (4, 0, 0)
+    assert tuple(len(kernel) for kernel in result["kernel_bases"]) == (5, 6, 6)
+
+    # The four-corner witness exposes a strictly smaller Q0 face than
+    # evaluation at the origin alone (rank 4 rather than rank 1).
+    origin = evaluation_functional(F(0), F(0), F(1))
+    origin_result = verify_exposing_functional(polynomial, origin)
+    assert origin_result["verified"]
+    assert result["moment_ranks"][0] > origin_result["moment_ranks"][0]
