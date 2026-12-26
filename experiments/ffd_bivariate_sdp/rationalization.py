@@ -25,7 +25,10 @@ def _variable_layout():
         for row in range(len(basis)):
             for col in range(row, len(basis)):
                 layout.append((tag, row, col))
-    return layout
+    # Preserve rounded diagonal entries (the PSD-critical coordinates) as
+    # nullspace variables whenever possible.  The constant Q0 diagonal is
+    # still necessarily a pivot for the constant polynomial coefficient.
+    return sorted(layout, key=lambda item: item[1] == item[2])
 
 
 def _unit_gram_polynomial(tag: str, row: int, col: int) -> Polynomial:
