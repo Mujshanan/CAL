@@ -20,11 +20,6 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m py_compile experiments/ffd_sos_certificate/family_b.py experiments/ffd_sos_certificate/audit_family_b_atlas.py experiments/ffd_sos_certificate/run_family_b_small_atlas.py
-      - name: Run atlas regression tests
-        run: |
-          python -m pip install numpy==2.4.6 scipy==1.17.1 pytest==8.3.5
-          cd experiments/ffd_sos_certificate
-          python -m pytest -q
 
   small-atlas:
     runs-on: ubuntu-latest
@@ -40,6 +35,11 @@ jobs:
           sudo apt-get install -y libsuitesparse-dev
           python -m pip install --upgrade pip
           python -m pip install -r experiments/ffd_sos_certificate/requirements.txt scikit-sparse==0.5.1
+      - name: Run atlas regression tests
+        run: |
+          python -m pip install pytest==8.3.5
+          cd experiments/ffd_sos_certificate
+          python -m pytest -q
       - name: Validate sparse eigensolver against dense reference
         run: python experiments/ffd_sos_certificate/run_family_b_small_atlas.py --json /tmp/self-test.json --self-test
       - name: Run the registered small atlas
