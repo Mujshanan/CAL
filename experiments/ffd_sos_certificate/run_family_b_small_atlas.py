@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy.sparse.linalg import LinearOperator, eigsh
-from sksparse.cholmod import cholesky
+from sksparse.cholmod import cho_factor
 
 from family_b import C, PropF, D
 from audit_family_b_atlas import _sparse_element_matrix, _korn_estimate, _cell_geometry, _gate
@@ -32,49 +32,32 @@ def cell_samples(a, b, n0, n1):
     return [(float(x), float(y)) for x in xs for y in ys], (x0, x1, y0, y1)
 
 
-def extreme_pair(K, factor, tol=2e-8):
-    """Both spectral ends of L^-1 K L^-T, where K0=L L^T."""
-    n = K.shape[0]
-
-    def apply(u):
-        v = factor.solve_Lt(np.asarray(u, dtype=float))
-        return factor.solve_L(np.asarray(K @ v, dtype=float))
-
-    op = LinearOperator((n, n), matvec=apply, dtype=np.float64)
-    out = []
-    for which in ("SA", "LA"):
-        vals, vecs = eigsh(op, k=1, which=which, tol=tol,
-                           maxiter=max(3000, 12*n), ncv=min(n, 24))
-        lam = float(vals[0])
-        v = factor.solve_Lt(np.asarray(vecs[:, 0], dtype=float))
-        kv = K @ v
-        k0v = factor.solve_A(np.asarray(K0_global @ v, dtype=float)) if False else None
-        # The generalized residual is evaluated by the caller with its K0.
-        out.append((lam, v))
-    return out
-
-
 def generalized_extremes(K, K0, factor, tol=2e-8):
+    """Lanczos generalized eigenvalue extremes using a CHOLMOD K0 factor.
+
+    scikit-sparse >=0.5 returns sparse factors from cholesky() and changed
+    the factor-object API. cho_factor() provides a permutation-aware solve
+    for K0 x=b, which SciPy's generalized Lanczos iteration consumes as Minv.
+    """
     n = K.shape[0]
-
-    def apply(u):
-        v = factor.solve_Lt(np.asarray(u, dtype=float))
-        return factor.solve_L(np.asarray(K @ v, dtype=float))
-
-    op = LinearOperator((n, n), matvec=apply, dtype=np.float64)
+    minv = LinearOperator(
+        (n, n), matvec=lambda b: np.asarray(factor.solve(np.asarray(b, dtype=float))),
+        dtype=np.float64,
+    )
     results = []
     for which in ("SA", "LA"):
-        vals, vecs = eigsh(op, k=1, which=which, tol=tol,
-                           maxiter=max(3000, 12*n), ncv=min(n, 24))
+        vals, vecs = eigsh(
+            K, k=1, M=K0, Minv=minv, which=which, tol=tol,
+            maxiter=max(3000, 12*n), ncv=min(n, 24),
+        )
         lam = float(vals[0])
-        v = np.asarray(factor.solve_Lt(np.asarray(vecs[:, 0], dtype=float)))
+        v = np.asarray(vecs[:, 0], dtype=float)
         kv, k0v = K @ v, K0 @ v
         residual = float(np.linalg.norm(kv-lam*k0v) /
                          max(np.linalg.norm(kv)+abs(lam)*np.linalg.norm(k0v), 1e-300))
         results.append({"lambda": lam, "vector": v,
                         "residual_relative": residual, "which": which})
     return results
-
 
 def run_mesh(nx, ny, box, kappa):
     C.NY = ny
@@ -93,7 +76,7 @@ def run_mesh(nx, ny, box, kappa):
                 center = (0.5*(zbox[0]+zbox[1]), 0.5*(zbox[2]+zbox[3]))
                 K0 = _sparse_element_matrix(model, center, "elastic").tocsc()
                 K0 = (0.5*(K0 + K0.T)).tocsc()
-                factor = cholesky(K0)
+                factor = cho_factor(K0, lower=True)
                 theta = -1.0
                 low_lam, high_lam = float("inf"), -float("inf")
                 point_rows = []
