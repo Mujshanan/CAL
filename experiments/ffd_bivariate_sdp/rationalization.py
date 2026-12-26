@@ -135,13 +135,14 @@ def _candidate_vector(
     if len(matrices) != 3:
         raise ValueError("three Gram matrices are required")
     values = []
-    for matrix, size in zip(matrices, expected):
-        if matrix is None or len(matrix) != size or any(len(row) != size for row in matrix):
+    matrix_by_tag = dict(zip(("q0", "q1", "q2"), matrices))
+    for tag, row, col in _variable_layout():
+        matrix = matrix_by_tag[tag]
+        size = {"q0": expected[0], "q1": expected[1], "q2": expected[2]}[tag]
+        if matrix is None or len(matrix) != size or any(len(item) != size for item in matrix):
             raise ValueError("solver Gram matrix has an invalid shape")
-        for row in range(size):
-            for col in range(row, size):
-                symmetric_value = (float(matrix[row][col]) + float(matrix[col][row])) / 2
-                values.append(_fractionalize(symmetric_value, denominator_bound))
+        symmetric_value = (float(matrix[row][col]) + float(matrix[col][row])) / 2
+        values.append(_fractionalize(symmetric_value, denominator_bound))
     return tuple(values)
 
 
