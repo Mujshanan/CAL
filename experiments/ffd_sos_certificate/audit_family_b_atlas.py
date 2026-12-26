@@ -24,6 +24,27 @@ from scipy.sparse.linalg import eigsh
 from family_b import C, D, H, L, PropF
 
 
+def _json_safe(value):
+    """Convert NumPy values and non-finite floats to strict-JSON values."""
+    if isinstance(value, (bool, np.bool_)):
+        return bool(value)
+    if isinstance(value, np.ndarray):
+        return _json_safe(value.tolist())
+    if isinstance(value, dict):
+        return {str(k): _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(v) for v in value]
+    if isinstance(value, (float, np.floating)):
+        return float(value) if np.isfinite(value) else None
+    if isinstance(value, (int, np.integer)):
+        return int(value)
+    return value
+
+
+def _strict_json_dumps(value, **kwargs):
+    return json.dumps(_json_safe(value), allow_nan=False, **kwargs)
+
+
 def _mesh(value):
     try:
         nx, ny = (int(v) for v in value.lower().split("x"))
@@ -364,7 +385,7 @@ def main():
             item={"summary":summary,**detail}
             payload={"checkpoint_key":checkpoint_key,"result":item}
             tmp=shard.with_suffix(shard.suffix+".tmp")
-            tmp.write_text(json.dumps(payload,allow_nan=True,separators=(",",":"))+"\n",encoding="utf-8")
+            tmp.write_text(_strict_json_dumps(payload,separators=(",",":"))+"\n",encoding="utf-8")
             tmp.replace(shard)
             print(f"Checkpointed {mesh} to {shard}")
         results.append(item)
@@ -372,14 +393,14 @@ def main():
         print(f"{summary['mesh']}: true theta={summary['sampled_true_theta']:.6g}; "
               f"full gate={summary['full_box_coefficient_gate_theta']:.6g}; "
               f"CK={summary['korn']['C_K']:.6g}; "
-              f"R={summary['worst_sample']['rotation_alignment_R']:.6g}")
+              "rotation diagnostic=RETIRED")
         for name,row in summary["atlas_summaries"].items():
             print(f"  {name}: cells={row['cell_count']}, "
                   f"max gate theta={row['max_cell_theta_gate']:.6g}, "
                   f"max sampled truth={row['max_cell_sampled_true_theta']:.6g}, "
                   f"all <1={row['all_cells_gate_below_one']}")
     a.json.parent.mkdir(parents=True,exist_ok=True)
-    a.json.write_text(json.dumps(results,indent=2,allow_nan=True)+"\n",encoding="utf-8")
+    a.json.write_text(_strict_json_dumps(results,indent=2)+"\n",encoding="utf-8")
     print(f"Wrote {a.json}")
     if a.csv:
         a.csv.parent.mkdir(parents=True,exist_ok=True)
