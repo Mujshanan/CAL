@@ -2,7 +2,7 @@
 from fractions import Fraction as F
 
 from experiments.ffd_bivariate_sdp.exact_verifier import (
-    Q0_BASIS, Q1_BASIS, Q2_BASIS, box_module_boundary_polynomial,
+    box_module_boundary_polynomial,
     constant_dual_functional, determinant_polynomial, folded_control_net,
     identity_control_net, verify_dual_certificate, verify_primal_certificate,
 )
