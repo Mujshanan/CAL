@@ -1,0 +1,20 @@
+name: Reciprocal majorant verification
+
+on:
+  push:
+    branches:
+      - experiment/reciprocal-majorant-verification
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  exact-interval-verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run exact-rational verifier tests
+        run: python -m unittest discover -s experiments/ffd_sos_certificate -p 'test_reciprocal_majorant_verification.py' -v
