@@ -146,3 +146,22 @@ def test_nine_row_deletion_is_not_equivalent_to_full_qm_cone():
     assert y3_columns
     assert all(layout[i][0] == "q2" and 1 in layout[i][1:]
                for i in y3_columns)
+
+
+def test_common_four_block_margin_is_forced_nonpositive_on_this_map():
+    matrix = matching_matrix()
+    layout = variable_layout()
+    forced = {
+        (4, 0): ("q1", 2, 2),
+        (4, 2): ("q1", 3, 3),
+        (0, 4): ("q2", 1, 1),
+        (2, 4): ("q2", 3, 3),
+    }
+    for exponent, descriptor in forced.items():
+        row = 5 * exponent[0] + exponent[1]
+        columns = [i for i, value in enumerate(matrix[row]) if value]
+        assert len(columns) == 1
+        assert layout[columns[0]] == descriptor
+        assert matrix[row][columns[0]] == F(-1)
+    # With zero padding RHS, PSD forces these four diagonals to zero;
+    # hence Q1 and Q2 cannot satisfy Q_i >= t I_4 for any t > 0.
