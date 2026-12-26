@@ -31,6 +31,10 @@ def json_safe(value):
         return {str(k): json_safe(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
         return [json_safe(v) for v in value]
+    if isinstance(value, (bool, np.bool_)):
+        return bool(value)
+    if isinstance(value, np.ndarray):
+        return json_safe(value.tolist())
     if isinstance(value, (float, np.floating)):
         return float(value) if np.isfinite(value) else None
     if isinstance(value, (int, np.integer)):
@@ -311,8 +315,9 @@ def main():
             "json_nonfinite_policy": "non-finite numerical values are serialized as null; strict JSON",
             "kappa_D": kappa,
             "atlas_divisions": {k: list(v) for k,v in ATLAS.items()},
+            "atlas_cell_count_interpretation": "FIXED_BY_CONSTRUCTION_NOT_EMPIRICAL_REFINEMENT_EVIDENCE",
             "decision_criteria": {
-                "atlas_stands": "every sampled cell theta < 1 with constant cell count across meshes",
+                "atlas_stands": "every sampled cell theta < 1; cell counts are fixed by construction and are not independent refinement evidence",
                 "rotation_theory": "R <= 0.25 and stable under refinement",
                 "h_independence_falls": "decisive quantities grow without saturation",
             },
