@@ -191,58 +191,90 @@ def rationalize_primal_candidate(
         [a_matrix[row][column] for column in pivots]
         for row in range(25)
     ]
-    rhs = []
-    for row, exponent in enumerate(MATCHING_EXPONENTS):
-        residual = Q(polynomial.get(exponent, 0))
-        residual -= sum(
-            (a_matrix[row][column] * rounded[column] for column in free),
-            Q(0),
-        )
-        rhs.append(residual)
-    pivot_values = _solve_square(pivot_matrix, rhs)
-    corrected = rounded[:]
-    for column, value in zip(pivots, pivot_values):
-        corrected[column] = value
-
-    q0, q1, q2 = _rebuild_grams(corrected)
-    exact = verify_primal_certificate(polynomial, q0, q1, q2)
-    psd = [
-        exact_psd_ldlt(q0),
-        exact_psd_ldlt(q1),
-        exact_psd_ldlt(q2),
-    ]
-    max_correction = max(
-        (abs(corrected[index] - rounded[index]) for index in pivots),
-        default=Q(0),
+    diagonal_free = tuple(
+        index for index in free if layout[index][1] == layout[index][2]
     )
-    return {
-        "verified": exact["verified"],
-        "reason": "verified" if exact["verified"] else "exact_psd_or_identity_failed",
-        "denominator_bound": denominator_bound,
-        "matching_rank": len(pivots),
-        "pivot_columns": pivots,
-        "max_pivot_correction": max_correction,
-        "gram_matrices": (q0, q1, q2),
-        "exact_verification": exact,
-        "psd_margins": {
-            f"Q{index}": (
-                item["failure_pivot"]
-                if not item["is_psd"]
-                else min(item["pivots"], default=Q(0))
+    regularization_levels = tuple(
+        Q(0) if exponent == 0 else Q(1, 10**exponent)
+        for exponent in (0, 14, 12, 10, 8, 6)
+    )
+    attempts = []
+    selected = None
+
+    for regularization in regularization_levels:
+        free_values = rounded[:]
+        for index in diagonal_free:
+            free_values[index] += regularization
+
+        rhs = []
+        for row, exponent in enumerate(MATCHING_EXPONENTS):
+            residual = Q(polynomial.get(exponent, 0))
+            residual -= sum(
+                (
+                    a_matrix[row][column] * free_values[column]
+                    for column in free
+                ),
+                Q(0),
             )
-            for index, item in enumerate(psd)
-        },
-        "psd_failure_pivots": {
+            rhs.append(residual)
+        pivot_values = _solve_square(pivot_matrix, rhs)
+        corrected = free_values[:]
+        for column, value in zip(pivots, pivot_values):
+            corrected[column] = value
+
+        q0, q1, q2 = _rebuild_grams(corrected)
+        exact = verify_primal_certificate(polynomial, q0, q1, q2)
+        psd = [
+            exact_psd_ldlt(q0),
+            exact_psd_ldlt(q1),
+            exact_psd_ldlt(q2),
+        ]
+        max_correction = max(
+            (abs(corrected[index] - rounded[index]) for index in pivots),
+            default=Q(0),
+        )
+        failure_pivots = {
             f"Q{index}": item.get("failure_pivot")
             for index, item in enumerate(psd)
             if not item["is_psd"]
-        },
-        "psd_failure_indices": {
-            f"Q{index}": item.get("failure_index")
-            for index, item in enumerate(psd)
-            if not item["is_psd"]
-        },
-    }
+        }
+        attempts.append({
+            "diagonal_regularization": regularization,
+            "verified": exact["verified"],
+            "psd_failure_pivots": failure_pivots,
+        })
+        selected = {
+            "verified": exact["verified"],
+            "reason": (
+                "verified" if exact["verified"] else "exact_psd_or_identity_failed"
+            ),
+            "denominator_bound": denominator_bound,
+            "matching_rank": len(pivots),
+            "pivot_columns": pivots,
+            "max_pivot_correction": max_correction,
+            "diagonal_regularization": regularization,
+            "regularization_attempts": tuple(attempts),
+            "gram_matrices": (q0, q1, q2),
+            "exact_verification": exact,
+            "psd_margins": {
+                f"Q{index}": (
+                    item["failure_pivot"]
+                    if not item["is_psd"]
+                    else min(item["pivots"], default=Q(0))
+                )
+                for index, item in enumerate(psd)
+            },
+            "psd_failure_pivots": failure_pivots,
+            "psd_failure_indices": {
+                f"Q{index}": item.get("failure_index")
+                for index, item in enumerate(psd)
+                if not item["is_psd"]
+            },
+        }
+        if exact["verified"]:
+            break
+
+    return selected
 
 
 def rationalize_dual_candidate(
