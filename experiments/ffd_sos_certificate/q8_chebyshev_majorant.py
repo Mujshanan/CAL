@@ -1,13 +1,15 @@
 """Rigorous rational-interval Chebyshev reciprocal majorants for Q8 polynomials."""
 from fractions import Fraction as F
-from math import isqrt
 from itertools import product
+from math import isqrt
 from q8_exact_quadrature import Q15, enclose_q15
 
 
 def _iv(a, b=None):
-    a = F(a); b = a if b is None else F(b)
-    if a > b: raise ValueError("reversed interval")
+    a = F(a)
+    b = a if b is None else F(b)
+    if a > b:
+        raise ValueError("reversed interval")
     return a, b
 
 
@@ -22,7 +24,8 @@ def _imul(a, b):
 
 
 def _idiv_pos(a, b):
-    if b[0] <= 0: raise ValueError("denominator interval must be positive")
+    if b[0] <= 0:
+        raise ValueError("denominator interval must be positive")
     return _imul(a, (1/b[1], 1/b[0]))
 
 
@@ -30,7 +33,8 @@ def sqrt_interval(value, decimal_places=30):
     value = F(value)
     if value < 0 or decimal_places < 1:
         raise ValueError("invalid square-root input or precision")
-    if value == 0: return _iv(0)
+    if value == 0:
+        return _iv(0)
     scale = 10**decimal_places
     n = isqrt(value.numerator*scale*scale//value.denominator)
     lo, hi = F(n, scale), F(n+1, scale)
@@ -42,7 +46,8 @@ def _padd(a, b):
     out = dict(a)
     for e, c in b.items():
         out[e] = _iadd(out.get(e, _iv(0)), c)
-        if out[e] == (0, 0): del out[e]
+        if out[e] == (0, 0):
+            del out[e]
     return out
 
 
@@ -159,24 +164,40 @@ def q15_affine_ratio(det_poly):
     t = {}
     for alpha, c in det_poly.items():
         value = c/det0 - (Q15.coerce(1) if alpha == zero else Q15())
-        if value != Q15(): t[alpha] = value
+        if value != Q15():
+            t[alpha] = value
     return t, det0
 
 
 def det0_inverse_interval(det0, decimal_places=24):
     lo, hi = enclose_q15(det0, decimal_places)
-    if lo <= 0: raise ValueError("reference determinant enclosure not positive")
+    if lo <= 0:
+        raise ValueError("reference determinant enclosure not positive")
     return F(1, 1)/hi, F(1, 1)/lo
 
 
 def chebyshev_reciprocal_interval_polynomial(t_poly, theta, order=5,
-                                             decimal_places=30):
-    """Interval coefficients enclosing the Chebyshev upper majorant P_s(t)."""
+                                             decimal_places=30, dimension=None):
+    """Interval coefficients enclosing the Chebyshev upper majorant P_s(t).
+
+    An explicit dimension is required only when t_poly is empty, which is
+    the exact zero-variation case.
+    """
     theta = F(theta)
     if not 0 <= theta < 1 or order < 1:
         raise ValueError("require 0<=theta<1 and order>=1")
-    dim = len(next(iter(t_poly)))
-    if theta == 0: return _constant(dim, 1), F(0)
+    if t_poly:
+        dim = len(next(iter(t_poly)))
+        if dimension is not None and dimension != dim:
+            raise ValueError("explicit dimension does not match t polynomial")
+    elif dimension is not None and dimension > 0:
+        dim = dimension
+    else:
+        raise ValueError("dimension is required for an empty affine polynomial")
+    if theta == 0:
+        return _constant(dim, 1), F(0)
+    if not t_poly:
+        raise ValueError("positive theta requires a nonempty affine polynomial")
     root = sqrt_interval(1-theta*theta, decimal_places)
     A = _idiv_pos(_iv(1), root)
     q = _idiv_pos(_iv(theta), _iadd(_iv(1), root))
@@ -192,7 +213,8 @@ def chebyshev_reciprocal_interval_polynomial(t_poly, theta, order=5,
         t0, t1 = t1, _padd(_pscale(_pmul(x, t1), 2),
                             _pscale(t0, -1))
     qtail = _iv(1)
-    for _ in range(order): qtail = _imul(qtail, q)
+    for _ in range(order):
+        qtail = _imul(qtail, q)
     tail = _idiv_pos(_imul(_imul(_iv(2), A), qtail),
                      _isub(_iv(1), q))
     result = _pscale(series, A)
@@ -205,7 +227,8 @@ def coefficient_midpoint_and_error(interval_poly):
     midpoint, error = {}, F(0)
     for alpha, (lo, hi) in interval_poly.items():
         mid = (lo+hi)/2
-        if mid: midpoint[alpha] = mid
+        if mid:
+            midpoint[alpha] = mid
         error += (hi-lo)/2
     return midpoint, error
 
