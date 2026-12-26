@@ -60,3 +60,34 @@ unavailable SOS metrics; they do not certify a structural stiffness bound.
 python -m pip install numpy pytest
 python -m pytest -q test_chebyshev_reciprocal_benchmark.py
 ```
+
+
+## Confirmed Q8 interpretation: B = geometry amplitude
+
+For the Q8 tapered-beam model, the confirmed interpretation is
+`B = amplitude`. Thus the first requested case is `m=4, amplitude=0.1`,
+on the Q8 mesh `nx=5, ny=2` (the existing Q8 front end requires
+`nx` divisible by `m+1`). This is not the generic reciprocal-kernel
+smoke test above: its `theta` values must be derived from the exact
+quadrature-point determinant data for this precise geometry.
+
+The existing Q8 certificate implementation on branch
+`experiment/ffd-sos-certificate` is **not an SOS/Gram-matrix pipeline**.
+Its lower bound uses rational-interval reciprocal majorants followed by
+exact slab Bernstein subdivision; its upper bound uses interval stiffness
+and an approximate-inverse residual enclosure. The certificate entry point
+also validates a frozen source artifact with `m=4`, `amplitude=0.30`,
+`mesh=[5,2]`, 20 cubic monomials, and 80 free DOFs. It cannot be reused
+as evidence for amplitude 0.1 without a newly fitted/rationalized field and
+a fresh source artifact. More importantly, it cannot produce the requested
+`Gram size`, `K_s-K_m` minimum eigenvalue, or SOS solver runtime.
+
+Consequently, the clean `m=4, amplitude=0.1` SOS comparison remains
+**blocked**, not merely unrun. A valid continuation requires restoring or
+implementing the actual SOS assembly/exchange/solver backend, generating a
+new rationalized Q8 trial field at amplitude 0.1, and independently checking
+the resulting Gram PSD and polynomial coefficient residuals. Do not
+substitute the Bernstein bracket for an SOS gap, or label its runtime as
+SOS time. The historical `0.0015%` value remains unverified until that
+same SOS backend reproduces it under the corrected model and cache-free
+conditions.
