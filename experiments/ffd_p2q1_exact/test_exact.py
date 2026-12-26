@@ -54,7 +54,7 @@ def test_seeded_bounded_search_is_reproducible_and_exact():
     assert sample["determinant"] == determinant(sample["P"], sample["Q"])
 
 
-def test_new_boundary_nonmembership_counterexample_exact_data():
+def test_previous_exact_boundary_nonmembership_witness():
     p = {
         (0, 0): F(1), (0, 1): F(2),
         (1, 0): F(-1), (1, 1): F(2),
@@ -88,21 +88,3 @@ def test_simpler_exact_21_counterexample_and_bernstein_coefficients():
     )
     assert all(c >= 0 for c in bernstein_31(f))
 
-
-def test_previous_exact_nonmembership_witness_is_retained():
-    p = {
-        (0, 0): F(1), (0, 1): F(2),
-        (1, 0): F(-1), (1, 1): F(2),
-        (2, 0): F(2), (2, 1): F(2),
-    }
-    q = {
-        (0, 0): F(2), (0, 1): F(2),
-        (1, 0): F(-1), (1, 1): F(2),
-        (2, 0): F(-2), (2, 1): F(-1),
-    }
-    f = determinant(p, q)
-    assert f == {
-        (1, 0): F(16), (2, 0): F(19), (1, 1): F(12),
-        (2, 1): F(6), (3, 0): F(4),
-    }
-    assert all(c >= 0 for c in bernstein_31(f))
