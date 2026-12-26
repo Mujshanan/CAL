@@ -156,14 +156,18 @@ def certify_family_b_cell(model, cell_box, dps=60, inverse_digits=14,
                 rr.append(i);cc.append(j);vv.append(v)
         Kmid=csc_matrix((vv,(rr,cc)),shape=(n,n))
         Bf=splu(Kmid).solve(np.eye(n))
+        Bf=0.5*(Bf+Bf.T)
         B=[[Fraction(format(float(Bf[i,j]),f".{inverse_digits}g")) for j in range(n)]
            for i in range(n)]
-        Bsq=sum(x*x for row in B for x in row)
+        brow=[sum(abs(x) for x in row) for row in B]
+        bcol=[sum(abs(B[i][j]) for i in range(n)) for j in range(n)]
+        bnorm=_ceil_sqrt(max(brow)*max(bcol))
 
         columns=[[] for _ in range(n)]
         for (k,j),(l,h) in Kref.items():
             columns[j].append((k,l,h))
-        rsq=Fraction(0)
+        rrow=[Fraction(0) for _ in range(n)]
+        rcol=[Fraction(0) for _ in range(n)]
         for i in range(n):
             for j in range(n):
                 l=h=Fraction(int(i==j))
@@ -172,21 +176,26 @@ def certify_family_b_cell(model, cell_box, dps=60, inverse_digits=14,
                     if x>=0: l-=x*kh; h-=x*kl
                     else: l-=x*kl; h-=x*kh
                 m=max(abs(l),abs(h))
-                rsq+=m*m
+                rrow[i]+=m
+                rcol[j]+=m
 
-        dsq=sum(max(abs(l),abs(h))**2 for l,h in delta.values())
-        bnorm=_ceil_sqrt(Bsq)
-        rnorm=_ceil_sqrt(rsq)
-        dnorm=_ceil_sqrt(dsq)
+        drow=[Fraction(0) for _ in range(n)]
+        dcol=[Fraction(0) for _ in range(n)]
+        for (i,j),(l,h) in delta.items():
+            m=max(abs(l),abs(h))
+            drow[i]+=m
+            dcol[j]+=m
+        rnorm=_ceil_sqrt(max(rrow)*max(rcol))
+        dnorm=_ceil_sqrt(max(drow)*max(dcol))
         base={
           "cell_box":[[str(a),str(b)] for a,b in box],
           "jacobian_lower":str(jaclo),
           "reference_jacobian_lower":str(jacref),
           "jacobian_quadrature_checks":4*model.NX*C.NY,
           "free_dofs":n,
-          "inverse_candidate_frobenius_upper":str(bnorm),
-          "inverse_residual_frobenius_upper":str(rnorm),
-          "delta_stiffness_frobenius_upper":str(dnorm),
+          "inverse_candidate_operator_norm_upper":str(bnorm),
+          "inverse_residual_operator_norm_upper":str(rnorm),
+          "delta_stiffness_operator_norm_upper":str(dnorm),
           "uniformity_source":"outward interval Q4 element assembly over full parameter cell",
         }
         if rnorm>=1:
@@ -196,10 +205,10 @@ def certify_family_b_cell(model, cell_box, dps=60, inverse_digits=14,
         result=base|{
           "status":"ABSTAIN_ETA_NOT_BELOW_ONE" if eta>=1 else "CERTIFIED",
           "eta":str(eta),
-          "eta_method":"||B||F/(1-||I-BK0||F) * ||DeltaK||F",
-          "residual_frobenius_squared_upper":str(rsq),
-          "delta_frobenius_squared_upper":str(dsq),
-          "inverse_candidate_frobenius_squared":str(Bsq),
+          "eta_method":"sqrt(||B||1||B||inf)/(1-sqrt(||I-BK0||1||I-BK0||inf)) * sqrt(||DeltaK||1||DeltaK||inf)",
+          "inverse_residual_operator_norm_upper":str(rnorm),
+          "delta_operator_norm_upper":str(dnorm),
+          "inverse_candidate_operator_norm_upper":str(bnorm),
         }
         if eta < 1:
             load_index = 2*(model.NX*(C.NY+1)+C.NY//2)+1-2*(C.NY+1)
@@ -262,6 +271,8 @@ def certify_family_b_cell(model, cell_box, dps=60, inverse_digits=14,
               "delta_matrix_interval":[[i,j,str(l),str(h)] for (i,j),(l,h) in sorted(delta.items())],
               "reference_trial_vector":result.pop("_proof_vector",None),
               "reference_residual_norm":result.pop("_proof_residual_norm",None),
+              "inverse_residual_operator_norm_upper":str(rnorm),
+              "delta_operator_norm_upper":str(dnorm),
               "reference_energy_interval":result.pop("_proof_reference_energy_interval",None),
             }
         else:
