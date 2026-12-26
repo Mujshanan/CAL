@@ -170,8 +170,13 @@ def run(args):
         mesh_record["eta_by_cell"] = {
             k: v.get("eta") for k,v in mesh_record["cells"].items()
         }
+        has_timeout = any(
+            c.get("status") == "ABSTAIN_TIMEOUT"
+            for c in mesh_record["cells"].values()
+        )
         mesh_record["status"] = (
-            "COMPLETE" if len(mesh_record["cells"]) == 16 else "PARTIAL"
+            "PARTIAL_TIMEOUT" if has_timeout else
+            ("COMPLETE" if len(mesh_record["cells"]) == 16 else "PARTIAL")
         )
         write_json(output, report)
         if mesh == "80x8":
@@ -231,7 +236,11 @@ def run(args):
             undecided_causes["near_limit"] += 1
         elif state=="ABSTAIN":
             refused += 1
-            undecided_causes["abstaining_cell"] += 1
+            reason = decision.get("reason", "")
+            if reason == "ABSTAIN_TIMEOUT":
+                undecided_causes["timeout"] += 1
+            else:
+                undecided_causes["abstaining_cell"] += 1
         elif state=="REFUSED":
             refused += 1
             undecided_causes["out_of_box"] += 1
@@ -277,7 +286,8 @@ def run(args):
         "query_table":rows,
     }
     report["status"] = "COMPLETE" if all(
-        len(x["cells"])==16 for x in report["meshes"].values()
+        len(x["cells"])==16 and x["status"]!="PARTIAL_TIMEOUT"
+        for x in report["meshes"].values()
     ) else "PARTIAL"
     report["disposition"] = (
         "CLAIM_SUPPORTED_FOR_DECLARED_FAMILY_AND_CLAUSES"
@@ -308,6 +318,10 @@ def main():
         parser.error("speedup and timeout must be positive")
     if args.compliance_limit<0 or args.displacement_limit<0:
         parser.error("engineering limits must be nonnegative")
+    for name in ("compliance_clause","compliance_version",
+                 "displacement_clause","displacement_version"):
+        if not getattr(args,name).strip():
+            parser.error(f"--{name.replace('_','-')} must be nonempty")
     report=run(args)
     print(json.dumps({
         "status":report["status"],
