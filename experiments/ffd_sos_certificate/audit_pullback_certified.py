@@ -224,5 +224,5 @@ def main():
         print(f"Wrote {args.json}")
 
 
-if __s__ == "__main__":
+if __name__ == "__main__":
     main()
