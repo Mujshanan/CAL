@@ -95,9 +95,8 @@ def test_full_quadratic_module_boundary_derivative_obstruction_is_exact():
     f = COUNTEREXAMPLE_F
     # Restricting f to y=0 gives zero; its y-derivative there is 4x(1-x).
     assert deriv(f, 1) == {(1, 0): F(4), (2, 0): F(-4)}
-    derivative_at_y_zero = deriv(f, 1)
-    assert derivative_at_y_zero == {(1, 0): F(4), (2, 0): F(-4)}
-    assert F(4) * F(2) - F(4) * F(2) ** 2 == F(-8)
+    # The forced SOS restriction would have value -8 at x=2.
+    assert F(4) * F(2) * (1 - F(2)) == F(-8)
 
 
 def test_exact_preordering_membership_certificate():
