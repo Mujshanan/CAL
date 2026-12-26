@@ -3,7 +3,7 @@ from fractions import Fraction as F
 import pytest
 
 from family_b import C, PropF
-from family_b_cell_intervals import certify_family_b_cell
+from family_b_cell_intervals import certify_family_b_cell, decide_cell_query
 
 
 def test_family_b_cell_assembly_proves_positive_jacobians_and_returns_uniform_eta():
@@ -43,3 +43,18 @@ def test_family_b_cell_assembly_rejects_out_of_box_and_bad_precision():
         certify_family_b_cell(model, ((-2, 0), (-1, 1)))
     with pytest.raises(ValueError, match="dps"):
         certify_family_b_cell(model, ((-1, 1), (-1, 1)), dps=10)
+
+
+def test_three_state_decision_and_refusal():
+    cert = {
+        "status": "CERTIFIED",
+        "cell_box": [["-1", "1"], ["-1", "1"]],
+        "compliance_interval": ["1", "2"],
+        "displacement_interval": ["-1/10", "1/10"],
+    }
+    assert decide_cell_query(cert, (0, 0), 2, F(1, 10))["state"] == "CERTIFIED_PASS"
+    assert decide_cell_query(cert, (0, 0), F(1, 2), 1)["state"] == "CERTIFIED_FAIL"
+    assert decide_cell_query(cert, (0, 0), F(3, 2), F(1, 20))["state"] == "UNDECIDED"
+    assert decide_cell_query(cert, (2, 0), 2, 1)["reason"] == "OUT_OF_REGISTERED_CELL"
+    cert["status"] = "ABSTAIN_ETA_NOT_BELOW_ONE"
+    assert decide_cell_query(cert, (0, 0), 2, 1)["state"] == "ABSTAIN"
