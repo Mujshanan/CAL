@@ -24,6 +24,6 @@ jobs:
         with:
           python-version: "3.11"
       - name: Run solver-free exact verifier tests
-        run: python -m pip install pytest && python -m pytest experiments/ffd_bivariate_sdp/test_exact_verifier.py -q
+        run: python -m pip install pytest && python -m pytest experiments/ffd_bivariate_sdp/test_exact_verifier.py experiments/ffd_bivariate_sdp/test_reduced_qm.py -q
       - name: Focused lint
         run: python -m pip install ruff && ruff check experiments/ffd_bivariate_sdp
