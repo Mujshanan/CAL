@@ -69,7 +69,7 @@ def test_dual_rationalization_normalizes_then_verifies_exactly():
 def test_dual_rationalization_abstains_on_nonnegative_pairing():
     polynomial = determinant_polynomial(folded_control_net())
     functional = [0.0] * 25
-    functional[0] = 1.0
+    functional[0] = -1.0
     result = rationalize_dual_candidate(polynomial, functional)
     assert not result["verified"]
     assert result["reason"] == "dual_pairing_not_negative_after_rationalization"
