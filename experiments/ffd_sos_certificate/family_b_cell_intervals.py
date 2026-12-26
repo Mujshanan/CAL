@@ -103,7 +103,7 @@ def _assemble(model, z0, z1, iv):
                             val=sum((B[k,a]*DB[k,c] for k in range(3)),zero)*det
                             key=(min(ia,ic),max(ia,ic))
                             K[key]=K.get(key,zero)+val
-    return K,min(jac_lowers),len(free)
+    return K,tuple(jac_lowers),len(free)
 
 
 def _symmetric_bounds(K):
@@ -115,7 +115,8 @@ def _symmetric_bounds(K):
 
 
 def certify_family_b_cell(model, cell_box, dps=60, inverse_digits=14,
-                          include_proof_matrices=True, displacement_index=None):
+                          include_proof_matrices=True, displacement_index=None,
+                          max_free_dofs=2000):
     """Enclose DeltaK uniformly and certify eta by an interval inverse residual.
 
     B is a rationalized numerical inverse proposal. The proof uses exact
@@ -128,6 +129,8 @@ def certify_family_b_cell(model, cell_box, dps=60, inverse_digits=14,
         raise ValueError("dps must be in [30,200]")
     if type(inverse_digits) is not int or not 8<=inverse_digits<=17:
         raise ValueError("inverse_digits must be in [8,17]")
+    if type(max_free_dofs) is not int or max_free_dofs < 1:
+        raise ValueError("max_free_dofs must be a positive integer")
     box=tuple((_q(a),_q(b)) for a,b in cell_box)
     if len(box)!=2 or any(a>=b for a,b in box) or any(a< -1 or b>1 for a,b in box):
         raise ValueError("cell_box must be a positive-width sub-box of [-1,1]^2")
@@ -139,15 +142,29 @@ def certify_family_b_cell(model, cell_box, dps=60, inverse_digits=14,
         (a0,b0),(a1,b1)=box
         z0=iv.mpf([_ivq(iv,a0),_ivq(iv,b0)])
         z1=iv.mpf([_ivq(iv,a1),_ivq(iv,b1)])
-        Kb,jaclo,n=_assemble(model,z0,z1,iv)
+        Kb,jacbox,n=_assemble(model,z0,z1,iv)
         c0,c1=[(a+b)/2 for a,b in box]
         Kr,jacref,_=_assemble(model,_ivq(iv,c0),_ivq(iv,c1),iv)
+        jaclo,jacreflo=min(jacbox),min(jacref)
         Kbox,Kref=_symmetric_bounds(Kb),_symmetric_bounds(Kr)
         delta={}
         for key in set(Kbox)|set(Kref):
             l,h=Kbox.get(key,(Fraction(0),Fraction(0)))
             r,s=Kref.get(key,(Fraction(0),Fraction(0)))
             delta[key]=(l-s,h-r)
+
+        if n > max_free_dofs:
+            return {
+              "status":"ABSTAIN_INVERSE_CERTIFICATION_SIZE_LIMIT",
+              "cell_box":[[str(a),str(b)] for a,b in box],
+              "jacobian_lower":str(jaclo),
+              "reference_jacobian_lower":str(jacreflo),
+          "reference_jacobian_lower_by_quadrature":[str(x) for x in jacref],
+              "jacobian_lower_by_quadrature":[str(x) for x in jacbox],
+              "free_dofs":n,
+              "max_free_dofs":max_free_dofs,
+              "reason":"dense rational inverse witness exceeds the registered size cap",
+            }
 
         rr,cc,vv=[],[],[]
         for (i,j),(l,h) in Kref.items():
@@ -190,8 +207,9 @@ def certify_family_b_cell(model, cell_box, dps=60, inverse_digits=14,
         base={
           "cell_box":[[str(a),str(b)] for a,b in box],
           "jacobian_lower":str(jaclo),
-          "reference_jacobian_lower":str(jacref),
+          "reference_jacobian_lower":str(jacreflo),
           "jacobian_quadrature_checks":4*model.NX*C.NY,
+          "jacobian_lower_by_quadrature":[str(x) for x in jacbox],
           "free_dofs":n,
           "inverse_candidate_operator_norm_upper":str(bnorm),
           "inverse_residual_operator_norm_upper":str(rnorm),
