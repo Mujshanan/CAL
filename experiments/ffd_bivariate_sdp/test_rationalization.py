@@ -7,11 +7,28 @@ from experiments.ffd_bivariate_sdp.exact_verifier import (
     identity_control_net,
 )
 from experiments.ffd_bivariate_sdp.rationalization import (
+    _candidate_vector,
     _independent_columns,
+    _rebuild_grams,
+    _variable_layout,
     matching_matrix,
     rationalize_dual_candidate,
     rationalize_primal_candidate,
 )
+
+
+def test_candidate_flattening_and_rebuild_use_identical_layout():
+    matrices = []
+    for size, offset in ((9, 0), (6, 100), (6, 200)):
+        matrices.append([
+            [float(offset + 10 * min(i, j) + max(i, j)) for j in range(size)]
+            for i in range(size)
+        ])
+    vector = _candidate_vector(matrices, denominator_bound=1_000_000)
+    rebuilt = _rebuild_grams(vector)
+    for tag, row, col in _variable_layout():
+        index = {"q0": 0, "q1": 1, "q2": 2}[tag]
+        assert rebuilt[index][row][col] == F(matrices[index][row][col])
 
 
 def test_matching_map_has_exact_rank_25():
