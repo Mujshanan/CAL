@@ -31,7 +31,6 @@ def test_21_intrinsic_module_and_dual_dimensions():
     assert not verify_dual(determinant(SAMPLE_P, SAMPLE_Q), L)["verified"]
 
 
-
 def test_boundary_bernstein_sample_has_exact_primal_qm_certificate():
     f = determinant(SAMPLE_P, SAMPLE_Q)
     q0, q1, q2 = sample_primal_certificate()
@@ -52,3 +51,26 @@ def test_seeded_bounded_search_is_reproducible_and_exact():
     assert min(sample["bernstein"]) == 0
     assert all(c >= 0 for c in sample["bernstein"])
     assert sample["determinant"] == determinant(sample["P"], sample["Q"])
+
+
+def test_new_boundary_nonmembership_counterexample_exact_data():
+    p = {
+        (0, 0): F(1), (0, 1): F(2),
+        (1, 0): F(-1), (1, 1): F(2),
+        (2, 0): F(2), (2, 1): F(2),
+    }
+    q = {
+        (0, 0): F(2), (0, 1): F(2),
+        (1, 0): F(-1), (1, 1): F(2),
+        (2, 0): F(-2), (2, 1): F(-1),
+    }
+    f = determinant(p, q)
+    assert f == {
+        (1, 0): F(16), (2, 0): F(19), (1, 1): F(12),
+        (2, 1): F(6), (3, 0): F(4),
+    }
+    assert bernstein_31(f) == (
+        F(0), F(0), F(16, 3), F(28, 3),
+        F(17), F(27), F(39), F(57),
+    )
+    assert all(c >= 0 for c in bernstein_31(f))
