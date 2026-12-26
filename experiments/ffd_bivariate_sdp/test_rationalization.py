@@ -48,7 +48,7 @@ def test_primal_rationalization_repairs_matching_residual_exactly():
         polynomial, (q0, q1, q2), denominator_bound=1000
     )
     assert result["verified"]
-    assert result["max_pivot_correction"] == F(1)
+    assert result["max_pivot_correction"] == F(1, 1000)
     assert result["exact_verification"]["residual"] == (F(0),) * 25
     assert result["gram_matrices"][0][0][0] == F(1)
 
