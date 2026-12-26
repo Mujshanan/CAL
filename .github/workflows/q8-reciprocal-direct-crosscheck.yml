@@ -33,6 +33,17 @@ jobs:
       - name: Run exact 90-point Q8 reciprocal verification
         working-directory: experiments/ffd_sos_certificate
         run: python -m unittest -v test_q8_reciprocal_integration.py
+      - name: Generate machine-readable 90-point report
+        working-directory: experiments/ffd_sos_certificate
+        run: |
+          python q8_reciprocal_integration.py > q8-reciprocal-report.json
+          python -c "import json; r=json.load(open('q8-reciprocal-report.json')); print({k:r[k] for k in ('gauss_points','unique_exact_determinant_profiles','max_certified_theta','min_reference_determinant_lower','min_jacobian_determinant_lower','q8_scalar_coefficient_crosschecks','positivity_counts','all_positive_certificates_pass')})"
+      - name: Upload exact Q8 reciprocal report
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: q8-exact-reciprocal-report
+          path: experiments/ffd_sos_certificate/q8-reciprocal-report.json
+          if-no-files-found: error
       - name: Lint touched Q8 verification modules
         run: |
           ruff check \
