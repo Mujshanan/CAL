@@ -112,6 +112,15 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
         if rationalized is not None:
             attempt["rationalization_verified"] = bool(rationalized["verified"])
             attempt["rationalization_reason"] = rationalized["reason"]
+            exact = rationalized.get("exact_verification", {})
+            attempt["rationalization_details"] = {
+                "residual_is_zero": exact.get("residual_is_zero"),
+                "gram_psd": exact.get("gram_psd"),
+                "moment_psd": exact.get("moment_psd"),
+                "residual": exact.get("residual"),
+                "psd_margins": rationalized.get("psd_margins"),
+                "max_pivot_correction": rationalized.get("max_pivot_correction"),
+            }
         else:
             attempt["rationalization_verified"] = False
             attempt["rationalization_reason"] = "solver_candidate_unavailable"
