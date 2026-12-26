@@ -37,7 +37,7 @@ def log_margin_band(eta: float) -> tuple[float, float, float, float]:
 
     For x=log(C_ref)-log(C_limit), undecided iff
     log(1-eta) < x <= log(1+eta).
-    The equivalent symmetric band is |x-center| <= half_width.
+    The equivalent shifted band is -half_width < x-center <= half_width.
     """
     eta = float(eta)
     if not math.isfinite(eta) or not 0.0 <= eta < 1.0:
