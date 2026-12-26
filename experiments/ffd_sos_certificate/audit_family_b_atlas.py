@@ -374,7 +374,7 @@ def main():
             item={"summary":summary,**detail}
             payload={"checkpoint_key":checkpoint_key,"result":item}
             tmp=shard.with_suffix(shard.suffix+".tmp")
-            tmp.write_text(json.dumps(payload,allow_nan=True,separators=(",",":"))+"\\n",encoding="utf-8")
+            tmp.write_text(json.dumps(payload,allow_nan=True,separators=(",",":"))+"\n",encoding="utf-8")
             tmp.replace(shard)
             print(f"Checkpointed {mesh} to {shard}")
         results.append(item)
