@@ -35,7 +35,7 @@ jobs:
             experiments/ffd_bivariate_sdp/test_sdp_backend.py \
             experiments/ffd_bivariate_sdp/test_rationalization.py \
             experiments/ffd_bivariate_sdp/test_sampling.py \
-            experiments/ffd_bivariate_sdp/test_benchmark.py -q
+            experiments/ffd_bivariate_sdp/test_benchmark.py \\\n            experiments/ffd_bivariate_sdp/test_reduced_qm.py -q
       - name: Focused lint
         run: ruff check experiments/ffd_bivariate_sdp experiments/sdp_common
       - name: Run staged SDP experiment
