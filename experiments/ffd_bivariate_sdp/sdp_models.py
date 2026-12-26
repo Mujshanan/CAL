@@ -158,3 +158,27 @@ def build_reduced_dual_problem(polynomial: Polynomial):
     constraints = [pairing == -1] + [matrix >> 0 for matrix in moments]
     problem = cp.Problem(cp.Minimize(cp.sum_squares(functional)), constraints)
     return problem, functional
+
+
+def build_full_margin_primal_problem(polynomial: Polynomial):
+    """Maximize the common eigenvalue margin on the unreduced full PSD cone.
+
+    This is the valid fallback until a sample-specific exposing certificate
+    proves a smaller minimal face. It keeps the exact 9/6/6 Gram bases.
+    """
+    q0 = cp.Variable((9, 9), symmetric=True, name="Q0_full_margin")
+    q1 = cp.Variable((6, 6), symmetric=True, name="Q1_full_margin")
+    q2 = cp.Variable((6, 6), symmetric=True, name="Q2_full_margin")
+    t = cp.Variable(name="full_cone_relative_margin")
+    grams = (q0, q1, q2)
+    constraints = [
+        q0 >> t * cp.diag(cp.Constant([1.0] * 9)),
+        q1 >> t * cp.diag(cp.Constant([1.0] * 6)),
+        q2 >> t * cp.diag(cp.Constant([1.0] * 6)),
+    ]
+    constraints.extend(
+        _coefficient_expression(q0, q1, q2, exponent)
+        == float(polynomial.get(exponent, 0))
+        for exponent in MATCHING_EXPONENTS
+    )
+    return cp.Problem(cp.Maximize(t), constraints), grams, t
