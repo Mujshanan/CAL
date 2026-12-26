@@ -176,24 +176,12 @@ def _sample_true_theta(model,z,K0=None):
     return abs(lam-1.0),lam,v,float(residual/max(denom,1e-300))
 
 
-def _rotation_ratio(model,z,v,cache):
-    """Energy-free Frobenius alignment diagnostic for the worst generalized mode.
-
-    R = ||skew(A^-1-I) grad(u)||_F / ||(A^-1-I) grad(u)||_F,
-    aggregated over all Q4 Gauss points. It is a diagnostic definition,
-    not a theorem constant.
-    """
-    free0=2*(C.NY+1)
-    full=np.zeros(model.NDOF)
-    full[free0:]=v
-    num=den=0.0
-    for (_key,nodes,J0,dN,M) in cache:
-        ue=full[np.asarray([d for n in nodes for d in (2*n,2*n+1)])].reshape(4,2)
-        G0=np.linalg.solve(J0,dN)@ue
-        skew=0.5*(M-M.T)
-        num += float(np.linalg.norm(skew@G0,"fro")**2)
-        den += float(np.linalg.norm(M@G0,"fro")**2)
-    return float(np.sqrt(num/max(den,1e-300)))
+def _rotation_ratio(*_args, **_kwargs):
+    """Retired diagnostic: never use the Frobenius proxy as rotation R."""
+    raise RuntimeError(
+        "The Frobenius rotation proxy is retired. Use rotation_cs_ratio in "
+        "run_family_b_small_atlas.py, which implements the signed omega-gamma definition."
+    )
 
 
 def _outward_lo(x, steps=8):
@@ -294,7 +282,7 @@ def audit_one(nx,ny,box,sample_n):
         if theta>worst["theta"]:
             worst={"theta":theta,"z":list(z),"lambda_extreme":lam,
                    "eigenpair_residual_relative":res,
-                   "rotation_alignment_R":_rotation_ratio(model,z,v,cache)}
+                   "rotation_diagnostic_status":"RETIRED_FROBENIUS_PROXY_NOT_COMPUTED"}
         sampled.append({"z":list(z),"true_theta":theta,"lambda_extreme":lam,
                         "eigenpair_residual_relative":res})
     # Full-box coefficient gate is the one-cell atlas.
@@ -410,7 +398,7 @@ def main():
                     "full_box_gate_to_sampled_truth":s["full_box_gate_to_sampled_truth"],
                     "korn_C_K":s["korn"]["C_K"],
                     "korn_residual":s["korn"]["eigenpair_residual_relative"],
-                    "rotation_alignment_R":s["worst_sample"]["rotation_alignment_R"],
+                    "rotation_alignment_R":"RETIRED",
                     "worst_z":s["worst_sample"]["z"],
                     "worst_eigenpair_residual":s["worst_sample"]["eigenpair_residual_relative"]}
                 for name in ("1x4","1x8","4x4"):
