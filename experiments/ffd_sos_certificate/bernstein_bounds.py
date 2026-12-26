@@ -226,16 +226,17 @@ def _affine_range(coefficients, box, constant=Fraction(0)):
 def subdivided_bernstein_slab_bound(
         poly, box, coefficients, slab_lower, slab_upper,
         target=Fraction(0), max_depth=8,
-        coefficient_error=Fraction(0)):
-    """Bound p below on box intersected with slab_lower <= c0+c.x <= slab_upper.
+        coefficient_error=Fraction(0), checkpoint_path=None):
+    """Bound p below on an affine-slab intersection, with resumable frontier.
 
-    Every box disjoint from the slab is discarded using exact rational
-    interval arithmetic. On every retained box, the ordinary tensor
-    Bernstein minimum bounds p on the *whole* box, hence also on its
-    feasible intersection. This remains valid even though the affine slab
-    clips the box; no unsupported rectangular relaxation of feasibility is
-    used. The returned bound is the minimum over all retained leaves.
+    A retained rectangular Bernstein bound is valid on its slab intersection.
+    Checkpoints persist the exact pending subdivision frontier and completed
+    leaves, keyed by every mathematical input; resuming cannot mix problems.
     """
+    import hashlib
+    import json
+    from pathlib import Path
+
     normalized = tuple((q(a), q(b)) for a, b in box)
     coeff = tuple(q(c) for c in coefficients)
     lower, upper, target = q(slab_lower), q(slab_upper), q(target)
@@ -244,27 +245,71 @@ def subdivided_bernstein_slab_bound(
         raise ValueError("one affine coefficient is required per box axis")
     if any(a >= b for a, b in normalized):
         raise ValueError("box must have positive-width intervals")
-    if lower > upper or error < 0 or max_depth < 0:
+    if lower > upper or error < 0 or not isinstance(max_depth, int) or max_depth < 0:
         raise ValueError("invalid slab, error, or subdivision depth")
+    p = _poly(poly, len(normalized))
+    def frac(v):
+        return str(q(v))
+    config = {
+        "poly": [[list(a), frac(c)] for a, c in sorted(p.items())],
+        "box": [[frac(a), frac(b)] for a, b in normalized],
+        "coefficients": [frac(c) for c in coeff],
+        "slab": [frac(lower), frac(upper)], "target": frac(target),
+        "max_depth": max_depth, "coefficient_error": frac(error),
+        "algorithm_version": 2,
+    }
+    fingerprint = hashlib.sha256(json.dumps(
+        config, sort_keys=True, separators=(",", ":")
+    ).encode()).hexdigest()
+
+    def pack_cell(cell):
+        return [[frac(a), frac(b)] for a, b in cell]
+    def unpack_cell(cell):
+        return tuple((q(a), q(b)) for a, b in cell)
 
     leaves = []
     pruned = 0
+    frontier = [(normalized, 0)]
+    if checkpoint_path and Path(checkpoint_path).exists():
+        saved = json.loads(Path(checkpoint_path).read_text())
+        if saved.get("fingerprint") != fingerprint:
+            raise ValueError("Bernstein checkpoint does not match this exact problem")
+        frontier = [(unpack_cell(x["box"]), int(x["depth"]))
+                    for x in saved["frontier"]]
+        leaves = [LeafCertificate(unpack_cell(x["box"]), q(x["lower_bound"]),
+                                  int(x["depth"])) for x in saved["leaves"]]
+        pruned = int(saved["pruned_boxes"])
+    def save():
+        if not checkpoint_path:
+            return
+        payload = {
+            "fingerprint": fingerprint,
+            "frontier": [{"box": pack_cell(cell), "depth": depth}
+                         for cell, depth in frontier],
+            "leaves": [{"box": pack_cell(x.box), "lower_bound": frac(x.lower_bound),
+                        "depth": x.depth} for x in leaves],
+            "pruned_boxes": pruned,
+        }
+        target_path = Path(checkpoint_path)
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = target_path.with_name(target_path.name + ".tmp")
+        temporary.write_text(json.dumps(payload, sort_keys=True) + "\\n")
+        temporary.replace(target_path)
 
-    def visit(cell, depth):
-        nonlocal pruned
+    while frontier:
+        cell, depth = frontier.pop()
         affine_min, affine_max = _affine_range(coeff, cell)
         if affine_max < lower or affine_min > upper:
             pruned += 1
-            return
-        bound = bernstein_lower_bound(poly, cell, error)
-        if bound >= target or depth == max_depth:
-            leaves.append(LeafCertificate(cell, bound, depth))
-            return
-        left, right = _bisect(cell)
-        visit(left, depth + 1)
-        visit(right, depth + 1)
-
-    visit(normalized, 0)
+        else:
+            bound = bernstein_lower_bound(p, cell, error)
+            if bound >= target or depth == max_depth:
+                leaves.append(LeafCertificate(cell, bound, depth))
+            else:
+                left, right = _bisect(cell)
+                frontier.append((right, depth + 1))
+                frontier.append((left, depth + 1))
+        save()
     if not leaves:
         raise ValueError("the supplied box has empty intersection with the slab")
     result_lower = min(leaf.lower_bound for leaf in leaves)
