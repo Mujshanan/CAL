@@ -212,6 +212,8 @@ def chebyshev_reciprocal_interval_polynomial(t_poly, theta, order=5,
     result = _pscale(series, A)
     result = _padd(result, {(0,)*dim: tail})
     return result, tail[1]
+
+
 def coefficient_midpoint_and_error(interval_poly):
     """Midpoint polynomial and rigorous uniform error on [-1,1]^d."""
     midpoint, error = {}, F(0)
