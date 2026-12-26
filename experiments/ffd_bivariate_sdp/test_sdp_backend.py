@@ -71,7 +71,7 @@ def test_full_cone_margin_model_keeps_all_gram_rows_and_matching_slots():
     problem, grams, margin = build_full_margin_primal_problem(polynomial)
     assert [gram.shape for gram in grams] == [(9, 9), (6, 6), (6, 6)]
     assert margin.shape == ()
-    assert len(problem.constraints) == 28
+    assert len(problem.constraints) == 31
 
 
 def test_exact_exposing_functional_builds_face_relative_margin_model():
