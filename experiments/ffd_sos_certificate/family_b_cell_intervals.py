@@ -271,3 +271,37 @@ def certify_family_b_cell(model, cell_box, dps=60, inverse_digits=14,
         return result
     finally:
         iv.dps=old
+
+
+def decide_cell_query(certificate, z, compliance_limit, displacement_limit):
+    """Apply fail-closed three-state checks to a certified cell interval."""
+    point=tuple(_q(x) for x in z)
+    box=tuple((_q(a),_q(b)) for a,b in certificate["cell_box"])
+    if len(point)!=2 or any(not lo<=x<=hi for x,(lo,hi) in zip(point,box)):
+        return {"state":"REFUSED","reason":"OUT_OF_REGISTERED_CELL"}
+    if certificate.get("status")!="CERTIFIED":
+        return {"state":"ABSTAIN","reason":certificate.get("status","MISSING_CERTIFICATE")}
+    cmax,dmax=_q(compliance_limit),_q(displacement_limit)
+    if cmax<0 or dmax<0:
+        raise ValueError("engineering limits must be nonnegative")
+    clo,chi=map(_q,certificate["compliance_interval"])
+    dlo,dhi=map(_q,certificate["displacement_interval"])
+    if chi<=cmax:
+        cs="CERTIFIED_PASS"
+    elif clo>cmax:
+        cs="CERTIFIED_FAIL"
+    else:
+        cs="UNDECIDED"
+    if max(abs(dlo),abs(dhi))<=dmax:
+        ds="CERTIFIED_PASS"
+    elif dlo>dmax or dhi< -dmax:
+        ds="CERTIFIED_FAIL"
+    else:
+        ds="UNDECIDED"
+    if "CERTIFIED_FAIL" in (cs,ds):
+        state="CERTIFIED_FAIL"
+    elif cs==ds=="CERTIFIED_PASS":
+        state="CERTIFIED_PASS"
+    else:
+        state="UNDECIDED"
+    return {"state":state,"compliance_state":cs,"displacement_state":ds}
