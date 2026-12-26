@@ -87,14 +87,22 @@ class TaperedBeam:
                         k += 1
 
 
-def reciprocal_order(theta, remainder=0.01):
-    if not 0 <= theta < 1:
-        raise ValueError("theta must be below one")
+def reciprocal_order(theta, remainder=0.01, max_order=100000):
+    """Return a bounded reciprocal-series order or fail closed."""
+    if not np.isfinite(theta) or not 0 <= theta < 1:
+        raise ValueError("theta must be finite and lie in [0, 1)")
+    if not np.isfinite(remainder) or remainder <= 0:
+        raise ValueError("remainder target must be finite and strictly positive")
+    if type(max_order) is not int or max_order < 1:
+        raise ValueError("max_order must be a positive integer")
     s = 1
     while theta**s/(1-theta) > remainder*(1.0 + 1e-12):
+        if s >= max_order:
+            raise TimeoutError(
+                f"reciprocal order target not reached by max_order={max_order}"
+            )
         s += 1
     return s
-
 
 def main():
     ap = argparse.ArgumentParser()

@@ -2,6 +2,7 @@ import importlib.util
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 MODULE = Path(__file__).with_name("tapered_beam_scaling.py")
 SPEC = importlib.util.spec_from_file_location("tapered_beam_scaling", MODULE)
@@ -43,3 +44,12 @@ def test_tapered_beam_rejects_invalid_parameter_box():
         pass
     else:
         raise AssertionError("out-of-box FFD parameters must be rejected")
+
+
+def test_reciprocal_order_rejects_nonpositive_target_and_caps_search():
+    with pytest.raises(ValueError, match="strictly positive"):
+        tapered.reciprocal_order(0.5, remainder=0)
+    with pytest.raises(ValueError, match="strictly positive"):
+        tapered.reciprocal_order(0.5, remainder=-0.1)
+    with pytest.raises(TimeoutError, match="max_order"):
+        tapered.reciprocal_order(0.99, remainder=1e-30, max_order=2)

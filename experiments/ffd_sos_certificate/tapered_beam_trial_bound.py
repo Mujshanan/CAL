@@ -100,6 +100,11 @@ def ipoly_constant(value: Interval, dim: int) -> IPoly:
 
 
 def ipoly_power(p: IPoly, exponent: int, dim: int) -> IPoly:
+    """Raise an interval polynomial to a nonnegative integer power."""
+    if type(exponent) is not int or exponent < 0:
+        raise ValueError("polynomial exponent must be a nonnegative integer")
+    if type(dim) is not int or dim < 1:
+        raise ValueError("polynomial dimension must be a positive integer")
     result = ipoly_constant(iv(1), dim)
     base = p
     n = exponent

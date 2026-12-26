@@ -1,6 +1,7 @@
 from fractions import Fraction as F
 
 import numpy as np
+import pytest
 
 from tapered_beam_fe import TaperedBeamFE
 from tapered_beam_trial_bound import (
@@ -54,3 +55,13 @@ def test_certificate_diagnostics_separate_coefficient_and_bernstein_bounds():
     assert result["bernstein_subdivision_reduction"] >= 0
     assert result["bernstein_subdivision_leaves"] >= 1
     assert result["coefficient_uncertainty_fraction_of_energy_upper"] >= 0
+
+
+def test_interval_polynomial_power_rejects_negative_and_noninteger_exponents():
+    from tapered_beam_trial_bound import ipoly_constant, ipoly_power
+
+    polynomial = ipoly_constant((F(1), F(1)), 1)
+    with pytest.raises(ValueError, match="nonnegative integer"):
+        ipoly_power(polynomial, -1, 1)
+    with pytest.raises(ValueError, match="nonnegative integer"):
+        ipoly_power(polynomial, 1.5, 1)
