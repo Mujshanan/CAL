@@ -169,3 +169,14 @@ its three full moment matrices must be PSD. The exposed kernels then define
 the retained Gram faces. In the absence of such an exact exposing
 certificate, retain the full 9/6/6 blocks. Solver eigenvectors and small
 eigenvalues alone do not justify deleting rows.
+
+
+The full-margin worker also rationalizes each numerical maximizer through
+the original 87-variable exact affine-repair path. When the resulting three
+rational Gram matrices pass exact coefficient matching and exact LDL^T with
+all 9/6/6 pivots strictly positive, the artifact sets
+full_face_interior_verified=true and stores the exact rational primal
+certificate. That is a proof that the sample's feasible set contains a point
+in the interior of the full product PSD cone; no proper facial reduction is
+possible for that sample. If rationalization fails, the positive numerical
+t-star remains only numerical evidence and the face is not classified.
