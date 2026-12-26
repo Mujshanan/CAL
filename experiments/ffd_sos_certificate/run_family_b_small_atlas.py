@@ -52,10 +52,15 @@ def generalized_extremes(K, K0, factor, tol=2e-8):
         )
         lam = float(vals[0])
         v = np.asarray(vecs[:, 0], dtype=float)
+        k0_norm_sq = float(v @ (K0 @ v))
+        if not np.isfinite(k0_norm_sq) or k0_norm_sq <= 0.0:
+            raise ArithmeticError("Lanczos mode has nonpositive K0 norm")
+        v = v / np.sqrt(k0_norm_sq)
         kv, k0v = K @ v, K0 @ v
         residual = float(np.linalg.norm(kv-lam*k0v) /
                          max(np.linalg.norm(kv)+abs(lam)*np.linalg.norm(k0v), 1e-300))
         results.append({"lambda": lam, "vector": v,
+                        "K0_norm_squared": float(v @ (K0 @ v)),
                         "residual_relative": residual, "which": which})
     return results
 
@@ -257,7 +262,7 @@ def main():
                 "h_independence_falls": "decisive quantities grow without saturation",
             },
             "interpretation": "sampled numerical evidence only; no global/continuous bound",
-            "rotation_alignment_definition_verbatim": "At each Gauss point of the cell-centred reference configuration, F = grad u for the worst sampled mode v normalised by v^T K0 v = 1. Decompose F = [[F11,F12],[F21,F22]], omega = (F21-F12)/2, gamma = (F21+F12)/2. For A = J(z) J(z_c)^(-1), set r = A_22 in beam coordinates (equivalently r = e2^T A e2 for a beam-aligned through-thickness direction). Then R = |integral_{Omega_0} omega gamma (1/r-1) dX| / (sqrt(integral_{Omega_0} omega^2 dX) sqrt(integral_{Omega_0} gamma^2 (1/r-1)^2 dX)). Implement the integrals as Gauss sums with reference Jacobian weights: R = |sum_q w_q omega_q gamma_q (1/r_q-1)| / (sqrt(sum_q w_q omega_q^2) sqrt(sum_q w_q gamma_q^2 (1/r_q-1)^2)). The signed scalars are retained so cancellation across the domain is measured. R is in [0,1] by Cauchy-Schwarz. ABSTAIN only if either denominator factor vanishes.",
+            "rotation_alignment_definition_verbatim": "Exact definitions, at each Gauss point of the reference configuration: Take the worst sampled mode v, normalised by v^T K0 v = 1, and let F = grad u be its reference displacement gradient. Decompose F = [[F11,F12],[F21,F22]], omega = (F21-F12)/2, gamma = (F21+F12)/2. The factor r is the local thickness stretch of the morphing map relative to the cell reference: A = J(z) J(z_c)^(-1), r = A_22 in beam coordinates; if element coordinates are not beam-aligned, r = e2^T A e2 with e2 the through-thickness direction in reference coordinates. The ratio is R = |integral_{Omega_0} omega gamma (1/r-1) dX| / (sqrt(integral_{Omega_0} omega^2 dX) * sqrt(integral_{Omega_0} gamma^2 (1/r-1)^2 dX)), implemented as Gauss quadrature sums with reference Jacobian weights: R = |sum_q w_q omega_q gamma_q (1/r_q-1)| / (sqrt(sum_q w_q omega_q^2) * sqrt(sum_q w_q gamma_q^2 (1/r_q-1)^2)). omega and gamma are signed scalars, so cancellation of omega gamma (1/r-1) across the domain is retained. R is in [0,1] by construction. R near 1 means rotation and shear align and the cross term saturates its Cauchy-Schwarz bound; R <= 0.25 stable across meshes indicates factor-4 headroom. Report one R per mesh at the worst sampled point of the full box, with point, cell, lambda extreme, and eigenpair residual. Mark ABSTAIN only if either denominator factor vanishes."
             "rotation_coordinate_convention": "beam-aligned element coordinates; e2 is the through-thickness reference direction; r=A[1,1]",
         },
         "mesh_table": [], "cell_table": [],
