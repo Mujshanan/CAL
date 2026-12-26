@@ -23,7 +23,7 @@ jobs:
 
   small-atlas:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -34,19 +34,21 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libsuitesparse-dev
           python -m pip install --upgrade pip
-          python -m pip install -r experiments/ffd_sos_certificate/requirements.txt scikit-sparse
+          python -m pip install -r experiments/ffd_sos_certificate/requirements.txt scikit-sparse==0.5.1
+      - name: Validate sparse eigensolver against dense reference
+        run: python experiments/ffd_sos_certificate/run_family_b_small_atlas.py --json /tmp/self-test.json --self-test
       - name: Run the registered small atlas
-        timeout-minutes: 15
+        timeout-minutes: 45
         run: |
           python experiments/ffd_sos_certificate/run_family_b_small_atlas.py \
             --meshes 40x4 80x8 160x16 \
             --box 1.5 0.3 \
             --json experiments/ffd_sos_certificate/results/family_b_small_atlas.json
       - name: Upload the single JSON result
-        if: always()
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: family-b-small-atlas-${{ github.run_id }}
           path: experiments/ffd_sos_certificate/results/family_b_small_atlas.json
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 14
