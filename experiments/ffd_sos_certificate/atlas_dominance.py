@@ -26,7 +26,7 @@ def compliance_interval(reference_compliance: float, eta: float) -> tuple[float,
 
 
 def is_undecided(reference_compliance: float, eta: float, limit: float) -> bool:
-    """Whether the compliance limit lies in the closed certified interval."""
+    """Undecided under the pass-first rule: lower endpoint included, upper excluded."""
     limit = _positive_finite("limit", limit)
     lower, upper = compliance_interval(reference_compliance, eta)
     return lower <= limit < upper
