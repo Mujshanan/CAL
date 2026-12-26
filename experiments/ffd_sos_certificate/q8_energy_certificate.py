@@ -2,7 +2,7 @@
 
 The global lower bound uses a fixed rational cubic field, rational interval
 Chebyshev majorants, and exact slab Bernstein subdivision. The feasible upper
-bound is independently enclosed at the reference design y=0.
+bound is independently enclosed at the rationalized polished incumbent.
 """
 from fractions import Fraction as F
 from time import perf_counter
@@ -23,6 +23,10 @@ from q8_chebyshev_majorant import (
 from bernstein_bounds import subdivided_bernstein_slab_bound
 
 
+# Increment whenever the mathematical assembly semantics change.
+_ASSEMBLY_ALGORITHM_VERSION = 2
+
+
 def _rational_trial_field(exponents, coefficients):
     exponents = tuple(tuple(int(k) for k in alpha) for alpha in exponents)
     coefficients = tuple(tuple(F(value) for value in row) for row in coefficients)
@@ -39,7 +43,8 @@ def _rational_trial_field(exponents, coefficients):
 def _checkpoint_config(exponents, coefficients, nx, ny, m, amplitude,
                        reciprocal_order, geometry_precision, majorant_precision):
     payload = {
-        "version": 1, "exponents": [list(a) for a in exponents],
+        "version": 1, "assembly_algorithm_version": _ASSEMBLY_ALGORITHM_VERSION,
+        "exponents": [list(a) for a in exponents],
         "coefficients": [[str(v) for v in row] for row in coefficients],
         "nx": nx, "ny": ny, "m": m, "amplitude": str(F(amplitude)),
         "reciprocal_order": reciprocal_order,
