@@ -18,7 +18,7 @@ def run_sdp_candidate(
     denominator_bound: int = 1_000_000,
     hard_cap_sec: float = 5.0,
 ) -> dict[str, Any]:
-    if kind not in {"primal", "dual"}:
+    if kind not in {"primal", "dual", "margin"}:
         raise ValueError("kind must be primal or dual")
     if hard_cap_sec <= 0 or hard_cap_sec > 5.0:
         raise ValueError("hard_cap_sec must be in (0, 5.0]")
