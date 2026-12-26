@@ -52,7 +52,10 @@ def _x_profiles(model: Q8TaperedBeamFE):
             )
             if any(a.lo < 0 for a in alpha):
                 raise ArithmeticError("hat coefficient enclosure became negative")
-            theta_upper = sum((a.hi for a in alpha), F(0))
+            # The adjacent triangular hats form a partition of unity between
+            # centers and have sum <= 1 on the end intervals. This exact
+            # identity tightens interval dependency inflation in the sum.
+            theta_upper = min(sum((a.hi for a in alpha), F(0)), amplitude)
             h0 = I(h0_base) - I(h0_slope) * t
             d0 = I(F(2, nx * model.ny)) * h0
             determinant_lower = d0.lo * (1 - theta_upper)
