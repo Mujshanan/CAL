@@ -58,3 +58,31 @@ def test_exact_dual_witness_remains_independent_of_solver():
     assert result["moment_matrices"][1] == tuple(
         tuple(F(0) for _ in range(6)) for _ in range(6)
     )
+
+
+def test_reduced_identity_primal_sdp_returns_t_star_and_exact_certificate():
+    from experiments.ffd_bivariate_sdp.sdp_models import build_reduced_primal_problem
+    from experiments.ffd_bivariate_sdp.reduced_qm import rationalize_primal
+
+    polynomial = determinant_polynomial(identity_control_net())
+    problem, grams, margin = build_reduced_primal_problem(polynomial)
+    result = solve_problem(problem, time_limit_secs=3.0)
+    assert result["status"] in {"optimal", "optimal_inaccurate"}, result
+    assert margin.value is not None
+    assert all(matrix.value is not None for matrix in grams)
+    rationalized = rationalize_primal(
+        polynomial, [matrix.value.tolist() for matrix in grams],
+        denominator_bound=10**12,
+    )
+    assert rationalized["verified"], rationalized
+    assert rationalized["residual"] == (F(0),) * 25
+
+
+def test_reduced_folded_dual_sdp_uses_the_exposed_face():
+    from experiments.ffd_bivariate_sdp.sdp_models import build_reduced_dual_problem
+
+    polynomial = determinant_polynomial(folded_control_net())
+    problem, functional = build_reduced_dual_problem(polynomial)
+    result = solve_problem(problem, time_limit_secs=3.0)
+    assert result["status"] in {"optimal", "optimal_inaccurate"}, result
+    assert functional.value is not None
