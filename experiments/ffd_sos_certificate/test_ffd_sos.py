@@ -72,3 +72,22 @@ def test_elementwise_remainder_majorant_on_diagnostic_grid():
 def test_constant_and_linear_vector_bases():
     assert ffd.monomials_u(0) == [(0, 0)]
     assert ffd.monomials_u(1) == [(0, 0), (0, 1), (1, 0)]
+
+
+def test_sparse_clarabel_sos_coefficient_matching():
+    # (1 + x^2 + y^2)^2 has an exact box lower bound of one.
+    polynomial = {
+        (0, 0): 1.0,
+        (2, 0): 2.0,
+        (0, 2): 2.0,
+        (4, 0): 1.0,
+        (2, 2): 2.0,
+        (0, 4): 1.0,
+    }
+    lower, status, grams = ffd.sos_lower_bound(polynomial)
+    assert status == "Solved"
+    assert lower > 0.999
+    assert len(grams) == 4
+    assert all(np.allclose(G, G.T, atol=1e-12) for G in grams)
+    assert min(np.linalg.eigvalsh(G).min() for G in grams) >= -1e-7
+    assert ffd.sos_identity_residual(polynomial, lower, grams) <= 1e-6
