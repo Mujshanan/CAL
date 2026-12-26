@@ -1,7 +1,8 @@
 from fractions import Fraction as F
 
 from experiments.ffd_p2q1_exact.exact import (
-    P_BASIS, S1_BASIS, S2_BASIS, SAMPLE_P, SAMPLE_Q,\n    COUNTEREXAMPLE_P, COUNTEREXAMPLE_Q, COUNTEREXAMPLE_F,
+    P_BASIS, S1_BASIS, S2_BASIS, SAMPLE_P, SAMPLE_Q,
+    COUNTEREXAMPLE_P, COUNTEREXAMPLE_Q, COUNTEREXAMPLE_F,
     bernstein_31, determinant, moment_matrices, verify_dual,
     sample_primal_certificate, verify_primal,
 )
