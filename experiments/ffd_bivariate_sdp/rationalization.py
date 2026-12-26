@@ -225,8 +225,22 @@ def rationalize_primal_candidate(
         "gram_matrices": (q0, q1, q2),
         "exact_verification": exact,
         "psd_margins": {
-            f"Q{index}": min(item["pivots"], default=Q(0))
+            f"Q{index}": (
+                item["failure_pivot"]
+                if not item["is_psd"]
+                else min(item["pivots"], default=Q(0))
+            )
             for index, item in enumerate(psd)
+        },
+        "psd_failure_pivots": {
+            f"Q{index}": item.get("failure_pivot")
+            for index, item in enumerate(psd)
+            if not item["is_psd"]
+        },
+        "psd_failure_indices": {
+            f"Q{index}": item.get("failure_index")
+            for index, item in enumerate(psd)
+            if not item["is_psd"]
         },
     }
 
