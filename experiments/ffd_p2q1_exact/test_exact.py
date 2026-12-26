@@ -89,7 +89,6 @@ def test_simpler_exact_21_counterexample_and_bernstein_coefficients():
     assert all(c >= 0 for c in bernstein_31(f))
 
 
-
 def test_full_quadratic_module_boundary_derivative_obstruction_is_exact():
     f = COUNTEREXAMPLE_F
     # Restricting f to y=0 gives zero; its y-derivative there is 4x(1-x).
