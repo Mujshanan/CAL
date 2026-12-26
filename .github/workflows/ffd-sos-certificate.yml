@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m py_compile experiments/ffd_sos_certificate/family_b.py experiments/ffd_sos_certificate/audit_family_b_atlas.py experiments/ffd_sos_certificate/run_family_b_small_atlas.py experiments/ffd_sos_certificate/certified_code_reuse.py
+      - run: python -m py_compile experiments/ffd_sos_certificate/family_b.py experiments/ffd_sos_certificate/audit_family_b_atlas.py experiments/ffd_sos_certificate/run_family_b_small_atlas.py experiments/ffd_sos_certificate/certified_code_reuse.py experiments/ffd_sos_certificate/family_b_cell_intervals.py
 
   small-atlas:
     runs-on: ubuntu-latest
