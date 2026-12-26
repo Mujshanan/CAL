@@ -113,3 +113,35 @@ NO_SEPARATION_FOUND is sample-limited and is never an inclusion proof.
 Timing is computational diagnostics only, not mathematical evidence. Outputs
 are benchmark_summary.json and benchmark_summary.md in the Stage 2 artifact
 directory.
+
+
+## Reduced (2,2) quadratic-module face
+
+The Stage 2 solver now uses the exposed 4x4 face in each Gram block, with
+branch-order basis ((0,0),(0,1),(1,0),(1,1)) = (1,y,x,xy).
+The retained full-basis indices are Q0 (0,1,3,4), Q1 (0,1,3,4),
+and Q2 (0,1,2,3). The nine deleted Gram rows/columns are exact zeros.
+
+The reduced matching map is built in reduced_qm.py as an exact integer
+matrix A in Q^(25x30). Its columns follow block order Q0/Q1/Q2 and the ten
+upper-triangular pairs of each 4x4 block. Off-diagonal columns include the
+factor 2. Structural assertions pin rank(A)=21, nullity 9, and the four
+zero rows (3,3),(3,4),(4,3),(4,4). A nonzero right-hand-side entry in one
+of those rows is a wiring error and causes a fail-closed abstention. All
+other padding coordinates remain explicit matching constraints.
+
+The reduced primal SDP maximizes the common relative eigenvalue margin t
+subject to Q_i - t I_4 positive semidefinite and A q = b. Each sample
+artifact records relative_margin_t_star. Positive numerical t is a strict
+interior diagnostic on this face, not by itself an exact certificate.
+Every claimed primal result still pins the nine free coordinates to bounded-
+denominator rational approximations, solves the 21 pivot coordinates over Q,
+checks all 25 residual coordinates exactly, and verifies rational PSD by
+LDL^T. The exact full verifier checks the zero-row-embedded 9x9/6x6/6x6
+blocks independently.
+
+The reduced dual imposes PSD only on the three retained 4x4 moment blocks,
+the dual cone corresponding to the exposed primal face. The exact reduced
+dual verifier uses the same A-derived basis and requires L^T b = -1.
+Solver-free acceptance tests cover identity, folded L=e_(0,0), the boundary
+element x(1-x)+y(1-y), map rank/nullity/zero rows, and full-block embedding.
