@@ -2,6 +2,7 @@ from fractions import Fraction as F
 
 from q8_exact_quadrature import exact_element_stiffness, enclose_q15
 from q8_volume_cubic import Q8TaperedBeamFE
+import q8_energy_certificate as certificate
 from q8_energy_certificate import (
     build_q8_energy_lower_polynomial, trial_field_at_coordinates,
 )
@@ -115,3 +116,26 @@ def test_rational_trial_field_evaluation_is_exact_at_feasible_coordinates():
         F(1) + F(3, 2) - F(5, 3) + F(7, 16),
         F(2) - F(1, 2) - F(4, 3) + F(1, 8),
     )
+
+
+def test_checkpoint_rejects_changed_assembly_algorithm_version(tmp_path, monkeypatch):
+    model = Q8TaperedBeamFE(nx=5, ny=1, m=4, amplitude=0.30)
+    zero_row = tuple(F(0) for _ in model.free)
+    checkpoint = tmp_path / "q8-energy-checkpoint.json"
+    build_q8_energy_lower_polynomial(
+        ((0, 0, 0),), (zero_row,), nx=5, ny=1, m=4, amplitude=F(3, 10),
+        element_limit=1, checkpoint_path=checkpoint,
+    )
+    monkeypatch.setattr(
+        certificate, "_ASSEMBLY_ALGORITHM_VERSION",
+        certificate._ASSEMBLY_ALGORITHM_VERSION + 1,
+    )
+    try:
+        build_q8_energy_lower_polynomial(
+            ((0, 0, 0),), (zero_row,), nx=5, ny=1, m=4,
+            amplitude=F(3, 10), checkpoint_path=checkpoint,
+        )
+    except ValueError as exc:
+        assert "does not match" in str(exc)
+    else:
+        raise AssertionError("checkpoint must reject a changed assembly algorithm")
