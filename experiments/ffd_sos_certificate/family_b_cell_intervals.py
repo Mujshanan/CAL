@@ -116,12 +116,12 @@ def _symmetric_bounds(K):
 
 def certify_family_b_cell(model, cell_box, dps=60, inverse_digits=14,
                           include_proof_matrices=True, displacement_index=None,
-                          max_free_dofs=2000):
+                          max_free_dofs=2000, proof_dir=None, proof_name="cell"):
     """Enclose DeltaK uniformly and certify eta by an interval inverse residual.
 
-    B is a rationalized numerical inverse proposal. The proof uses exact
-    rational interval endpoints to establish ||I-BK0||F < 1, then
-    ||K0^-1||2 <= ||B||F/(1-||I-BK0||F).
+    B is a rationalized numerical inverse proposal. Exact rational interval
+    row/column sums prove ||I-BK0||2 < 1 and bound ||K0^-1||2. If proof_dir
+    is set, compressed proof inputs are written to a separate artifact.
     """
     if model.family_name!="camber+thick":
         raise ValueError("only camber+thick is supported")
@@ -131,6 +131,9 @@ def certify_family_b_cell(model, cell_box, dps=60, inverse_digits=14,
         raise ValueError("inverse_digits must be in [8,17]")
     if type(max_free_dofs) is not int or max_free_dofs < 1:
         raise ValueError("max_free_dofs must be a positive integer")
+    if proof_dir is not None and (not isinstance(proof_name,str) or
+        not proof_name or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-" for ch in proof_name)):
+        raise ValueError("proof_name must be a nonempty filename-safe token")
     box=tuple((_q(a),_q(b)) for a,b in cell_box)
     if len(box)!=2 or any(a>=b for a,b in box) or any(a< -1 or b>1 for a,b in box):
         raise ValueError("cell_box must be a positive-width sub-box of [-1,1]^2")
@@ -282,6 +285,28 @@ def certify_family_b_cell(model, cell_box, dps=60, inverse_digits=14,
                 result["_proof_vector"] = [str(x) for x in v]
                 result["_proof_residual_norm"] = str(residual_norm)
                 result["_proof_reference_energy_interval"] = [str(energy_lo),str(energy_hi)]
+        if proof_dir is not None:
+            import gzip, hashlib, json
+            from pathlib import Path
+            proof_payload={
+              "inverse_candidate_rational":[[str(x) for x in row] for row in B],
+              "reference_matrix_interval":[[i,j,str(l),str(h)] for (i,j),(l,h) in sorted(Kref.items())],
+              "delta_matrix_interval":[[i,j,str(l),str(h)] for (i,j),(l,h) in sorted(delta.items())],
+              "jacobian_lower_by_quadrature":[str(x) for x in jacbox],
+              "reference_jacobian_lower_by_quadrature":[str(x) for x in jacref],
+              "reference_trial_vector":[str(x) for x in v] if eta<1 and "v" in locals() else None,
+              "reference_residual_norm":str(residual_norm) if eta<1 and "residual_norm" in locals() else None,
+              "reference_energy_interval":[str(energy_lo),str(energy_hi)] if eta<1 and "energy_lo" in locals() else None,
+              "inverse_residual_operator_norm_upper":str(rnorm),
+              "delta_operator_norm_upper":str(dnorm),
+            }
+            outdir=Path(proof_dir)
+            outdir.mkdir(parents=True,exist_ok=True)
+            artifact=outdir/(proof_name+".proof.json.gz")
+            with gzip.open(artifact,"wt",encoding="utf-8") as stream:
+                json.dump(proof_payload,stream,separators=(",",":"),sort_keys=True)
+            digest=hashlib.sha256(artifact.read_bytes()).hexdigest()
+            result["proof_artifact"]={"path":str(artifact),"sha256":digest,"bytes":artifact.stat().st_size}
         if include_proof_matrices:
             result["proof"]={
               "inverse_candidate_rational":[[str(x) for x in row] for row in B],
