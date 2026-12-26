@@ -34,6 +34,8 @@ def run_full_margin_experiment(output: Path, sample_limit: int | None = None):
             "sigma": str(sample["provenance"]["sigma"]),
             "seed": sample["provenance"]["seed"],
             "relative_margin_t_star": result.get("relative_margin_t_star"),
+            "full_face_interior_verified": result.get("full_face_interior_verified"),
+            "exact_primal_certificate": result.get("certificate"),
             "status": result["status"],
             "timeout_stage": result["timeout_stage"],
             "wall_time_sec": result.get("parent_wall_time_sec", result["wall_time_sec"]),
