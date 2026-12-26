@@ -11,9 +11,7 @@ from experiments.ffd_bivariate_sdp.exact_verifier import (
     Q2_BASIS,
     Polynomial,
     exact_psd_ldlt,
-    poly_add,
     poly_mul,
-    poly_scale,
     verify_dual_certificate,
     verify_primal_certificate,
 )
