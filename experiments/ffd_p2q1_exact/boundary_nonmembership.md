@@ -2,10 +2,10 @@
 
 ## Rational map and determinant
 
-\`\`\`text
+```text
 P = y (x^2 + x - 1/2)
 Q = y (x^2 - 3x + 3/2)
-\`\`\`
+```
 Both components have bidegree at most \((2,1)\). Their derivatives are
 \[
 P_x=y(2x+1),\quad P_y=x^2+x-\tfrac12,
