@@ -116,7 +116,8 @@ def build_reduced_primal_problem(polynomial: Polynomial):
     q2 = cp.Variable((4, 4), symmetric=True, name="Q2_reduced")
     t = cp.Variable(name="relative_margin")
     grams = (q0, q1, q2)
-    constraints = [q >> t * cp.eye(4) for q in grams]
+    identity = cp.Constant([[1.0 if i == j else 0.0 for j in range(4)] for i in range(4)])
+    constraints = [q >> t * identity for q in grams]
     # Build each coefficient directly from the exact reduced matching map.
     from experiments.ffd_bivariate_sdp.reduced_qm import matching_matrix
     matrix = matching_matrix()
