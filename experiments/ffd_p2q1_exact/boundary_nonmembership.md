@@ -94,3 +94,24 @@ The separate explicit rational dual moment vector and its exact
 nevertheless a complete proof of non-membership; the dual witness is an
 additional certificate deliverable, not a logical prerequisite for this
 refutation.
+
+
+## Stronger unrestricted result and preordering comparison
+
+The coefficient-comparison argument above proves non-membership in the
+specified truncation. A stronger statement is now recorded separately:
+[
+f
+otinmathcal Q(x(1-x),y(1-y))
+]
+even when the SOS multipliers have arbitrary degrees. The proof differentiates
+the identity at (y=0) and forces the SOS polynomial
+(sigma_2(x,0)=4x(1-x)), which is negative at (x=2).
+
+In contrast, (f) has an explicit rational preordering representation:
+[
+f=x(1-x)(2y)^2+x(1-x)y(1-y)(2)^2.
+]
+Thus (f) belongs to the preordering but not to the full quadratic module.
+See [`full_module_preordering.md`](full_module_preordering.md) for the
+complete proof and the combined Jacobian–Bernstein–preordering theorem.
