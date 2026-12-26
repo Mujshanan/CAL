@@ -6,6 +6,9 @@ from experiments.ffd_bivariate_sdp.exact_verifier import (
     identity_control_net,
     verify_dual_certificate,
 )
+from experiments.ffd_bivariate_sdp.rationalization import (
+    rationalize_primal_candidate,
+)
 from experiments.ffd_bivariate_sdp.sdp_models import (
     build_dual_problem,
     build_primal_problem,
@@ -26,6 +29,13 @@ def test_identity_net_primal_sdp_returns_rationalizable_solution():
     result = solve_problem(problem, time_limit_secs=2.0)
     assert result["status"] in {"optimal", "optimal_inaccurate"}, result
     assert all(matrix.value is not None for matrix in grams)
+    rationalized = rationalize_primal_candidate(
+        polynomial,
+        [matrix.value.tolist() for matrix in grams],
+        denominator_bound=1_000_000,
+    )
+    assert rationalized["verified"], rationalized
+    assert rationalized["exact_verification"]["residual"] == (F(0),) * 25
     assert result["versions"]["scs"] == "3.4.0"
 
 
