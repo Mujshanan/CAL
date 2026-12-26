@@ -7,14 +7,15 @@ import time
 from fractions import Fraction
 from typing import Any
 
+from experiments.ffd_bivariate_sdp.rationalization import (
+    rationalize_dual_candidate,
+    rationalize_primal_candidate,
+)
 from experiments.ffd_bivariate_sdp.sdp_models import (
-    build_reduced_dual_problem,
-    build_reduced_primal_problem,
+    build_dual_problem,
+    build_primal_problem,
 )
 from experiments.sdp_common.backend import solve_problem
-from experiments.ffd_bivariate_sdp.reduced_qm import (
-    rationalize_primal, rationalize_reduced_dual, zero_row_indices,
-)
 
 STAGES = (0.25, 1.0, 5.0)
 HARD_CAP_SEC = 5.0
@@ -46,17 +47,6 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
     polynomial = _poly_from_payload(payload["polynomial"])
     kind = payload["kind"]
     denominator_bound = int(payload["denominator_bound"])
-    inconsistent = [e for e in zero_row_indices() if polynomial.get(e, 0) != 0]
-    if inconsistent:
-        return {
-            "status": "ABSTAIN_ZERO_ROW_RHS_INCONSISTENT",
-            "timeout_stage": "none",
-            "wall_time_sec": 0.0,
-            "attempts": [],
-            "versions": {},
-            "certificate": None,
-            "wiring_error_rows": inconsistent,
-        }
     started = time.perf_counter()
     attempts = []
     last_versions = {}
@@ -76,9 +66,9 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
         effective_limit = min(stage, remaining)
 
         if kind == "primal":
-            problem, grams, margin = build_reduced_primal_problem(polynomial)
+            problem, grams = build_primal_problem(polynomial)
         elif kind == "dual":
-            problem, functional = build_reduced_dual_problem(polynomial)
+            problem, functional = build_dual_problem(polynomial)
         else:
             raise ValueError("kind must be primal or dual")
 
@@ -99,9 +89,6 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
             "solver_time_sec": solve["solver_time_sec"],
             "iterations": solve["iterations"],
             "solver_error": solve["error"],
-            "relative_margin_t_star": (
-                float(margin.value) if kind == "primal" and margin.value is not None else None
-            ),
             "solver_info_status": (
                 solve["solver_info"].get("status")
                 if isinstance(solve["solver_info"], dict)
@@ -113,14 +100,13 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
         rationalized = None
         if kind == "primal" and all(matrix.value is not None for matrix in grams):
             candidate = [matrix.value.tolist() for matrix in grams]
-            margin_value = None if margin.value is None else float(margin.value)
-            rationalized = rationalize_primal(
+            rationalized = rationalize_primal_candidate(
                 polynomial, candidate, denominator_bound=denominator_bound
             )
-            rationalized["relative_margin_t_star"] = margin_value
         elif kind == "dual" and functional.value is not None:
-            rationalized = rationalize_reduced_dual(
-                polynomial, functional.value.tolist(),
+            rationalized = rationalize_dual_candidate(
+                polynomial,
+                functional.value.tolist(),
                 denominator_bound=denominator_bound,
             )
 
@@ -154,9 +140,6 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
                 "attempts": attempts,
                 "versions": last_versions,
                 "certificate": _json_safe(rationalized),
-                "relative_margin_t_star": (
-                    rationalized.get("relative_margin_t_star") if kind == "primal" else None
-                ),
             }
 
         elapsed = time.perf_counter() - started
@@ -184,9 +167,6 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
         "attempts": attempts,
         "versions": last_versions,
         "certificate": None,
-        "relative_margin_t_star": (
-            attempts[-1].get("relative_margin_t_star") if kind == "primal" and attempts else None
-        ),
     }
 
 
