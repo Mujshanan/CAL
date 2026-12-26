@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m py_compile experiments/ffd_sos_certificate/ffd_sos.py experiments/ffd_sos_certificate/family_b.py experiments/ffd_sos_certificate/test_ffd_sos.py experiments/ffd_sos_certificate/test_family_b.py experiments/ffd_sos_certificate/exact_sos.py experiments/ffd_sos_certificate/interval_coefficients.py experiments/ffd_sos_certificate/test_exact_sos.py experiments/ffd_sos_certificate/tapered_beam_scaling.py experiments/ffd_sos_certificate/test_tapered_beam_scaling.py experiments/ffd_sos_certificate/tapered_beam_fe.py experiments/ffd_sos_certificate/test_tapered_beam_fe.py experiments/ffd_sos_certificate/bernstein_bounds.py experiments/ffd_sos_certificate/test_bernstein_bounds.py experiments/ffd_sos_certificate/tapered_beam_trial_bound.py experiments/ffd_sos_certificate/test_tapered_beam_trial_bound.py experiments/ffd_sos_certificate/q8_volume_cubic.py experiments/ffd_sos_certificate/test_q8_volume_cubic.py experiments/ffd_sos_certificate/q8_exact_quadrature.py experiments/ffd_sos_certificate/test_q8_exact_quadrature.py experiments/ffd_sos_certificate/q8_energy_polynomial.py experiments/ffd_sos_certificate/test_q8_energy_polynomial.py experiments/ffd_sos_certificate/test_q8_chebyshev_majorant.py experiments/ffd_sos_certificate/q8_chebyshev_majorant.py experiments/ffd_sos_certificate/test_q8_chebyshev_majorant.py experiments/ffd_sos_certificate/q8_energy_certificate.py experiments/ffd_sos_certificate/test_q8_energy_certificate.py experiments/ffd_sos_certificate/audit_family_b_atlas.py
+      - run: python -m py_compile experiments/ffd_sos_certificate/ffd_sos.py experiments/ffd_sos_certificate/family_b.py experiments/ffd_sos_certificate/test_ffd_sos.py experiments/ffd_sos_certificate/test_family_b.py experiments/ffd_sos_certificate/exact_sos.py experiments/ffd_sos_certificate/interval_coefficients.py experiments/ffd_sos_certificate/test_exact_sos.py experiments/ffd_sos_certificate/tapered_beam_scaling.py experiments/ffd_sos_certificate/test_tapered_beam_scaling.py experiments/ffd_sos_certificate/tapered_beam_fe.py experiments/ffd_sos_certificate/test_tapered_beam_fe.py experiments/ffd_sos_certificate/bernstein_bounds.py experiments/ffd_sos_certificate/test_bernstein_bounds.py experiments/ffd_sos_certificate/tapered_beam_trial_bound.py experiments/ffd_sos_certificate/test_tapered_beam_trial_bound.py experiments/ffd_sos_certificate/q8_volume_cubic.py experiments/ffd_sos_certificate/test_q8_volume_cubic.py experiments/ffd_sos_certificate/q8_exact_quadrature.py experiments/ffd_sos_certificate/test_q8_exact_quadrature.py experiments/ffd_sos_certificate/q8_energy_polynomial.py experiments/ffd_sos_certificate/test_q8_energy_polynomial.py experiments/ffd_sos_certificate/test_q8_chebyshev_majorant.py experiments/ffd_sos_certificate/q8_chebyshev_majorant.py experiments/ffd_sos_certificate/test_q8_chebyshev_majorant.py experiments/ffd_sos_certificate/q8_energy_certificate.py experiments/ffd_sos_certificate/test_q8_energy_certificate.py experiments/ffd_sos_certificate/audit_family_b_atlas.py experiments/ffd_sos_certificate/test_family_b_atlas.py
       - run: python -m pip install numpy
       - run: python -m pip install pytest
 
@@ -35,7 +35,20 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install -r experiments/ffd_sos_certificate/requirements.txt pytest
-      - run: python experiments/ffd_sos_certificate/audit_family_b_atlas.py --meshes 40x2 80x2 160x2 --box 1.5 0.3 --sample-n 9 --json experiments/ffd_sos_certificate/results/family_b_atlas.json --csv experiments/ffd_sos_certificate/results/family_b_atlas.csv
+      - name: Restore Family B atlas mesh checkpoints
+        uses: actions/cache/restore@v4
+        with:
+          path: experiments/ffd_sos_certificate/results/shards
+          key: ${{ runner.os }}-family-b-atlas-${{ github.sha }}-box1.5-0.3-n9-40x2-80x2-160x2
+      - name: Run resumable Family B atlas audit
+        timeout-minutes: 45
+        run: python experiments/ffd_sos_certificate/audit_family_b_atlas.py --meshes 40x2 80x2 160x2 --box 1.5 0.3 --sample-n 9 --json experiments/ffd_sos_certificate/results/family_b_atlas.json --csv experiments/ffd_sos_certificate/results/family_b_atlas.csv
+      - name: Save Family B atlas mesh checkpoints
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: experiments/ffd_sos_certificate/results/shards
+          key: ${{ runner.os }}-family-b-atlas-${{ github.sha }}-box1.5-0.3-n9-40x2-80x2-160x2
       - name: Upload Family B atlas checkpoints (even after audit failure)
         if: always()
         uses: actions/upload-artifact@v4
