@@ -7,6 +7,12 @@ on:
       - "experiments/ffd_bivariate_sdp/**"
       - "experiments/sdp_common/**"
       - ".github/workflows/ffd-bivariate-sdp-experiment.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "experiments/ffd_bivariate_sdp/**"
+      - "experiments/sdp_common/**"
+      - ".github/workflows/ffd-bivariate-sdp-experiment.yml"
   workflow_dispatch:
 
 permissions:
