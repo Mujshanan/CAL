@@ -192,8 +192,10 @@ def certify_nonnegative(power, theta, max_depth=18):
     """Return PASS, FAIL (negative rational witness), or INCONCLUSIVE."""
     initial = power_to_bernstein_on_interval(power, theta)
     stack = [(initial, 0, Q(-theta), Q(theta))]
+    max_seen = 0
     while stack:
         b, depth, left, right = stack.pop()
+        max_seen = max(max_seen, depth)
         if all(x.lo >= 0 for x in b):
             continue
         # Exact rational point witness at subinterval midpoint.
@@ -206,7 +208,7 @@ def certify_nonnegative(power, theta, max_depth=18):
         l, r = split_bernstein(b)
         stack.append((r, depth+1, mid, right))
         stack.append((l, depth+1, left, mid))
-    return {"status":"PASS", "subdivision_depth":max_depth}
+    return {"status":"PASS", "subdivision_depth":max_seen}
 
 
 def verify_majorant(method, theta, degree, max_depth=18):
