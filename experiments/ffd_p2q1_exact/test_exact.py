@@ -39,3 +39,16 @@ def test_boundary_bernstein_sample_has_exact_primal_qm_certificate():
     assert result["verified"], result
     assert result["gram_psd"] == (True, True, True)
     assert result["residual"] == (F(0),) * 15
+
+
+def test_seeded_bounded_search_is_reproducible_and_exact():
+    from experiments.ffd_p2q1_exact.search import run_search
+
+    result = run_search(seed=20261226, trials=10_000)
+    assert result["distinct_bernstein_nonnegative_determinants"] == 1948
+    assert result["distinct_boundary_determinants"] == 806
+    sample = result["first_boundary_sample"]
+    assert sample is not None
+    assert min(sample["bernstein"]) == 0
+    assert all(c >= 0 for c in sample["bernstein"])
+    assert sample["determinant"] == determinant(sample["P"], sample["Q"])
