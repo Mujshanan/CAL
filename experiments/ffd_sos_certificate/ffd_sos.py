@@ -333,46 +333,111 @@ def polynomial_g(model,basis,Y):
 
 
 def sos_lower_bound(g):
+    """Solve the SOS coefficient-matching SDP with Clarabel's sparse API.
+
+    CVXPY's canonicalization materializes large intermediate coefficient
+    maps for the Gram constraints. Here the equality map and PSD svec blocks
+    are assembled directly as COO/CSC sparse matrices. Only the upper
+    triangle of each symmetric Gram matrix is a decision variable.
+    """
+    import clarabel
+
     degree = max(a+b for a,b in g)
     d = math.ceil(degree/2)
     if d < 2:
         raise ValueError("SOS degree too low for four localizing terms")
     allm = [(i,j) for i in range(2*d+1) for j in range(2*d+1-i)]
     index = {m:i for i,m in enumerate(allm)}
-    gv = np.zeros(len(allm))
-    for m,value in g.items():
-        gv[index[m]] = value
     multipliers = [
         ({(0,0):1.0},d),
         ({(0,0):1.0,(2,0):-1.0},d-1),
         ({(0,0):1.0,(0,2):-1.0},d-1),
         ({(0,0):1.0,(2,0):-1.0,(0,2):-1.0,(2,2):1.0},d-2),
     ]
-    t = cp.Variable()
-    expr = gv.copy() - cp.hstack([t]+[0]*(len(allm)-1))
-    grams = []
-    for multiplier,degree_sos in multipliers:
+
+    # Variable 0 is the certified polynomial offset t. Remaining variables
+    # are upper-triangular Gram entries, ordered by Gram block then columns.
+    gram_specs = []
+    variable_count = 1
+    for multiplier, degree_sos in multipliers:
         basis = [(i,j) for i in range(degree_sos+1)
                  for j in range(degree_sos+1-i)]
         n = len(basis)
-        G = cp.Variable((n,n), PSD=True)
-        grams.append(G)
-        rows,cols,vals = [],[],[]
-        for p,(a,b) in enumerate(basis):
-            for q,(c,e) in enumerate(basis):
-                for (mx,my),mc in multiplier.items():
-                    rows.append(index[(a+c+mx,b+e+my)])
-                    cols.append(p+q*n)
-                    vals.append(mc)
-        A = sp.csr_matrix((vals,(rows,cols)),shape=(len(allm),n*n))
-        expr = expr - A @ cp.vec(G,order="F")
-    problem = cp.Problem(cp.Maximize(t),[expr == 0])
-    problem.solve(solver="CLARABEL", tol_gap_abs=1e-8,
-                  tol_gap_rel=1e-8, tol_feas=1e-8, max_iter=500)
-    if problem.status != cp.OPTIMAL or t.value is None:
-        raise RuntimeError(f"SOS SDP status: {problem.status}")
-    gram_values = [np.asarray(G.value) for G in grams]
-    return float(t.value), problem.status, gram_values
+        variables = {}
+        for col in range(n):
+            for row in range(col+1):
+                variables[(row,col)] = variable_count
+                variable_count += 1
+        gram_specs.append((multiplier,basis,n,variables))
+
+    # Equality: t + sum_i multiplier_i * v_i' G_i v_i = g.
+    # Symmetry makes an off-diagonal variable contribute twice.
+    equality_entries = {}
+    for monomial_index, monomial in enumerate(allm):
+        equality_entries[(monomial_index,0)] = 1.0
+    for multiplier,basis,n,variables in gram_specs:
+        for (row,col), variable in variables.items():
+            factor = 1.0 if row == col else 2.0
+            a,b = basis[row]
+            c,e = basis[col]
+            for (mx,my),mc in multiplier.items():
+                key = (a+c+mx,b+e+my)
+                equality_row = index[key]
+                pair = (equality_row,variable)
+                equality_entries[pair] = equality_entries.get(pair,0.0) + factor*mc
+
+    eq_rows,eq_cols,eq_data = [],[],[]
+    for (row,col),value in equality_entries.items():
+        if value:
+            eq_rows.append(row); eq_cols.append(col); eq_data.append(value)
+    equality = sp.coo_matrix(
+        (eq_data,(eq_rows,eq_cols)),
+        shape=(len(allm),variable_count),
+    ).tocsc()
+    rhs = np.asarray([float(g.get(monomial,0.0)) for monomial in allm])
+
+    # PSD cone slack is svec(G) = b - A x. Clarabel's svec ordering is
+    # column-major upper triangle, with sqrt(2) scaling off the diagonal.
+    psd_rows,psd_cols,psd_data = [],[],[]
+    cones = [clarabel.ZeroConeT(len(allm))]
+    cone_row = len(allm)
+    sqrt_two = math.sqrt(2.0)
+    for _multiplier,_basis,n,variables in gram_specs:
+        cones.append(clarabel.PSDTriangleConeT(n))
+        for (row,col),variable in variables.items():
+            psd_rows.append(cone_row)
+            psd_cols.append(variable)
+            psd_data.append(-1.0 if row == col else -sqrt_two)
+            cone_row += 1
+    psd_matrix = sp.coo_matrix(
+        (psd_data,(psd_rows,psd_cols)),
+        shape=(cone_row-len(allm),variable_count),
+    ).tocsc()
+    A = sp.vstack((equality,psd_matrix),format="csc")
+    b = np.concatenate((rhs,np.zeros(psd_matrix.shape[0])))
+
+    P = sp.csc_matrix((variable_count,variable_count))
+    q = np.zeros(variable_count)
+    q[0] = -1.0  # maximize t
+    settings = clarabel.DefaultSettings()
+    settings.verbose = False
+    settings.tol_gap_abs = 1e-8
+    settings.tol_gap_rel = 1e-8
+    settings.tol_feas = 1e-8
+    settings.max_iter = 500
+    solution = clarabel.DefaultSolver(P,q,A,b,cones,settings).solve()
+    if solution.status != clarabel.SolverStatus.Solved:
+        raise RuntimeError(f"SOS SDP status: {solution.status}")
+    if len(solution.x) != variable_count or not np.all(np.isfinite(solution.x)):
+        raise RuntimeError("Clarabel returned non-finite or incomplete SOS primal values")
+
+    gram_values = []
+    for _multiplier,basis,n,variables in gram_specs:
+        G = np.zeros((n,n),dtype=float)
+        for (row,col),variable in variables.items():
+            G[row,col] = G[col,row] = solution.x[variable]
+        gram_values.append(G)
+    return float(solution.x[0]), str(solution.status), gram_values
 
 
 
