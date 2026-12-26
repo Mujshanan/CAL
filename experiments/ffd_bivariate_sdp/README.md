@@ -29,15 +29,18 @@ zero.
 1. Identity net: `P[i,j]=(i/2,j/2)`. Exact map is `(u,v)`, determinant is
    `1`, all 16 elevated Bernstein coefficients are `1`. A primal witness
    uses `Q0[constant,constant]=1`, with all other Gram entries zero.
-2. Folded net: `P[i,j]=(i/2,(j/2)(1-i))`. Exact map is
-   `(u,v(1-2u))`, determinant is `1-2u`. In i-major/j-minor order its
-   degree-(3,3) Bernstein coefficient vector is
-   `(1,1,1,1, 1/3,1/3,1/3,1/3, -1/3,-1/3,-1/3,-1/3, -1,-1,-1,-1)`.
-3. Dual witness for the folded net: evaluate at `(u,v)=(3/4,1/2)` and
-   scale by 2. Thus
-   `L[x^k y^l]=2(3/4)^k(1/2)^l`, for `0<=k,l<=4`. Then
-   `L(det)=-1`; all three moment/localizing matrices are exact PSD
-   rank-one matrices.
+2. Folded net: `P[i,j]=(j/2,i/2)`. Exact map is `(v,u)`, determinant
+   `-1`. All 16 elevated degree-(3,3) Bernstein coefficients are exactly
+   `-1`. The dual witness is `L=e_(0,0)`: its constant moment is 1 and
+   all other moments are zero. Thus `L(det)=-1`; `M0` is the rank-one
+   constant-coordinate projector and `M1=M2=0`. The zero localizing
+   matrices specifically exercise exact zero-pivot/zero-remainder handling.
+3. Nontrivial boundary-feasible QM element:
+   `f=x(1-x)+y(1-y)`. Set `Q0=0`, and set only the constant diagonal
+   entry of each of `Q1,Q2` to 1. Its degree-(3,3) Bernstein coefficients
+   are `b[i,j]=u[i]+u[j]` with
+   `u=(0,1/3,1/3,0)`; their exact minimum is 0 and maximum is 2/3.
+   The primal matching residual is exactly zero and all three Grams are PSD.
 
 The verifier has no SDP solver dependency. Stage 2 must not start unless all
 Stage 1 tests pass. Timeout and failed rationalization are never separation
