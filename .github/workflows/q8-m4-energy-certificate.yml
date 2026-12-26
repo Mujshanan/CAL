@@ -31,7 +31,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: q8-m4-assembly-checkpoint.json
-          key: q8-m4-assembly-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: q8-m4-assembly-${{ github.ref_name }}-${{ hashFiles('q8-m4-frozen-field.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             q8-m4-assembly-${{ github.ref_name }}-
       - name: Assemble full Q8 interval Chebyshev energy polynomial and slab Bernstein bound
