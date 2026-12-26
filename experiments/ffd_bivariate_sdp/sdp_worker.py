@@ -89,6 +89,11 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
             "solver_time_sec": solve["solver_time_sec"],
             "iterations": solve["iterations"],
             "solver_error": solve["error"],
+            "solver_info_status": (
+                solve["solver_info"].get("status")
+                if isinstance(solve["solver_info"], dict)
+                else None
+            ),
         }
 
         rationalized = None
@@ -135,7 +140,7 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
 
     timed_out = any(
         "user_limit" in str(attempt["solver_status"]).lower()
-        or "inaccurate" in str(attempt["solver_status"]).lower()
+        or "time_limit" in str(attempt.get("solver_info_status", "")).lower()
         for attempt in attempts
     )
     return {
