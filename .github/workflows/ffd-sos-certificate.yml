@@ -1,7 +1,7 @@
 name: Family B small atlas experiment
 
 concurrency:
-  group: ffd-sos-${{ github.ref }}
+  group: family-b-small-atlas-${{ github.ref }}
   cancel-in-progress: true
 
 on:
