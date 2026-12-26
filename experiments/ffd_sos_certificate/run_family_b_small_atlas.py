@@ -59,6 +59,73 @@ def generalized_extremes(K, K0, factor, tol=2e-8):
                         "residual_relative": residual, "which": which})
     return results
 
+
+def rotation_cs_ratio(model, z, zc, v):
+    """Signed rotation--shear Cauchy--Schwarz ratio on the cell-reference mesh."""
+    free0 = 2 * (C.NY + 1)
+    full = np.zeros(model.NDOF, dtype=float)
+    full[free0:] = np.asarray(v, dtype=float)
+    numerator = omega_sq = shear_sq = 0.0
+    g = 1.0 / np.sqrt(3.0)
+    nx, ny = model.NX, C.NY
+
+    def coordinates(parameter):
+        X = np.zeros((model.NDOF // 2, 2), dtype=float)
+        mu = model.b * np.asarray(parameter, dtype=float)
+        for i in range(nx + 1):
+            t = i / nx
+            for j in range(ny + 1):
+                X[model.nid(i, j)] = model.fam(mu, t, j / ny - 0.5)
+        return X
+
+    Xc, Xz = coordinates(zc), coordinates(z)
+    for i in range(nx):
+        for j in range(ny):
+            nodes = (model.nid(i,j), model.nid(i+1,j),
+                     model.nid(i+1,j+1), model.nid(i,j+1))
+            dofs = np.asarray([d for node in nodes for d in (2*node, 2*node+1)])
+            ue = full[dofs].reshape(4, 2)
+            for xi in (-g, g):
+                for et in (-g, g):
+                    dN = 0.25 * np.array([
+                        [-(1-et), 1-et, 1+et, -(1+et)],
+                        [-(1-xi), -(1+xi), 1+xi, 1-xi],
+                    ])
+                    Jc = dN @ Xc[list(nodes)]
+                    Jz = dN @ Xz[list(nodes)]
+                    detJc = float(np.linalg.det(Jc))
+                    if not np.isfinite(detJc) or detJc <= 0:
+                        raise ArithmeticError("nonpositive cell-reference Gauss Jacobian")
+                    A = Jz @ np.linalg.inv(Jc)
+                    r = float(A[1, 1])
+                    if not np.isfinite(r) or r <= 0:
+                        raise ArithmeticError("nonpositive transverse relative stretch")
+                    F = ue.T @ np.linalg.solve(Jc, dN).T
+                    omega = 0.5 * (F[1, 0] - F[0, 1])
+                    gamma = 0.5 * (F[1, 0] + F[0, 1])
+                    delta = 1.0 / r - 1.0
+                    wq = detJc
+                    numerator += wq * omega * gamma * delta
+                    omega_sq += wq * omega * omega
+                    shear_sq += wq * gamma * gamma * delta * delta
+
+    if omega_sq <= 0.0 or shear_sq <= 0.0:
+        return {
+            "R": None, "status": "ABSTAIN_ZERO_DENOMINATOR_FACTOR",
+            "rotation_squared_integral": omega_sq,
+            "shear_thickness_squared_integral": shear_sq,
+            "cross_integral": numerator,
+        }
+    ratio = abs(numerator) / (np.sqrt(omega_sq) * np.sqrt(shear_sq))
+    return {
+        "R": float(ratio), "status": "COMPUTED",
+        "rotation_squared_integral": float(omega_sq),
+        "shear_thickness_squared_integral": float(shear_sq),
+        "cross_integral": float(numerator),
+        "cs_bound_check": bool(ratio <= 1.0 + 1e-10),
+    }
+
+
 def run_mesh(nx, ny, box, kappa):
     C.NY = ny
     model = PropF(nx, tuple(box), "camber+thick")
@@ -99,12 +166,15 @@ def run_mesh(nx, ny, box, kappa):
                     point_rows.append({"z": list(z), "theta": local_theta,
                                        "lambda_min": lo["lambda"],
                                        "lambda_max": hi["lambda"]})
+                    worst_mode = lo if abs(lo["lambda"]-1) >= abs(hi["lambda"]-1) else hi
                     if worst_for_rotation is None or local_theta > worst_for_rotation["theta"]:
                         worst_for_rotation = {
                             "theta": local_theta, "z": list(z), "atlas": atlas,
-                            "cell": [ia, ib], "mode_end": (
-                                "SA" if abs(lo["lambda"]-1) >= abs(hi["lambda"]-1) else "LA"
-                            ),
+                            "cell": [ia, ib], "reference_z": list(center),
+                            "mode_end": worst_mode["which"],
+                            "lambda_extreme": worst_mode["lambda"],
+                            "eigenpair_residual_relative": worst_mode["residual_relative"],
+                            "vector": worst_mode["vector"].tolist(),
                         }
                 row = {
                     "atlas": atlas, "cell": [ia, ib], "z_box": list(zbox),
@@ -139,13 +209,21 @@ def run_mesh(nx, ny, box, kappa):
         },
         "worst_sample_for_rotation": worst_for_rotation,
     }
-    # Exact requested integral-weighted R is intentionally not substituted
-    # by the previous Frobenius proxy. It awaits the user's omega/gamma/r
-    # integrand and normalization definition.
+    mode = worst_for_rotation
+    ratio = rotation_cs_ratio(
+        model, mode["z"], mode["reference_z"], np.asarray(mode.pop("vector"))
+    )
     rotation = {
-        "mesh": f"{nx}x{ny}", "R": None,
-        "status": "ABSTAIN_MISSING_EXPLICIT_INTEGRAL_DEFINITION",
-        "worst_mode_location": worst_for_rotation,
+        "mesh": f"{nx}x{ny}", **ratio,
+        "worst_sample": {
+            "z": mode["z"], "atlas": mode["atlas"], "cell": mode["cell"],
+            "reference_z": mode["reference_z"],
+            "theta": mode["theta"], "mode_end": mode["mode_end"],
+            "lambda_extreme": mode["lambda_extreme"],
+            "eigenpair_residual_relative": mode["eigenpair_residual_relative"],
+        },
+        "coordinate_choice": "beam-aligned; r=A[1,1]=e2^T A e2",
+        "quadrature": "2x2 Gauss per Q4 element; reference weight det(J_cell_reference) times natural Gauss weight 1",
     }
     return mesh_row, cells_out, rotation, residuals
 
@@ -179,6 +257,8 @@ def main():
                 "h_independence_falls": "decisive quantities grow without saturation",
             },
             "interpretation": "sampled numerical evidence only; no global/continuous bound",
+            "rotation_alignment_definition_verbatim": "At each Gauss point of the cell-centred reference configuration, F = grad u for the worst sampled mode v normalised by v^T K0 v = 1. Decompose F = [[F11,F12],[F21,F22]], omega = (F21-F12)/2, gamma = (F21+F12)/2. For A = J(z) J(z_c)^(-1), set r = A_22 in beam coordinates (equivalently r = e2^T A e2 for a beam-aligned through-thickness direction). Then R = |integral_{Omega_0} omega gamma (1/r-1) dX| / (sqrt(integral_{Omega_0} omega^2 dX) sqrt(integral_{Omega_0} gamma^2 (1/r-1)^2 dX)). Implement the integrals as Gauss sums with reference Jacobian weights: R = |sum_q w_q omega_q gamma_q (1/r_q-1)| / (sqrt(sum_q w_q omega_q^2) sqrt(sum_q w_q gamma_q^2 (1/r_q-1)^2)). The signed scalars are retained so cancellation across the domain is measured. R is in [0,1] by Cauchy-Schwarz. ABSTAIN only if either denominator factor vanishes.",
+            "rotation_coordinate_convention": "beam-aligned element coordinates; e2 is the through-thickness reference direction; r=A[1,1]",
         },
         "mesh_table": [], "cell_table": [],
         "rotation_alignment_per_mesh": [], "eigenpair_residuals": [],
