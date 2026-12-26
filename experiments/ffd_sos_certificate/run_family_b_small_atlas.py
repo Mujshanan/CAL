@@ -47,14 +47,28 @@ def write_strict_json(path, value):
     path.write_text(json.dumps(json_safe(value), indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
 
+def checked_symmetrize(matrix, label, relative_tolerance=1e-10):
+    """Reject material assembly asymmetry before removing roundoff skew."""
+    matrix = matrix.tocsc()
+    skew = matrix - matrix.T
+    denominator = max(float(np.linalg.norm(matrix.data)), 1e-300)
+    relative_asymmetry = float(np.linalg.norm(skew.data)) / denominator
+    if not np.isfinite(relative_asymmetry) or relative_asymmetry > relative_tolerance:
+        raise ArithmeticError(
+            f\"{label} assembly asymmetry {relative_asymmetry:.3e} exceeds \"
+            f\"{relative_tolerance:.1e}\"
+        )
+    return (0.5 * (matrix + matrix.T)).tocsc(), relative_asymmetry
+
+
 def dense_eigensolver_self_test():
     """Cross-check sparse generalized extremes against dense scipy.linalg.eigh."""
+    # This isolated self-test temporarily changes the module mesh thickness;
+    # it returns immediately, before any registered mesh is constructed.
     C.NY = 1
     model = PropF(2, (1.5, 0.3), "camber+thick")
-    K0 = _sparse_element_matrix(model, (0.0, 0.0), "elastic").tocsc()
-    K = _sparse_element_matrix(model, (0.37, -0.61), "elastic").tocsc()
-    K0 = (0.5 * (K0 + K0.T)).tocsc()
-    K = (0.5 * (K + K.T)).tocsc()
+    K0, _ = checked_symmetrize(_sparse_element_matrix(model, (0.0, 0.0), "elastic"), "K0 self-test")
+    K, _ = checked_symmetrize(_sparse_element_matrix(model, (0.37, -0.61), "elastic"), "K self-test")
     factor = cho_factor(K0, lower=True)
     sparse = generalized_extremes(K, K0, factor)
     dense = dense_eigh(K.toarray(), K0.toarray(), eigvals_only=True, check_finite=True)
@@ -190,7 +204,7 @@ def run_mesh(nx, ny, box, kappa):
     free_dofs = len(model.FREE)
     cells_out, residuals = [], []
     atlas_summaries = {}
-    worst_for_rotation = None
+    full_box_sample_points = set()
     t0 = time.perf_counter()
 
     for atlas, (n0, n1) in ATLAS.items():
@@ -199,15 +213,20 @@ def run_mesh(nx, ny, box, kappa):
             for ib in range(n1):
                 points, zbox = cell_samples(ia, ib, n0, n1)
                 center = (0.5*(zbox[0]+zbox[1]), 0.5*(zbox[2]+zbox[3]))
-                K0 = _sparse_element_matrix(model, center, "elastic").tocsc()
-                K0 = (0.5*(K0 + K0.T)).tocsc()
+                K0, _ = checked_symmetrize(
+                    _sparse_element_matrix(model, center, "elastic"),
+                    f\"K0 mesh={nx}x{ny} atlas={atlas} cell={(ia, ib)}\",
+                )
                 factor = cho_factor(K0, lower=True)
                 theta = -1.0
                 low_lam, high_lam = float("inf"), -float("inf")
                 point_rows = []
                 for z in points:
-                    K = _sparse_element_matrix(model, z, "elastic").tocsr()
-                    K = 0.5*(K + K.T)
+                    full_box_sample_points.add(tuple(z))
+                    K, _ = checked_symmetrize(
+                        _sparse_element_matrix(model, z, "elastic"),
+                        f\"K mesh={nx}x{ny} z={z}\",
+                    )
                     extremes = generalized_extremes(K, K0, factor)
                     lo = min(extremes, key=lambda x: x["lambda"])
                     hi = max(extremes, key=lambda x: x["lambda"])
@@ -224,16 +243,6 @@ def run_mesh(nx, ny, box, kappa):
                     point_rows.append({"z": list(z), "theta": local_theta,
                                        "lambda_min": lo["lambda"],
                                        "lambda_max": hi["lambda"]})
-                    worst_mode = lo if abs(lo["lambda"]-1) >= abs(hi["lambda"]-1) else hi
-                    if worst_for_rotation is None or local_theta > worst_for_rotation["theta"]:
-                        worst_for_rotation = {
-                            "theta": local_theta, "z": list(z), "atlas": atlas,
-                            "cell": [ia, ib], "reference_z": list(center),
-                            "mode_end": worst_mode["which"],
-                            "lambda_extreme": worst_mode["lambda"],
-                            "eigenpair_residual_relative": worst_mode["residual_relative"],
-                            "vector": worst_mode["vector"].tolist(),
-                        }
                 row = {
                     "atlas": atlas, "cell": [ia, ib], "z_box": list(zbox),
                     "reference_z": list(center), "sample_count": 9,
@@ -247,8 +256,35 @@ def run_mesh(nx, ny, box, kappa):
         atlas_summaries[atlas] = {
             "cell_count": len(rows),
             "max_sampled_true_cell_theta": max(r["sampled_true_cell_theta"] for r in rows),
-            "all_cells_theta_below_one": all(r["sampled_true_cell_theta"] < 1 for r in rows),
+            "all_cells_theta_at_most_0_8": all(r["sampled_true_cell_theta"] <= 0.8 for r in rows),
         }
+
+    # Select the worst sampled full-box mode against the one registered reference K(0,0).
+    # The point set is deduplicated across atlas boundaries before eigensolves.
+    K0_global, global_k0_asymmetry = checked_symmetrize(
+        _sparse_element_matrix(model, (0.0, 0.0), "elastic"),
+        f\"global K0 mesh={nx}x{ny} at z=(0,0)\",
+    )
+    global_factor = cho_factor(K0_global, lower=True)
+    worst_for_rotation = None
+    for z in sorted(full_box_sample_points):
+        K_global, _ = checked_symmetrize(
+            _sparse_element_matrix(model, z, "elastic"),
+            f\"global-reference K mesh={nx}x{ny} z={z}\",
+        )
+        extremes = generalized_extremes(K_global, K0_global, global_factor)
+        lo = min(extremes, key=lambda item: item["lambda"])
+        hi = max(extremes, key=lambda item: item["lambda"])
+        worst_mode = lo if abs(lo["lambda"] - 1.0) >= abs(hi["lambda"] - 1.0) else hi
+        theta_global = max(abs(lo["lambda"] - 1.0), abs(hi["lambda"] - 1.0))
+        if worst_for_rotation is None or theta_global > worst_for_rotation["theta"]:
+            worst_for_rotation = {
+                "theta": theta_global, "z": list(z),
+                "mode_end": worst_mode["which"],
+                "lambda_extreme": worst_mode["lambda"],
+                "eigenpair_residual_relative": worst_mode["residual_relative"],
+                "vector": worst_mode["vector"].tolist(),
+            }
 
     # Labelled, non-decisive Korn/coefficient-gate diagnostic relative to z=0.
     korn = _korn_estimate(nx, ny)
@@ -265,21 +301,25 @@ def run_mesh(nx, ny, box, kappa):
             "rho": rho, "theta_gate": gate,
             "expected_to_abstain": not np.isfinite(gate) or gate >= 1,
         },
-        "worst_sample_for_rotation": worst_for_rotation,
+        "worst_sample_for_rotation": {
+            key: value for key, value in worst_for_rotation.items() if key != "vector"
+        },
+        "global_reference_K0_relative_asymmetry": global_k0_asymmetry,
     }
     mode = worst_for_rotation
     ratio = rotation_cs_ratio(
-        model, mode["z"], mode["reference_z"], np.asarray(mode.pop("vector"))
+        model, mode["z"], (0.0, 0.0), np.asarray(mode.pop("vector"))
     )
     rotation = {
         "mesh": f"{nx}x{ny}", **ratio,
         "worst_sample": {
-            "z": mode["z"], "atlas": mode["atlas"], "cell": mode["cell"],
-            "reference_z": mode["reference_z"],
-            "theta": mode["theta"], "mode_end": mode["mode_end"],
+            "z": mode["z"],
+            "reference_z": [0.0, 0.0],
+            "theta_global_reference": mode["theta"], "mode_end": mode["mode_end"],
             "lambda_extreme": mode["lambda_extreme"],
             "eigenpair_residual_relative": mode["eigenpair_residual_relative"],
         },
+        "mode_selection": "maximum sampled generalized-eigenvalue deviation over deduplicated atlas sample points, recomputed against the single full-box reference K(0,0)",
         "coordinate_choice": "beam-aligned; r=A[1,1]=e2^T A e2",
         "quadrature": "2x2 Gauss per Q4 element; reference weight det(J_cell_reference) times natural Gauss weight 1",
     }
@@ -317,12 +357,12 @@ def main():
             "atlas_divisions": {k: list(v) for k,v in ATLAS.items()},
             "atlas_cell_count_interpretation": "FIXED_BY_CONSTRUCTION_NOT_EMPIRICAL_REFINEMENT_EVIDENCE",
             "decision_criteria": {
-                "atlas_stands": "every sampled cell theta < 1; cell counts are fixed by construction and are not independent refinement evidence",
-                "rotation_theory": "R <= 0.25 and stable under refinement",
+                "atlas_stands": "every sampled cell theta <= 0.8 on every registered mesh, and each atlas maximum changes by at most 5% from 80x8 to 160x16; cell counts are fixed by construction and are not independent refinement evidence",
+                "rotation_theory": "R <= 0.25 and stable under refinement, with the worst sampled full-box mode recomputed against K(0,0)",
                 "h_independence_falls": "decisive quantities grow without saturation",
             },
             "interpretation": "sampled numerical evidence only; no global/continuous bound",
-            "rotation_alignment_definition_verbatim": "Exact definitions, at each Gauss point of the reference configuration: Take the worst sampled mode v, normalised by v^T K0 v = 1, and let F = grad u be its reference displacement gradient. Decompose F = [[F11,F12],[F21,F22]], omega = (F21-F12)/2, gamma = (F21+F12)/2. The factor r is the local thickness stretch of the morphing map relative to the cell reference: A = J(z) J(z_c)^(-1), r = A_22 in beam coordinates; if element coordinates are not beam-aligned, r = e2^T A e2 with e2 the through-thickness direction in reference coordinates. The ratio is R = |integral_{Omega_0} omega gamma (1/r-1) dX| / (sqrt(integral_{Omega_0} omega^2 dX) * sqrt(integral_{Omega_0} gamma^2 (1/r-1)^2 dX)), implemented as Gauss quadrature sums with reference Jacobian weights: R = |sum_q w_q omega_q gamma_q (1/r_q-1)| / (sqrt(sum_q w_q omega_q^2) * sqrt(sum_q w_q gamma_q^2 (1/r_q-1)^2)). omega and gamma are signed scalars, so cancellation of omega gamma (1/r-1) across the domain is retained. R is in [0,1] by construction. R near 1 means rotation and shear align and the cross term saturates its Cauchy-Schwarz bound; R <= 0.25 stable across meshes indicates factor-4 headroom. Report one R per mesh at the worst sampled point of the full box, with point, cell, lambda extreme, and eigenpair residual. Mark ABSTAIN only if either denominator factor vanishes.",
+            "rotation_alignment_definition_verbatim": "Exact definitions, at each Gauss point of the reference configuration: Take the worst sampled full-box mode v, normalised by v^T K(0,0) v = 1, selected by maximizing the extreme generalized-eigenvalue deviation over the deduplicated union of atlas sample points, with every candidate mode computed against the single full-box reference K0=K(0,0). Let F=grad u be its reference displacement gradient. Decompose F=[[F11,F12],[F21,F22]], omega=(F21-F12)/2, gamma=(F21+F12)/2. The factor r is the local thickness stretch relative to the full-box reference: A=J(z)J(0,0)^(-1), r=A_22 in beam coordinates. R=|sum_q w_q omega_q gamma_q (1/r_q-1)|/(sqrt(sum_q w_q omega_q^2)*sqrt(sum_q w_q gamma_q^2(1/r_q-1)^2)), with reference Jacobian weights. Signed omega and gamma are retained. R is in [0,1] by Cauchy-Schwarz. R<=0.25 stable across meshes indicates factor-4 headroom. Mark ABSTAIN if either denominator factor vanishes.",
             "rotation_coordinate_convention": "beam-aligned element coordinates; e2 is the through-thickness reference direction; r=A[1,1]",
         },
         "mesh_table": [], "cell_table": [],
@@ -337,6 +377,34 @@ def main():
         result["eigenpair_residuals"].extend(residuals)
         write_strict_json(a.json, result)
         print(f"{spec}: atlas measurements checkpointed to {a.json}", flush=True)
+    # Cross-mesh saturation is assessed on the two finest meshes (80x8 -> 160x16).
+    atlas_names = tuple(ATLAS)
+    saturation = {}
+    by_mesh = {row["mesh"]: row for row in result["mesh_table"]}
+    for atlas in atlas_names:
+        previous = by_mesh["80x8"]["atlas_summaries"][atlas]["max_sampled_true_cell_theta"]
+        finest = by_mesh["160x16"]["atlas_summaries"][atlas]["max_sampled_true_cell_theta"]
+        relative_change = abs(finest - previous) / max(abs(previous), 1e-12)
+        saturation[atlas] = {
+            "max_theta_80x8": previous,
+            "max_theta_160x16": finest,
+            "relative_change": relative_change,
+            "saturated_within_5_percent": bool(relative_change <= 0.05),
+        }
+    margin_pass = all(
+        summary["all_cells_theta_at_most_0_8"]
+        for mesh in result["mesh_table"]
+        for summary in mesh["atlas_summaries"].values()
+    )
+    saturation_pass = all(item["saturated_within_5_percent"] for item in saturation.values())
+    result["acceptance"] = {
+        "sampled_cell_theta_margin_le_0_8_all_meshes": bool(margin_pass),
+        "cross_mesh_saturation_80x8_to_160x16_within_5_percent": bool(saturation_pass),
+        "atlas_stands_on_registered_sampled_criteria": bool(margin_pass and saturation_pass),
+        "saturation_by_atlas": saturation,
+        "scope": "sampled numerical acceptance only; not a certified cell supremum or continuous-domain bound",
+    }
+    write_strict_json(a.json, result)
     print(f"Wrote {a.json}", flush=True)
 
 
