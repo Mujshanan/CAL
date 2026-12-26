@@ -1,7 +1,6 @@
 """Rigorous rational-interval Chebyshev reciprocal majorants for Q8 polynomials."""
 from fractions import Fraction as F
 from math import isqrt
-from itertools import product
 from q8_exact_quadrature import Q15, enclose_q15
 
 
@@ -170,13 +169,27 @@ def det0_inverse_interval(det0, decimal_places=24):
 
 
 def chebyshev_reciprocal_interval_polynomial(t_poly, theta, order=5,
-                                             decimal_places=30):
-    """Interval coefficients enclosing the Chebyshev upper majorant P_s(t)."""
+                                             decimal_places=30, dimension=None):
+    """Interval coefficients enclosing the Chebyshev upper majorant P_s(t).
+
+    An explicit dimension is required only when t_poly is empty, which is
+    the exact zero-variation case.
+    """
     theta = F(theta)
     if not 0 <= theta < 1 or order < 1:
         raise ValueError("require 0<=theta<1 and order>=1")
-    dim = len(next(iter(t_poly)))
-    if theta == 0: return _constant(dim, 1), F(0)
+    if t_poly:
+        dim = len(next(iter(t_poly)))
+        if dimension is not None and dimension != dim:
+            raise ValueError("explicit dimension does not match t polynomial")
+    elif dimension is not None and dimension > 0:
+        dim = dimension
+    else:
+        raise ValueError("dimension is required for an empty affine polynomial")
+    if theta == 0:
+        return _constant(dim, 1), F(0)
+    if not t_poly:
+        raise ValueError("positive theta requires a nonempty affine polynomial")
     root = sqrt_interval(1-theta*theta, decimal_places)
     A = _idiv_pos(_iv(1), root)
     q = _idiv_pos(_iv(theta), _iadd(_iv(1), root))
@@ -192,14 +205,13 @@ def chebyshev_reciprocal_interval_polynomial(t_poly, theta, order=5,
         t0, t1 = t1, _padd(_pscale(_pmul(x, t1), 2),
                             _pscale(t0, -1))
     qtail = _iv(1)
-    for _ in range(order): qtail = _imul(qtail, q)
+    for _ in range(order):
+        qtail = _imul(qtail, q)
     tail = _idiv_pos(_imul(_imul(_iv(2), A), qtail),
                      _isub(_iv(1), q))
     result = _pscale(series, A)
     result = _padd(result, {(0,)*dim: tail})
     return result, tail[1]
-
-
 def coefficient_midpoint_and_error(interval_poly):
     """Midpoint polynomial and rigorous uniform error on [-1,1]^d."""
     midpoint, error = {}, F(0)
