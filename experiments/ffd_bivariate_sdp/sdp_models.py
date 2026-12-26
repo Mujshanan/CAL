@@ -172,11 +172,12 @@ def build_full_margin_primal_problem(polynomial: Polynomial):
     q2 = cp.Variable((6, 6), symmetric=True, name="Q2_full_margin")
     t = cp.Variable(name="full_cone_relative_margin")
     grams = (q0, q1, q2)
-    constraints = [
+    constraints = [q0 >> 0, q1 >> 0, q2 >> 0]
+    constraints.extend([
         q0 >> t * cp.diag(cp.Constant([1.0] * 9)),
         q1 >> t * cp.diag(cp.Constant([1.0] * 6)),
         q2 >> t * cp.diag(cp.Constant([1.0] * 6)),
-    ]
+    ])
     constraints.extend(
         _coefficient_expression(q0, q1, q2, exponent)
         == float(polynomial.get(exponent, 0))
@@ -264,7 +265,7 @@ def build_exposed_face_primal_problem(polynomial: Polynomial, functional):
             projector = cp.Constant(
                 [[float(value) for value in row] for row in projector_exact]
             )
-            constraints.append(gram >> t * projector)
+            constraints.extend([reduced >> 0, gram >> t * projector])
             variables.append(reduced)
         grams.append(gram)
         projectors.append(projector)
