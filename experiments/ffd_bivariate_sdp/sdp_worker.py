@@ -13,7 +13,7 @@ from experiments.ffd_bivariate_sdp.sdp_models import (
 )
 from experiments.sdp_common.backend import solve_problem
 from experiments.ffd_bivariate_sdp.reduced_qm import (
-    rationalize_primal, rationalize_reduced_dual,
+    rationalize_primal, rationalize_reduced_dual, zero_row_indices,
 )
 
 STAGES = (0.25, 1.0, 5.0)
@@ -46,6 +46,17 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
     polynomial = _poly_from_payload(payload["polynomial"])
     kind = payload["kind"]
     denominator_bound = int(payload["denominator_bound"])
+    inconsistent = [e for e in zero_row_indices() if polynomial.get(e, 0) != 0]
+    if inconsistent:
+        return {
+            "status": "ABSTAIN_ZERO_ROW_RHS_INCONSISTENT",
+            "timeout_stage": "none",
+            "wall_time_sec": 0.0,
+            "attempts": [],
+            "versions": {},
+            "certificate": None,
+            "wiring_error_rows": inconsistent,
+        }
     started = time.perf_counter()
     attempts = []
     last_versions = {}
