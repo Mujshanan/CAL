@@ -31,6 +31,7 @@ jobs:
       - name: Install pinned SDP backend
         run: python -m pip install -r experiments/ffd_bivariate_sdp/requirements-sdp.txt
       - name: Run Stage 2 backend, rationalization, and sampling tests
-        run: python -m pytest experiments/ffd_bivariate_sdp/test_sdp_backend.py experiments/ffd_bivariate_sdp/test_rationalization.py experiments/ffd_bivariate_sdp/test_sampling.py \\\n            experiments/ffd_bivariate_sdp/test_benchmark.py -q
+        run: python -m pytest experiments/ffd_bivariate_sdp/test_sdp_backend.py experiments/ffd_bivariate_sdp/test_rationalization.py experiments/ffd_bivariate_sdp/test_sampling.py \
+              experiments/ffd_bivariate_sdp/test_benchmark.py -q
       - name: Focused lint
         run: ruff check experiments/ffd_bivariate_sdp experiments/sdp_common
