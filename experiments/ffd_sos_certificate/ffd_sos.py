@@ -403,7 +403,7 @@ def sos_lower_bound(g):
     for _multiplier,_basis,n,variables in gram_specs:
         cones.append(clarabel.PSDTriangleConeT(n))
         for (row,col),variable in variables.items():
-            psd_rows.append(cone_row)
+            psd_rows.append(cone_row - len(allm))
             psd_cols.append(variable)
             psd_data.append(-1.0 if row == col else -sqrt_two)
             cone_row += 1
