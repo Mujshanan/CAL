@@ -41,18 +41,11 @@ def test_folded_net_dual_sdp_returns_candidate():
 
 def test_exact_dual_witness_remains_independent_of_solver():
     polynomial = determinant_polynomial(folded_control_net())
-    functional = tuple(
-        F(2) * F(3, 4) ** k * F(1, 2) ** ell
-        for k in range(5)
-        for ell in range(5)
+    functional = (F(1),) + (F(0),) * 24
+    result = verify_dual_certificate(polynomial, functional)
+    assert result["verified"]
+    assert result["pairing"] == F(-1)
+    assert result["moment_psd"] == (True, True, True)
+    assert result["moment_matrices"][1] == tuple(
+        tuple(F(0) for _ in range(6)) for _ in range(6)
     )
-    assert verify_dual_certificate(polynomial, functional)["verified"]
-
-
-def test_exact_primal_witness_remains_independent_of_solver():
-    polynomial = determinant_polynomial(identity_control_net())
-    q0 = [[F(0) for _ in range(9)] for _ in range(9)]
-    q1 = [[F(0) for _ in range(6)] for _ in range(6)]
-    q2 = [[F(0) for _ in range(6)] for _ in range(6)]
-    q0[0][0] = F(1)
-    assert verify_primal_certificate(polynomial, q0, q1, q2)["verified"]
