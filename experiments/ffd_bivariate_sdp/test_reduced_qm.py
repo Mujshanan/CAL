@@ -101,3 +101,16 @@ def test_reduced_and_full_dual_acceptance_agree_for_folded_net():
     reduced = verify_reduced_dual(polynomial, functional)
     assert full["verified"] and reduced["verified"]
     assert full["pairing"] == reduced["pairing"] == F(-1)
+
+
+def test_boundary_rationalization_pins_nonzero_nullspace_coordinates():
+    polynomial = box_module_boundary_polynomial()
+    q0, q1, q2 = _zeros(4), _zeros(4), _zeros(4)
+    q1[0][0] = F(1)
+    q2[0][0] = F(1)
+    result = rationalize_primal(polynomial, (q0, q1, q2))
+    assert result["verified"], result
+    assert result["nullity"] == 9
+    assert result["residual"] == (F(0),) * 25
+    assert result["gram_matrices_reduced"][1][0][0] == F(1)
+    assert result["gram_matrices_reduced"][2][0][0] == F(1)
