@@ -236,6 +236,7 @@ def certify_family_b_cell(model, cell_box, dps=60, inverse_digits=14,
           "delta_stiffness_operator_norm_upper":str(dnorm),
           "uniformity_source":"outward interval Q4 element assembly over full parameter cell",
           "reference_spd_argument":"positive-definite material Gram form; positive Gauss Jacobians; full-integration Q4 element kernel consists only of rigid modes; connected mesh and full left clamp eliminate rigid modes",
+          "load_contract":"fixed nonzero unit downward point load at the middle node of the right edge; self-weight and geometry-dependent surface pressure are excluded",
           "operator_inequality":"||K0^-1/2 DeltaK K0^-1/2||2 <= ||K0^-1||2 ||DeltaK||2",
         }
         if rnorm>=1:
@@ -281,6 +282,13 @@ def certify_family_b_cell(model, cell_box, dps=60, inverse_digits=14,
                 else:
                     energy_lo += factor*khi; energy_hi += factor*klo
             fTv = -v[load_index]
+            # For r=f-K_ref*v, the exact identity is
+            # C_ref = f^T v + v^T r + r^T K_ref^{-1} r
+            #       = 2 f^T v - v^T K_ref v + r^T K_ref^{-1} r.
+            # The first two terms are enclosed by energy_lo/hi; the
+            # final nonnegative term is bounded using
+            # ||K_ref^{-1}||_2 <= invnorm and ||r||_2^2 <= residual_sq.
+            # All quantities in this enclosure are rational outward bounds.
             reference_lower = 2*fTv-energy_hi
             reference_upper = 2*fTv-energy_lo+invnorm*residual_sq
             if reference_lower <= 0 or reference_upper <= 0:
