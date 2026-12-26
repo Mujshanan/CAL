@@ -119,6 +119,7 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
                 "moment_psd": exact.get("moment_psd"),
                 "residual": exact.get("residual"),
                 "psd_margins": rationalized.get("psd_margins"),
+                "psd_reasons": exact.get("psd_reasons"),
                 "max_pivot_correction": rationalized.get("max_pivot_correction"),
             }
         else:
