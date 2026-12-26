@@ -33,7 +33,7 @@ jobs:
           path: q8-m4-assembly-checkpoint.json
           key: q8-m4-assembly-${{ github.ref_name }}-${{ hashFiles('q8-m4-frozen-field.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            q8-m4-assembly-${{ github.ref_name }}-
+            q8-m4-assembly-${{ github.ref_name }}-${{ hashFiles('q8-m4-frozen-field.json') }}-
       - name: Assemble full Q8 interval Chebyshev energy polynomial and slab Bernstein bound
         timeout-minutes: 85
         shell: bash
@@ -45,7 +45,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: q8-m4-assembly-checkpoint.json
-          key: q8-m4-assembly-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: q8-m4-assembly-${{ github.ref_name }}-${{ hashFiles('q8-m4-frozen-field.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Upload certificate and diagnostics (including failed or timed-out assembly)
         if: always()
         uses: actions/upload-artifact@v4
