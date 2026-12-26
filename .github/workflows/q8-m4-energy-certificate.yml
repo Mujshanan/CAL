@@ -27,25 +27,41 @@ jobs:
       - name: Reproduce and freeze the exchanged cubic field
         run: |
           python experiments/ffd_sos_certificate/compare_q8_global_local_cubic.py --parameters 4 --ny 2 --amplitude 0.30 --sobol-power 10 > q8-m4-frozen-field.json
+      - name: Canonicalize frozen field fingerprint (exclude runtime diagnostics)
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from experiments.ffd_sos_certificate.q8_energy_certificate import canonical_frozen_field_fingerprint
+          source = json.loads(Path("q8-m4-frozen-field.json").read_text())
+          payload = canonical_frozen_field_fingerprint(source)
+          Path("q8-m4-field-fingerprint.json").write_text(
+              json.dumps(payload, sort_keys=True, separators=(",", ":")) + "\\n"
+          )
+          PY
       - name: Restore latest Q8 assembly checkpoint for this branch
         uses: actions/cache/restore@v4
         with:
-          path: q8-m4-assembly-checkpoint.json
-          key: q8-m4-assembly-v2-${{ github.ref_name }}-${{ hashFiles('q8-m4-frozen-field.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            q8-m4-assembly-checkpoint.json
+            q8-m4-bernstein-checkpoint.json
+          key: q8-m4-certificate-v3-${{ github.ref_name }}-${{ hashFiles('q8-m4-field-fingerprint.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            q8-m4-assembly-v2-${{ github.ref_name }}-${{ hashFiles('q8-m4-frozen-field.json') }}-
+            q8-m4-certificate-v3-${{ github.ref_name }}-${{ hashFiles('q8-m4-field-fingerprint.json') }}-
       - name: Assemble full Q8 interval Chebyshev energy polynomial and slab Bernstein bound
         timeout-minutes: 85
         shell: bash
         run: |
           set -o pipefail
-          python -u experiments/ffd_sos_certificate/q8_energy_certificate.py --input q8-m4-frozen-field.json --output q8-m4-energy-certificate.json --max-depth 5 --target 0 --checkpoint q8-m4-assembly-checkpoint.json 2>&1 | tee q8-m4-certificate.log
+          python -u experiments/ffd_sos_certificate/q8_energy_certificate.py --input q8-m4-frozen-field.json --output q8-m4-energy-certificate.json --max-depth 5 --target 0 --checkpoint q8-m4-assembly-checkpoint.json --bernstein-checkpoint q8-m4-bernstein-checkpoint.json 2>&1 | tee q8-m4-certificate.log
       - name: Save latest Q8 assembly checkpoint for the next run
         if: always() && hashFiles('q8-m4-assembly-checkpoint.json') != ''
         uses: actions/cache/save@v4
         with:
-          path: q8-m4-assembly-checkpoint.json
-          key: q8-m4-assembly-v2-${{ github.ref_name }}-${{ hashFiles('q8-m4-frozen-field.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            q8-m4-assembly-checkpoint.json
+            q8-m4-bernstein-checkpoint.json
+          key: q8-m4-certificate-v3-${{ github.ref_name }}-${{ hashFiles('q8-m4-field-fingerprint.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Upload certificate and diagnostics (including failed or timed-out assembly)
         if: always()
         uses: actions/upload-artifact@v4
@@ -56,4 +72,6 @@ jobs:
             q8-m4-energy-certificate.json
             q8-m4-certificate.log
             q8-m4-assembly-checkpoint.json
+            q8-m4-bernstein-checkpoint.json
+            q8-m4-field-fingerprint.json
           if-no-files-found: warn
