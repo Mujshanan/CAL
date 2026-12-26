@@ -115,7 +115,7 @@ def _symmetric_bounds(K):
 
 
 def certify_family_b_cell(model, cell_box, dps=60, inverse_digits=14,
-                          include_proof_matrices=True):
+                          include_proof_matrices=True, displacement_index=None):
     """Enclose DeltaK uniformly and certify eta by an interval inverse residual.
 
     B is a rationalized numerical inverse proposal. The proof uses exact
@@ -194,19 +194,80 @@ def certify_family_b_cell(model, cell_box, dps=60, inverse_digits=14,
         invnorm=bnorm/(1-rnorm)
         eta=invnorm*dnorm
         result=base|{
-          "status":"CERTIFIED" if eta<1 else "ABSTAIN_ETA_NOT_BELOW_ONE",
+          "status":"ABSTAIN_ETA_NOT_BELOW_ONE" if eta>=1 else "CERTIFIED",
           "eta":str(eta),
           "eta_method":"||B||F/(1-||I-BK0||F) * ||DeltaK||F",
           "residual_frobenius_squared_upper":str(rsq),
           "delta_frobenius_squared_upper":str(dsq),
           "inverse_candidate_frobenius_squared":str(Bsq),
         }
+        if eta < 1:
+            load_index = n - 1
+            if displacement_index is None:
+                displacement_index = load_index
+            if type(displacement_index) is not int or not 0 <= displacement_index < n:
+                raise ValueError("displacement_index must identify a free degree of freedom")
+            v = [-B[i][load_index] for i in range(n)]
+            rows = [[] for _ in range(n)]
+            for (i,j),(lo,hi) in Kref.items():
+                rows[i].append((j,lo,hi))
+            residual_intervals = []
+            residual_sq = Fraction(0)
+            for i in range(n):
+                lo = hi = Fraction(int(i == load_index))
+                for j,klo,khi in rows[i]:
+                    factor = v[j]
+                    if factor >= 0:
+                        lo -= factor*khi; hi -= factor*klo
+                    else:
+                        lo -= factor*klo; hi -= factor*khi
+                residual_intervals.append((lo,hi))
+                residual_sq += max(abs(lo),abs(hi))**2
+            residual_norm = _ceil_sqrt(residual_sq)
+            energy_lo = energy_hi = Fraction(0)
+            for (i,j),(klo,khi) in Kref.items():
+                factor = v[i]*v[j]
+                if factor >= 0:
+                    energy_lo += factor*klo; energy_hi += factor*khi
+                else:
+                    energy_lo += factor*khi; energy_hi += factor*klo
+            fTv = -v[load_index]
+            reference_lower = 2*fTv-energy_hi
+            reference_upper = 2*fTv-energy_lo+invnorm*residual_sq
+            if reference_lower <= 0 or reference_upper <= 0:
+                result["status"] = "ABSTAIN_REFERENCE_COMPLIANCE_INTERVAL"
+            else:
+                compliance_lower = reference_lower/(1+eta)
+                compliance_upper = reference_upper/(1-eta)
+                q0 = v[displacement_index]
+                reference_displacement_radius = invnorm*residual_norm
+                perturbation_radius = eta/(1-eta)*_ceil_sqrt(invnorm*reference_upper)
+                displacement_radius = reference_displacement_radius+perturbation_radius
+                result.update({
+                  "reference_compliance_interval":[str(reference_lower),str(reference_upper)],
+                  "compliance_interval":[str(compliance_lower),str(compliance_upper)],
+                  "reference_displacement_center":str(q0),
+                  "reference_displacement_radius":str(reference_displacement_radius),
+                  "displacement_interval":[str(q0-displacement_radius),str(q0+displacement_radius)],
+                  "displacement_index":displacement_index,
+                  "displacement_point":"unit vertical displacement at the loaded right-edge node" if displacement_index==load_index else "declared free-DOF index",
+                })
+                result["_proof_vector"] = [str(x) for x in v]
+                result["_proof_residual_norm"] = str(residual_norm)
+                result["_proof_reference_energy_interval"] = [str(energy_lo),str(energy_hi)]
         if include_proof_matrices:
             result["proof"]={
               "inverse_candidate_rational":[[str(x) for x in row] for row in B],
               "reference_matrix_interval":[[i,j,str(l),str(h)] for (i,j),(l,h) in sorted(Kref.items())],
               "delta_matrix_interval":[[i,j,str(l),str(h)] for (i,j),(l,h) in sorted(delta.items())],
+              "reference_trial_vector":result.pop("_proof_vector",None),
+              "reference_residual_norm":result.pop("_proof_residual_norm",None),
+              "reference_energy_interval":result.pop("_proof_reference_energy_interval",None),
             }
+        else:
+            result.pop("_proof_vector",None)
+            result.pop("_proof_residual_norm",None)
+            result.pop("_proof_reference_energy_interval",None)
         return result
     finally:
         iv.dps=old
