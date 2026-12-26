@@ -1,3 +1,4 @@
+"""Exact, solver-free Stage 1 acceptance tests; no numerical tolerances."""
 from fractions import Fraction as F
 
 from experiments.ffd_bivariate_sdp.exact_verifier import (
