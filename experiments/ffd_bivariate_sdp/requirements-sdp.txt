@@ -1,0 +1,4 @@
+# Stage 2 SDP backend. Keep this separate from the solver-free Stage 1 verifier.
+cvxpy==1.10.0
+scs==3.4.0
+numpy==2.2.6
