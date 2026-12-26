@@ -40,11 +40,13 @@ def iv_fraction(value):
 
 
 def interval_upper(x):
-    return float(x.b)
+    # One-ULP outward rounding after conversion to binary float.
+    return float(np.nextafter(float(x.b), np.inf))
 
 
 def interval_lower(x):
-    return float(x.a)
+    # One-ULP outward rounding after conversion to binary float.
+    return float(np.nextafter(float(x.a), -np.inf))
 
 
 def parameter_corners():
