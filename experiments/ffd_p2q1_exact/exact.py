@@ -167,3 +167,58 @@ SAMPLE_Q: Poly = {
     (2, 1): F(2), (2, 0): F(-2), (1, 1): F(1),
     (1, 0): F(-2), (0, 1): F(-2),
 }
+
+
+def qm_polynomial(q0: Matrix, q1: Matrix, q2: Matrix) -> Poly:
+    def gram(q: Matrix, basis: Sequence[Exp]) -> Poly:
+        if len(q) != len(basis) or any(len(row) != len(basis) for row in q):
+            raise ValueError("Gram shape does not match basis")
+        out: Poly = {}
+        for r, e in enumerate(basis):
+            for s, h in enumerate(basis):
+                target = (e[0] + h[0], e[1] + h[1])
+                out[target] = out.get(target, F(0)) + F(q[r][s])
+        return clean(out)
+
+    return add(
+        gram(q0, P_BASIS),
+        mul({(1, 0): F(1), (2, 0): F(-1)}, gram(q1, S1_BASIS)),
+        mul({(0, 1): F(1), (0, 2): F(-1)}, gram(q2, S2_BASIS)),
+    )
+
+
+def verify_primal(f: Poly, q0: Matrix, q1: Matrix, q2: Matrix) -> dict[str, object]:
+    checks = tuple(exact_psd_ldlt(q) for q in (q0, q1, q2))
+    represented = qm_polynomial(q0, q1, q2)
+    residual = tuple(
+        represented.get(e, F(0)) - F(f.get(e, 0))
+        for e in MOMENT_EXPONENTS
+    )
+    return {
+        "verified": all(c["is_psd"] for c in checks) and all(v == 0 for v in residual),
+        "gram_psd": tuple(c["is_psd"] for c in checks),
+        "gram_pivots": tuple(c["pivots"] for c in checks),
+        "residual": residual,
+    }
+
+
+def sample_primal_certificate() -> tuple[list[list[F]], list[list[F]], list[list[F]]]:
+    """Exact SOS decomposition for SAMPLE_P/Q.
+
+    f = 6(1+x^2)(1-y)^2 + 3x^2
+        + 3x(1-x) + 6y(1-y)(1+x^2).
+    """
+    q0 = [[F(0) for _ in P_BASIS] for _ in P_BASIS]
+    # 6*(1-y)^2 and 6*x^2*(1-y)^2 as rank-one Gram blocks.
+    q0[0][0] = F(6)
+    q0[0][1] = q0[1][0] = F(-6)
+    q0[1][1] = F(6)
+    q0[2][2] = F(9)
+    q0[2][3] = q0[3][2] = F(-6)
+    q0[3][3] = F(6)
+    q1 = [[F(0) for _ in S1_BASIS] for _ in S1_BASIS]
+    q1[0][0] = F(3)
+    q2 = [[F(0) for _ in S2_BASIS] for _ in S2_BASIS]
+    q2[0][0] = F(6)
+    q2[2][2] = F(6)
+    return q0, q1, q2
