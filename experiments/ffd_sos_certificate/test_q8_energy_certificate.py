@@ -2,7 +2,9 @@ from fractions import Fraction as F
 
 from q8_exact_quadrature import exact_element_stiffness, enclose_q15
 from q8_volume_cubic import Q8TaperedBeamFE
-from q8_energy_certificate import build_q8_energy_lower_polynomial
+from q8_energy_certificate import (
+    build_q8_energy_lower_polynomial, trial_field_at_coordinates,
+)
 
 
 def _evaluate(poly, y):
@@ -98,3 +100,18 @@ def test_checkpoint_rejects_different_trial_field(tmp_path):
         assert "does not match" in str(exc)
     else:
         raise AssertionError("checkpoint must reject a changed trial field")
+
+def test_rational_trial_field_evaluation_is_exact_at_feasible_coordinates():
+    exponents = ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 2))
+    coefficients = (
+        (F(1), F(2)),
+        (F(3), F(-1)),
+        (F(5), F(4)),
+        (F(7), F(2)),
+    )
+    point = (F(1, 2), F(-1, 3), F(1, 4))
+    value = trial_field_at_coordinates(exponents, coefficients, point)
+    assert value == (
+        F(1) + F(3, 2) - F(5, 3) + F(7, 16),
+        F(2) - F(1, 2) - F(4, 3) + F(1, 8),
+    )
