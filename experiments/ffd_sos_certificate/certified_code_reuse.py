@@ -169,7 +169,17 @@ def certify_cell_from_global_interval(K0, load, delta_lower, delta_upper,
         max(abs(lo[i][j]), abs(hi[i][j]))**2
         for i in range(n) for j in range(n)
     )
+    if type(eta_scale) is not int or eta_scale < 1:
+        raise ValueError("eta_scale must be a positive integer")
     eta = _ceil_sqrt(inv_frobenius_sq * delta_frobenius_sq, eta_scale)
+    proof_inputs = {
+        "reference_stiffness": [[str(x) for x in row] for row in K0],
+        "load": [str(x) for x in P],
+        "displacement_vector": [str(x) for x in e],
+        "delta_lower": [[str(x) for x in row] for row in lo],
+        "delta_upper": [[str(x) for x in row] for row in hi],
+        "cell_box": [[str(a), str(b)] for a, b in normalized_box],
+    }
 
     C0 = _quad(P, inv0)
     if C0 <= 0:
@@ -183,10 +193,12 @@ def certify_cell_from_global_interval(K0, load, delta_lower, delta_upper,
         return CellCertificate(
             eta, C0, Fraction(0), Fraction(0), q0, Fraction(0),
             q0, q0, normalized_box, "ABSTAIN_ETA_NOT_BELOW_ONE",
-            {"eta_method": "inverse-Frobenius times perturbation-Frobenius",
-             "eta_squared_majorant": inv_frobenius_sq*delta_frobenius_sq,
-             "inverse_frobenius_squared": inv_frobenius_sq,
-             "perturbation_frobenius_squared": delta_frobenius_sq},
+            proof_inputs | {
+                "eta_method": "inverse-Frobenius times perturbation-Frobenius",
+                "eta_squared_majorant": inv_frobenius_sq*delta_frobenius_sq,
+                "inverse_frobenius_squared": inv_frobenius_sq,
+                "perturbation_frobenius_squared": delta_frobenius_sq,
+            },
         )
 
     compliance_lower = C0 / (1 + eta)
@@ -196,7 +208,7 @@ def certify_cell_from_global_interval(K0, load, delta_lower, delta_upper,
     return CellCertificate(
         eta, C0, compliance_lower, compliance_upper, q0, radius,
         q0-radius, q0+radius, normalized_box, "CERTIFIED",
-        {
+        proof_inputs | {
             "eta_method": "inverse-Frobenius times perturbation-Frobenius",
             "eta_squared_majorant": inv_frobenius_sq*delta_frobenius_sq,
             "inverse_frobenius_squared": inv_frobenius_sq,

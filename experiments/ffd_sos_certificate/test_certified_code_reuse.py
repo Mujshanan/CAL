@@ -25,6 +25,9 @@ def test_uniform_interval_eta_and_compliance_displacement_enclosures():
     assert cert.displacement_lower <= F(1) <= cert.displacement_upper
     assert cert.proof["uniformity_source"].startswith("caller-supplied")
     assert cert.proof["load_perturbation_rho"] == 0
+    assert cert.proof["reference_stiffness"] == [["1", "0"], ["0", "1"]]
+    assert cert.proof["delta_lower"][0][0] == "-1/10"
+    assert cert.proof["delta_upper"][1][1] == "1/10"
 
 
 def test_three_state_pass_fail_and_undecided_for_compliance():
