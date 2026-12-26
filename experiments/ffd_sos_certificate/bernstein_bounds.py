@@ -293,7 +293,7 @@ def subdivided_bernstein_slab_bound(
         target_path = Path(checkpoint_path)
         target_path.parent.mkdir(parents=True, exist_ok=True)
         temporary = target_path.with_name(target_path.name + ".tmp")
-        temporary.write_text(json.dumps(payload, sort_keys=True) + "\\n")
+        temporary.write_text(json.dumps(payload, sort_keys=True) + "\n")
         temporary.replace(target_path)
 
     while frontier:
