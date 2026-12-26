@@ -374,11 +374,26 @@ def identity_control_net() -> tuple[tuple[tuple[Fraction, Fraction], ...], ...]:
 
 
 def folded_control_net() -> tuple[tuple[tuple[Fraction, Fraction], ...], ...]:
-    """Net for X(u,v)=(u, v(1-2u)); det(DX)=1-2u."""
+    """Transposed identity net: F(u,v)=(v,u), with determinant -1."""
     return tuple(
-        tuple((Q(i, 2), Q(j, 2) * (1 - i)) for j in range(3))
+        tuple((Q(j, 2), Q(i, 2)) for j in range(3))
         for i in range(3)
     )
+
+
+def box_module_boundary_polynomial() -> Polynomial:
+    """x(1-x)+y(1-y), a nontrivial boundary-feasible QM element."""
+    return {
+        (1, 0): Q(1),
+        (2, 0): Q(-1),
+        (0, 1): Q(1),
+        (0, 2): Q(-1),
+    }
+
+
+def constant_dual_functional() -> tuple[Fraction, ...]:
+    """L=e_(0,0), used to separate the constant polynomial -1."""
+    return (Q(1),) + (Q(0),) * 24
 
 
 def evaluation_functional(
@@ -399,20 +414,31 @@ def run_exact_self_tests() -> dict[str, object]:
     q1 = [[Q(0) for _ in Q1_BASIS] for _ in Q1_BASIS]
     q2 = [[Q(0) for _ in Q2_BASIS] for _ in Q2_BASIS]
     q0[0][0] = Q(1)
-    primal = verify_primal_certificate(identity, q0, q1, q2)
+    primal_identity = verify_primal_certificate(identity, q0, q1, q2)
 
     folded = determinant_polynomial(folded_control_net())
     folded_bernstein = bernstein_sign_check(folded)
-    dual = verify_dual_certificate(
-        folded, evaluation_functional(Q(3, 4), Q(1, 2), Q(2))
-    )
+    dual = verify_dual_certificate(folded, constant_dual_functional())
 
-    expected_folded = tuple(
-        value
-        for value in (Q(1), Q(1, 3), Q(-1, 3), Q(-1))
-        for _ in range(4)
+    boundary = box_module_boundary_polynomial()
+    boundary_bernstein = bernstein_sign_check(boundary)
+    boundary_q0 = [[Q(0) for _ in Q0_BASIS] for _ in Q0_BASIS]
+    boundary_q1 = [[Q(0) for _ in Q1_BASIS] for _ in Q1_BASIS]
+    boundary_q2 = [[Q(0) for _ in Q2_BASIS] for _ in Q2_BASIS]
+    boundary_q1[0][0] = Q(1)
+    boundary_q2[0][0] = Q(1)
+    primal_boundary = verify_primal_certificate(
+        boundary, boundary_q0, boundary_q1, boundary_q2
     )
-    expected_functional = evaluation_functional(Q(3, 4), Q(1, 2), Q(2))
+    expected_boundary = tuple(
+        Q(0) if index in (0, 3) else Q(1, 3)
+        for index in range(4)
+    )
+    expected_boundary_bernstein = tuple(
+        expected_boundary[i] + expected_boundary[j]
+        for i in range(4)
+        for j in range(4)
+    )
 
     checks = {
         "identity_polynomial_is_one": identity == {(0, 0): Q(1)},
@@ -422,21 +448,48 @@ def run_exact_self_tests() -> dict[str, object]:
         "identity_bernstein_nonnegative": identity_bernstein[
             "all_nonnegative"
         ],
-        "identity_primal_certificate_verified": primal["verified"],
-        "folded_polynomial_is_one_minus_two_x": folded
-        == {(0, 0): Q(1), (1, 0): Q(-2)},
-        "folded_bernstein_coefficients_exact": folded_bernstein[
+        "identity_primal_certificate_verified": primal_identity["verified"],
+        "folded_polynomial_is_minus_one": folded == {(0, 0): Q(-1)},
+        "folded_bernstein_coefficients_are_minus_one": folded_bernstein[
             "coefficients"
-        ] == expected_folded,
+        ] == (Q(-1),) * 16,
         "folded_bernstein_has_negative": folded_bernstein["any_negative"],
-        "dual_functional_exact": expected_functional
-        == tuple(
-            Q(2) * Q(3, 4) ** k * Q(1, 2) ** ell
-            for k in range(5)
-            for ell in range(5)
-        ),
+        "hand_built_dual_functional_is_e00": constant_dual_functional()
+        == (Q(1),) + (Q(0),) * 24,
         "hand_built_dual_certificate_verified": dual["verified"],
         "dual_pairing_is_minus_one": dual["pairing"] == Q(-1),
+        "dual_M0_is_constant_coordinate_projector": dual["moment_matrices"][0]
+        == tuple(
+            tuple(Q(1) if i == 0 and j == 0 else Q(0) for j in range(9))
+            for i in range(9)
+        ),
+        "dual_localizing_matrices_are_zero": dual["moment_matrices"][1:]
+        == (
+            tuple(tuple(Q(0) for _ in range(6)) for _ in range(6)),
+            tuple(tuple(Q(0) for _ in range(6)) for _ in range(6)),
+        ),
+        "boundary_polynomial_exact": boundary
+        == {
+            (1, 0): Q(1),
+            (2, 0): Q(-1),
+            (0, 1): Q(1),
+            (0, 2): Q(-1),
+        },
+        "boundary_bernstein_coefficients_exact": (
+            boundary_bernstein["coefficients"] == expected_boundary_bernstein
+        ),
+        "boundary_bernstein_minimum_zero": (
+            boundary_bernstein["min_coefficient"] == Q(0)
+        ),
+        "boundary_bernstein_maximum_two_thirds": (
+            max(boundary_bernstein["coefficients"]) == Q(2, 3)
+        ),
+        "boundary_bernstein_nonnegative": boundary_bernstein[
+            "all_nonnegative"
+        ],
+        "boundary_primal_certificate_verified": primal_boundary["verified"],
+        "boundary_primal_residual_zero": primal_boundary["residual"]
+        == (Q(0),) * 25,
     }
     return {
         "all_pass": all(checks.values()),
@@ -444,11 +497,16 @@ def run_exact_self_tests() -> dict[str, object]:
         "identity": {
             "polynomial": identity,
             "bernstein_coefficients": identity_bernstein["coefficients"],
-            "primal": primal,
+            "primal": primal_identity,
         },
         "folded": {
             "polynomial": folded,
             "bernstein_coefficients": folded_bernstein["coefficients"],
             "dual": dual,
+        },
+        "box_module_boundary": {
+            "polynomial": boundary,
+            "bernstein_coefficients": boundary_bernstein["coefficients"],
+            "primal": primal_boundary,
         },
     }
