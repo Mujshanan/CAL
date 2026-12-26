@@ -75,9 +75,9 @@ def run_staged_solve(payload: dict[str, Any]) -> dict[str, Any]:
         solve = solve_problem(
             problem,
             time_limit_secs=effective_limit,
-            eps_abs=1e-10,
-            eps_rel=1e-10,
-            eps_infeas=1e-11,
+            eps_abs=1e-12,
+            eps_rel=1e-12,
+            eps_infeas=1e-13,
             max_iters=200_000,
         )
         last_versions = solve["versions"]
