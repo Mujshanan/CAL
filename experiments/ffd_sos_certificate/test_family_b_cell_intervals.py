@@ -6,7 +6,7 @@ from family_b import C, PropF
 from family_b_cell_intervals import certify_family_b_cell, decide_cell_query
 
 
-def test_family_b_cell_assembly_proves_positive_jacobians_and_returns_uniform_eta():
+def test_family_b_cell_assembly_proves_positive_jacobians_and_returns_uniform_eta(tmp_path):
     C.NY = 1
     model = PropF(2, (1.5, 0.3), "camber+thick")
     result = certify_family_b_cell(
@@ -14,7 +14,7 @@ def test_family_b_cell_assembly_proves_positive_jacobians_and_returns_uniform_et
         ((F(-1, 10000), F(1, 10000)), (F(-1, 10000), F(1, 10000))),
         dps=50,
         inverse_digits=12,
-        include_proof_matrices=False,
+        include_proof_matrices=False, proof_dir=tmp_path, proof_name="tiny_cell",
     )
     assert result["jacobian_lower"] != "0"
     assert F(result["jacobian_lower"]) > 0
@@ -25,6 +25,13 @@ def test_family_b_cell_assembly_proves_positive_jacobians_and_returns_uniform_et
     assert F(result["eta"]) < 1
     assert len(result["compliance_interval"]) == 2
     assert len(result["displacement_interval"]) == 2
+    assert result["proof_artifact"]["sha256"]
+    import gzip, json
+    with gzip.open(result["proof_artifact"]["path"], "rt", encoding="utf-8") as stream:
+        proof = json.load(stream)
+    assert proof["inverse_candidate_rational"]
+    assert proof["reference_matrix_interval"]
+    assert proof["delta_matrix_interval"]
     K = model.exact_stiffness((0.0, 0.0))
     import numpy as np
     u = np.linalg.solve(K, model.P)
@@ -58,3 +65,14 @@ def test_three_state_decision_and_refusal():
     assert decide_cell_query(cert, (2, 0), 2, 1)["reason"] == "OUT_OF_REGISTERED_CELL"
     cert["status"] = "ABSTAIN_ETA_NOT_BELOW_ONE"
     assert decide_cell_query(cert, (0, 0), 2, 1)["state"] == "ABSTAIN"
+
+
+def test_large_cell_inverse_witness_fails_closed_at_registered_size_cap():
+    C.NY = 1
+    model = PropF(2, (1.5, 0.3), "camber+thick")
+    result = certify_family_b_cell(
+        model, ((F(-1, 100), F(1, 100)), (F(-1, 100), F(1, 100))),
+        max_free_dofs=4, include_proof_matrices=False,
+    )
+    assert result["status"] == "ABSTAIN_INVERSE_CERTIFICATION_SIZE_LIMIT"
+    assert F(result["jacobian_lower"]) > 0
