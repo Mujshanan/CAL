@@ -29,14 +29,14 @@ def is_undecided(reference_compliance: float, eta: float, limit: float) -> bool:
     """Whether the compliance limit lies in the closed certified interval."""
     limit = _positive_finite("limit", limit)
     lower, upper = compliance_interval(reference_compliance, eta)
-    return lower <= limit <= upper
+    return lower <= limit < upper
 
 
 def log_margin_band(eta: float) -> tuple[float, float, float, float]:
     """Return (lower_delta, upper_delta, shifted_center, half_width).
 
     For x=log(C_ref)-log(C_limit), undecided iff
-    log(1-eta) <= x <= log(1+eta).
+    log(1-eta) < x <= log(1+eta).
     The equivalent symmetric band is |x-center| <= half_width.
     """
     eta = float(eta)
@@ -47,35 +47,6 @@ def log_margin_band(eta: float) -> tuple[float, float, float, float]:
     center = 0.5 * (lower + upper)
     half_width = 0.5 * (upper - lower)
     return lower, upper, center, half_width
-
-
-def cellwise_fallback_probability(cells) -> float:
-    """Compute exact-partition fallback mass from constant cell references.
-
-    Each cell is (measure, reference_compliance, eta).  The measure is
-    mu(Z_alpha); reference_compliance and eta are constant on that cell.
-    The strict lower margin endpoint matches the pass-first decision rule.
-    This is a discrete cell sum, not a density approximation.
-    """
-    total_mass = 0.0
-    fallback_mass = 0.0
-    for measure, reference_compliance, eta in cells:
-        measure = float(measure)
-        if not math.isfinite(measure) or measure < 0.0:
-            raise ValueError("cell measure must be finite and nonnegative")
-        c_ref = _positive_finite("reference_compliance", reference_compliance)
-        eta = float(eta)
-        if not math.isfinite(eta) or not 0.0 <= eta < 1.0:
-            raise ValueError("eta must be finite and satisfy 0 <= eta < 1")
-        total_mass += measure
-        x = math.log(c_ref)  # limit is normalized to C_max=1 below
-        # The caller supplies margins as log(C_ref/C_max) via the
-        # four-field form when the compliance limit is not one.
-        if math.log1p(-eta) < x <= math.log1p(eta):
-            fallback_mass += measure
-    if not math.isclose(total_mass, 1.0, rel_tol=1e-10, abs_tol=1e-12):
-        raise ValueError("cell measures must sum to one")
-    return fallback_mass
 
 
 def cellwise_fallback_probability_from_margins(cells) -> float:
