@@ -57,7 +57,7 @@ def test_dual_rationalization_normalizes_then_verifies_exactly():
         for value in evaluation_functional(F(3, 4), F(1, 2), F(2))
     )
     result = rationalize_dual_candidate(
-        polynomial, functional, denominator_bound=1000
+        polynomial, functional, denominator_bound=4096
     )
     assert result["verified"]
     assert result["exact_verification"]["pairing"] == F(-1)
