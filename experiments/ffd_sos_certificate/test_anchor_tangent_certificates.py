@@ -1,4 +1,6 @@
 """Regression test for exact Family B anchor-tangent certificates."""
+from fractions import Fraction
+
 from anchor_tangent_certificates import verify_all
 
 
@@ -36,5 +38,3 @@ def test_exact_anchor_tangent_certificate_bundle():
         assert row["final_certified_cells"] > 0
         assert int(row["minimum_positive_bareiss_pivot"]) > 0
 
-
-from fractions import Fraction
