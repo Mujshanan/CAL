@@ -191,11 +191,11 @@ def certify_interval_pd(interval_matrix, decimal_scale=10**12):
 def _geometry_y(family, mu0, mu1, t, e):
     st = IV.sin(IV.pi * t)
     if family == "camber+thick":
-        return e * H * (1 + mu1 * (1 - 2 * t)) + mu0 * st
+        return e * ivq(H) * (1 + mu1 * (1 - 2 * t)) + mu0 * st
     if family == "camber+camber2":
-        return e * H + mu0 * st + mu1 * IV.sin(2 * IV.pi * t)
+        return e * ivq(H) + mu0 * st + mu1 * IV.sin(2 * IV.pi * t)
     if family == "camber+thick2":
-        return e * H * (1 + mu1 * st) + mu0 * st
+        return e * ivq(H) * (1 + mu1 * st) + mu0 * st
     raise ValueError(f"unknown family: {family}")
 
 
