@@ -56,10 +56,12 @@ The relevant root is isolated in `(0.4328544101930, 0.4328544101932)`; R' has po
 The old one-atom archive `upper_one_atom_chain.npz` remains **UNVERIFIED / QUARANTINED (ABSTAIN)**. Its SHA-256 is unchanged: `29162705212497340b7e0a8eccb58d9ed7291e4e357cb5f753db8223be2e9d82`. No runtime, API, contract, or compatibility code is changed.
 
 
-## 2026-12-28 — Exact two-atom endpoint opening audit
+## 2026-12-28 — Endpoint audit provenance correction
 
-Added [two_atom_endpoint_opening.md](two_atom_endpoint_opening.md), recording the six-equation reduced system, exact endpoint Jacobian determinant factorization, implicit tangent, and exact positive derivatives of the two endpoint-degenerate dual margins. The endpoint Jacobian is nonsingular; the local branch is unique and the two zero margins open positively for sufficiently small $\delta>0$. The note also records the exact identity $\phi(D)-\phi(E)=-F_3$ under the corrected ordering $T_+<D<2<T_-<E$.
+The initial version of [two_atom_endpoint_opening.md](two_atom_endpoint_opening.md) asserted a six-equation reduction, determinant factorization, endpoint tangent, and margin-opening formulas without recovering those equations from the original six switching contacts. Those dependent claims are withdrawn. The file has been replaced with an explicit provenance correction and a first-principles reconstruction checklist.
 
-**Evidence qualification:** these are symbolic endpoint/local results plus numerical tangent evaluations. No explicit rational right-neighborhood, full-branch interval continuation, first-transition isolation, or global low-$\Gamma$ theorem is claimed. The old one-atom archive remains quarantined with its original hash. No runtime/API/contract/compatibility code is changed.
+Retained endpoint data (quartic, isolating interval, endpoint substitutions, and Gamma expression) remain prior-reported algebra, not independently re-derived in this correction. The actual six contact equations, a reversible reduction, the true Jacobian determinant, endpoint tangent, and one-sided margin signs remain OPEN.
 
-The prior PR head `00764ee553e6309b8a28bd89a34fe40c7a1661f1` passed CI run `52243354266` (run 1366), including Lean build, Python 3.11/3.12 tests and lint, repository conformance, and Tessera compatibility. This result predates the new documentation commit; CI must run again on the updated head.
+CI run 1369 (`52304954158`) on head `5518c5f6b3cd59dd6f633310785bf842e9cd2e7e` completed successfully: Lean proof build, Python 3.11/3.12 tests and lint, repository-wide Python/Rust conformance, and Tessera sidecar compatibility. This validates repository integration only, not mathematical claims.
+
+The old one-atom archive remains `UNVERIFIED / QUARANTINED (ABSTAIN)`, SHA-256 unchanged: `29162705212497340b7e0a8eccb58d9ed7291e4e357cb5f753db8223be2e9d82`. No runtime/API/contract/compatibility code is changed.
