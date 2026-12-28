@@ -104,7 +104,8 @@
       "segments": 12,
       "min_krawczyk_margin": 0.34268038169039283,
       "min_internal_bridge_margin": 0.40671623500395443,
-      "endpoint_projection_margin": 0.00004780919924099458
+      "endpoint_projection_margin": 0.00004780919924099458,
+      "status": "UNVERIFIED / QUARANTINED (ABSTAIN)"
     },
     {
       "file": "upper_transition_summary.json",
@@ -126,5 +127,32 @@
     "box_radius": 1e-10,
     "common_shadow_price_mu_plus_a_minus": 1.2566583775273668
   },
-  "validation_status": "Archive integrity and structural checks reproduced; interval Krawczyk and inequality computations not independently reproduced in this commit."
+  "validation_status": "Archive integrity and structural checks reproduced; interval Krawczyk and inequality computations not independently reproduced in this commit.",
+  "algebraic_endpoint_a0_branch": {
+    "evidence_status": "Exact symbolic resultant/subresultant identity and rational root isolation; conditional on the reduced A=0 equations and preceding two-atom branch reaching the matching contact.",
+    "matching_condition": "phi(0)=tau",
+    "matching_polynomial": "M(N,mu)=2N^4 mu^2-2N^3 mu^2-5N^3 mu+9N^3-2N^2 mu^2+5N^2 mu+8N^2+2N mu^2-3N mu+5N+3mu-6",
+    "branch_polynomial": "P(N,mu)=5N^4 mu^2-9N^4-2N^3 mu^2+22N^3 mu-15N^3-2N^2 mu^2+6N^2 mu+N^2-2N mu^2+10N mu-17N+mu^2-6mu+8",
+    "resultant": "N*(N-1)^2*(3N+1)^4*R(N)",
+    "R_coefficients_ascending": [
+      "-3",
+      "64",
+      "-211",
+      "112",
+      "27",
+      "232",
+      "183",
+      "12",
+      "28",
+      "4"
+    ],
+    "N_interval": [
+      "0.4328544101930",
+      "0.4328544101932"
+    ],
+    "mu_subresultant": "(6N^6+23N^5+8N^4+18N^3-16N^2-13N+6)/((N-1)(23N^4+16N^3+12N^2-3))",
+    "mu_approx": 0.6452927942331904,
+    "Gamma_approx": 0.388121647381761,
+    "limitation": "Does not independently certify the preceding two-atom continuation, absence of earlier topology changes, or the full-branch dual sign inequalities. The earlier C(N)/L(N) subresultant formula is withdrawn."
+  }
 }
