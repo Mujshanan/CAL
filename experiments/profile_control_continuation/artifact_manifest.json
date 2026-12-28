@@ -154,5 +154,29 @@
     "mu_approx": 0.6452927942331904,
     "Gamma_approx": 0.388121647381761,
     "limitation": "Does not independently certify the preceding two-atom continuation, absence of earlier topology changes, or the full-branch dual sign inequalities. The earlier C(N)/L(N) subresultant formula is withdrawn."
+  },
+  "two_atom_endpoint_opening_audit": {
+    "file": "two_atom_endpoint_opening.md",
+    "status": "symbolic endpoint and local-opening audit; no full-branch interval continuation",
+    "endpoint_polynomial": "4*b^4-8*b^3-11*b^2-3*b+9",
+    "isolating_interval": [
+      "0.688829199973",
+      "0.688829199974"
+    ],
+    "determinant_factorization": "-b^2*(2*b-5)*(2*b+1)*(4*b^3-10*b^2-12*b+9)*(4*b^3-10*b^2-12*b+21)*(8*b^5-44*b^4+48*b^3+36*b^2-18*b+27)/972",
+    "m1_derivative": "-3*(2*b+1)*(2*b^2-6*b+3)/(b^2*(2*b-5)*(4*b^3-10*b^2-12*b+9))",
+    "m4_derivative": "3*(2*b+1)*(2*b^2-6*b+3)/(b^2*(2*b-5)*(4*b^3-10*b^2-12*b+21))",
+    "m1_derivative_approx": 0.282466547957982,
+    "m4_derivative_approx": 0.0821416255498933,
+    "determinant_approx": -4.089858558452828,
+    "D_contact_identity": "phi(D)-phi(E)=-F3, conditional on T_plus<D<2<T_minus<E",
+    "validation": "Exact symbolic differentiation and factorization independently reconstructed; decimal tangent evaluated at isolated quartic root. Not proof-assistant checked and not a branch-wide interval proof.",
+    "remaining_open": [
+      "explicit rational delta-neighborhood with interval derivative bounds",
+      "full two-atom interval continuation and bridge inclusions",
+      "uniform primal-state and dual-margin verification",
+      "first a_plus=0 event isolation and no-earlier-event proof",
+      "global low-Gamma optimality"
+    ]
   }
 }
