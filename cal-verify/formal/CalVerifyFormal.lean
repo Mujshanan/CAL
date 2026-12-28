@@ -6,3 +6,4 @@ import CalVerifyFormal.StructuralManifest
 import CalVerifyFormal.RevisionInvalidation
 import CalVerifyFormal.EvidenceLifecycle
 import CalVerifyFormal.ArtifactBoundEvidence
+import CalVerifyFormal.Localization
