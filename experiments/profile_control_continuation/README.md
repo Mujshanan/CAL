@@ -37,3 +37,20 @@ No CI result is implied by these records. A reproducible research release should
 ## CAL boundary
 
 This is a research record under `experiments/`. It is not part of `src/cal/`, does not modify public APIs or runtime behavior, and does not promote a mathematical candidate to a CAL PASS or professional engineering approval. The evidence must remain scoped to its stated model, equations, assumptions and interval implementation.
+
+
+## 2026-12-28 — A=0 branch endpoint algebra (new exact result)
+
+The first-transition matching condition on the reduced A=0 branch is `phi(0)=tau`. Together with the branch equation `P(N,mu)=0`, this gives the exact polynomial system and resultant documented in [a0_endpoint_algebra.md](a0_endpoint_algebra.md).
+
+The resultant is
+```
+Res_mu(P,M) = N (N-1)^2 (3N+1)^4 R(N),
+R = 4N^9 + 28N^8 + 12N^7 + 183N^6 + 232N^5 + 27N^4
+    + 112N^3 - 211N^2 + 64N - 3.
+```
+The relevant root is isolated in `(0.4328544101930, 0.4328544101932)`; R' has positive Bernstein coefficients on the enclosing branch interval `[0.43159268,0.43285442]`. The corrected linear subresultant gives `mu1≈0.6452927942331904` and `Gamma1≈0.388121647381761`.
+
+**Evidence status:** exact symbolic elimination and rational root isolation, conditional on the reduced A=0 equations and on the preceding two-atom branch reaching this contact. This does not certify the complete preceding continuation or exclude earlier topology changes. The full-branch dual sign audit remains conditional; unsupported coefficient ranges from the preceding chat are explicitly not promoted.
+
+The old one-atom archive `upper_one_atom_chain.npz` remains **UNVERIFIED / QUARANTINED (ABSTAIN)**. Its SHA-256 is unchanged: `29162705212497340b7e0a8eccb58d9ed7291e4e357cb5f753db8223be2e9d82`. No runtime, API, contract, or compatibility code is changed.
