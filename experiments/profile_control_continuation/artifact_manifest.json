@@ -1,0 +1,187 @@
+{
+  "schema_version": "1.0",
+  "scope": "Research-only continuation evidence; archives inspected for hash, array structure, and recorded scalar diagnostics. Krawczyk inclusions not independently recomputed in this commit.",
+  "artifacts": [
+    {
+      "file": "continuation_segments.npz",
+      "sha256": "820d03234e63cc9416a56d47ac26bf8920f3942c445165e34faf38acb4179418",
+      "arrays": {
+        "edges": [
+          111
+        ],
+        "centers": [
+          110,
+          9
+        ],
+        "radii": [
+          110,
+          9
+        ],
+        "kmargins": [
+          110
+        ],
+        "bridge": [
+          109
+        ]
+      },
+      "delta_range": [
+        0,
+        0.34
+      ],
+      "segments": 110,
+      "min_krawczyk_margin": 0.2693200118625058,
+      "min_bridge_margin": 0.24986619874297392
+    },
+    {
+      "file": "upper_two_atom_chain.npz",
+      "sha256": "086fd21f3bb40c83ead0424cc255faec38900364c74abe8e338b5d8318778933",
+      "arrays": {
+        "edges": [
+          45
+        ],
+        "centers": [
+          44,
+          9
+        ],
+        "radii": [
+          44,
+          9
+        ],
+        "kmargins": [
+          44
+        ],
+        "bridge_start": [
+          1
+        ],
+        "bridge": [
+          43
+        ],
+        "endpoint_center": [
+          10
+        ],
+        "endpoint_radius": [
+          10
+        ]
+      },
+      "delta_range": [
+        0.34,
+        0.3443587541309983
+      ],
+      "segments": 44,
+      "min_krawczyk_margin": 0.337344555261356,
+      "archive_bridge_margin": 0.3158105174372656,
+      "min_internal_bridge_margin": 0.7367403948740888
+    },
+    {
+      "file": "upper_one_atom_chain.npz",
+      "sha256": "29162705212497340b7e0a8eccb58d9ed7291e4e357cb5f753db8223be2e9d82",
+      "arrays": {
+        "edges": [
+          13
+        ],
+        "centers": [
+          12,
+          8
+        ],
+        "radii": [
+          12,
+          8
+        ],
+        "kmargins": [
+          12
+        ],
+        "bridge": [
+          11
+        ],
+        "endpoint_projection_margin": [
+          1
+        ]
+      },
+      "delta_range": [
+        0.3443587539309983,
+        0.35
+      ],
+      "segments": 12,
+      "min_krawczyk_margin": 0.34268038169039283,
+      "min_internal_bridge_margin": 0.40671623500395443,
+      "endpoint_projection_margin": 0.00004780919924099458,
+      "status": "UNVERIFIED / QUARANTINED (ABSTAIN)"
+    },
+    {
+      "file": "upper_transition_summary.json",
+      "sha256": "10090cc64d35f85783e4a83682dd94752905725d6cf770e8cb54ed51ed229d3b"
+    }
+  ],
+  "endpoint": {
+    "delta": 0.3443587540309983,
+    "A": 0.2978870023745853,
+    "B": 0.6277017432242822,
+    "N": 0.7610139445612577,
+    "mu": 0.8729359134081028,
+    "a_plus": 3.20232200105637e-23,
+    "a_minus": 0.3837224641192639,
+    "lambda": 0.11459901176868015,
+    "rho": 0.2446067246444195,
+    "Gamma": 0.18698419067438313,
+    "reported_krawczyk_relative_margin": 0.9999950867367602,
+    "box_radius": 1e-10,
+    "common_shadow_price_mu_plus_a_minus": 1.2566583775273668
+  },
+  "validation_status": "Archive integrity and structural checks reproduced; interval Krawczyk and inequality computations not independently reproduced in this commit.",
+  "algebraic_endpoint_a0_branch": {
+    "evidence_status": "Exact symbolic resultant/subresultant identity and rational root isolation; conditional on the reduced A=0 equations and preceding two-atom branch reaching the matching contact.",
+    "matching_condition": "phi(0)=tau",
+    "matching_polynomial": "M(N,mu)=2N^4 mu^2-2N^3 mu^2-5N^3 mu+9N^3-2N^2 mu^2+5N^2 mu+8N^2+2N mu^2-3N mu+5N+3mu-6",
+    "branch_polynomial": "P(N,mu)=5N^4 mu^2-9N^4-2N^3 mu^2+22N^3 mu-15N^3-2N^2 mu^2+6N^2 mu+N^2-2N mu^2+10N mu-17N+mu^2-6mu+8",
+    "resultant": "N*(N-1)^2*(3N+1)^4*R(N)",
+    "R_coefficients_ascending": [
+      "-3",
+      "64",
+      "-211",
+      "112",
+      "27",
+      "232",
+      "183",
+      "12",
+      "28",
+      "4"
+    ],
+    "N_interval": [
+      "0.4328544101930",
+      "0.4328544101932"
+    ],
+    "mu_subresultant": "(6N^6+23N^5+8N^4+18N^3-16N^2-13N+6)/((N-1)(23N^4+16N^3+12N^2-3))",
+    "mu_approx": 0.6452927942331904,
+    "Gamma_approx": 0.388121647381761,
+    "limitation": "Does not independently certify the preceding two-atom continuation, absence of earlier topology changes, or the full-branch dual sign inequalities. The earlier C(N)/L(N) subresultant formula is withdrawn."
+  },
+  "two_atom_endpoint_opening_audit": {
+    "file": "two_atom_endpoint_opening.md",
+    "status": "PROVENANCE CORRECTION — previous six-equation reduction, determinant, tangent, and margin-opening claims withdrawn pending derivation from original switching contacts",
+    "retained_prior_reported_endpoint": {
+      "polynomial": "4*b^4-8*b^3-11*b^2-3*b+9",
+      "isolating_interval": [
+        "0.688829199973",
+        "0.688829199974"
+      ],
+      "endpoint_substitutions": "n=3/2-b; 6*alpha=4*b^3-10*b^2-6*b+9; mu=1; a_plus=a_minus=3/(2*b^2*(5-2*b)); d=3/2",
+      "Gamma": "(2*b^3-5*b^2-12*b+9)/6",
+      "evidence": "prior-reported algebra; not independently re-derived in this correction"
+    },
+    "withdrawn": [
+      "asserted F1-F6 system",
+      "claimed determinant factorization and nonsingularity",
+      "claimed endpoint tangent vector",
+      "claimed exact m1'(0), m4'(0) formulas and positive signs",
+      "claimed phi(D)-phi(E)=-F3 identity tied to unsupported F3"
+    ],
+    "required_next": [
+      "derive original six switching contacts from piecewise residual",
+      "show each positive-part branch using exact breakpoint order",
+      "document reversible elimination to any reduced system",
+      "differentiate the actual reduced system and independently verify determinant/tangent",
+      "certify one-sided dual margin signs"
+    ],
+    "validation": "CI run 1369 validates repository integration only, not mathematical correctness."
+  }
+}
