@@ -1,0 +1,47 @@
+{
+  "endpoint": {
+    "delta": 0.3443587540309983,
+    "A": 0.2978870023745853,
+    "B": 0.6277017432242822,
+    "N": 0.7610139445612577,
+    "mu": 0.8729359134081028,
+    "a_plus": 3.20232200105637e-23,
+    "a_minus": 0.3837224641192639,
+    "lambda": 0.11459901176868015,
+    "rho": 0.2446067246444195,
+    "Gamma": 0.18698419067438313,
+    "endpoint_krawczyk_relative_margin": 0.9999950867367602,
+    "endpoint_box_radius": 1e-10,
+    "common_shadow_price_mu_plus_a_minus": 1.2566583775273668
+  },
+  "two_atom_extension": {
+    "delta_range": [
+      0.34,
+      0.3443587541309983
+    ],
+    "segments": 44,
+    "min_parametric_krawczyk_relative_margin": 0.337344555261356,
+    "archive_to_extension_bridge_margin": 0.3158105174372656,
+    "min_internal_bridge_margin": 0.7367403948740888,
+    "endpoint_box_inside_final_tube": true,
+    "a_plus_derivative_interval_hull": [
+      -6.088284418517182,
+      -5.929580311586919
+    ],
+    "gamma_derivative_lower": 0.06682780308089958
+  },
+  "one_atom_extension": {
+    "delta_range": [
+      0.3443587539309983,
+      0.35
+    ],
+    "segments": 12,
+    "min_parametric_krawczyk_relative_margin": 0.34268038169039283,
+    "min_internal_bridge_margin": 0.40671623500395443,
+    "endpoint_projection_inside_first_tube": true,
+    "endpoint_projection_margin": 0.00004780919924099458,
+    "gamma_derivative_lower": 0.9289385659370852,
+    "upper_state_slack_derivative_lower": 1.5894056321468866
+  },
+  "evidence_note": "Values transcribed from the supplied continuation summary. This file is not a substitute for the original interval validation source or a rerun."
+}
