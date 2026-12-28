@@ -76,9 +76,9 @@ theorem global_lower_bound_of_cover
   obtain ⟨i, hix⟩ := Set.mem_iUnion.mp (hcover hx)
   exact le_trans (hglobal i) (hlocal i x hx hix)
 
-/-- Metric-ball specialization, retained only because downstream
-chart data is naturally presented this way. -/
-structure GlobalSoundnessData
+/-- Raw chart data: geometry and bounds only.
+No proof obligations are stored here. -/
+structure ChartData
     (X : Type*)
     [PseudoMetricSpace X]
     (J : X → ℝ)
@@ -90,162 +90,154 @@ structure GlobalSoundnessData
   localBound : Fin n → ℝ
   globalBound : ℝ
   globalBound_le : ∀ i, globalBound ≤ localBound i
-  fiber_spec :
-    ∀ i, ∀ x ∈ C,
-      x ∈ Metric.ball (center i) (radius i) →
-      localBound i ≤ J x
-  K_comp_spec :
-    C ⊆ ⋃ i, Metric.ball (center i) (radius i)
 
-namespace GlobalSoundnessData
+/-- Per-chart mathematical obligation: the local lower-bound
+claim on the portion of the constraint set covered by chart i. -/
+def ChartObligation
+    {X : Type*} [PseudoMetricSpace X]
+    {J : X → ℝ} {C : Set X}
+    (D : ChartData X J C) (i : Fin D.n) : Prop :=
+  ∀ x ∈ C,
+    x ∈ Metric.ball (D.center i) (D.radius i) →
+    D.localBound i ≤ J x
+
+/-- Coverage obligation for the chart family. -/
+def CoverObligation
+    {X : Type*} [PseudoMetricSpace X]
+    {J : X → ℝ} {C : Set X}
+    (D : ChartData X J C) : Prop :=
+  C ⊆ ⋃ i, Metric.ball (D.center i) (D.radius i)
+
+namespace ChartData
 
 variable {X : Type*} [PseudoMetricSpace X]
 variable {J : X → ℝ} {C : Set X}
 
-/-- Global lower bound from chart data. Pure delegation to
-`global_lower_bound_of_cover` with `ι := Fin D.n`. -/
-theorem global_lower_bound
-    (D : GlobalSoundnessData X J C) :
-    ∀ x ∈ C, D.globalBound ≤ J x :=
-  global_lower_bound_of_cover J C
-    (fun i => Metric.ball (D.center i) (D.radius i))
-    D.localBound D.globalBound
-    D.K_comp_spec D.globalBound_le D.fiber_spec
-
-/-- Compatibility alias. The statement is the value-level cover
-conclusion, not a ball-intersection or attainment witness. -/
-theorem localization_exact
-    (D : GlobalSoundnessData X J C) :
-    ∀ x ∈ C, D.globalBound ≤ J x :=
-  D.global_lower_bound
-
-/-- Positive-radius charts are nonempty. At radius `0` an open
-ball in a `PseudoMetricSpace` may be empty. -/
+/-- Positive-radius charts are nonempty. At radius zero an open
+ball in a pseudometric space may be empty. -/
 theorem ball_nonempty_of_pos
-    (D : GlobalSoundnessData X J C)
+    (D : ChartData X J C)
     (i : Fin D.n) (hi : 0 < D.radius i) :
     (Metric.ball (D.center i) (D.radius i)).Nonempty :=
   ⟨D.center i, Metric.mem_ball_self hi⟩
 
-end GlobalSoundnessData
+end ChartData
 
-/-- Policy-level acceptance gate. Records a consistency proof
-and per-chart verdicts. Does not by itself discharge the
-mathematical cover obligations. -/
+/-- Evidence-carrying acceptance certificate.
+A chart verdict of pass must discharge that chart's obligation;
+the coverage verdict of pass must discharge coverage.
+The consistency field is an independent policy-level condition. -/
 structure GlobalAccept
     {X : Type*} [PseudoMetricSpace X]
     {J : X → ℝ} {C : Set X}
-    (D : GlobalSoundnessData X J C) where
+    (D : ChartData X J C) where
   consistent : Prop
   consistent_proof : consistent
   chartVerdict : Fin D.n → Verdict
+  coverVerdict : Verdict
+  fiber_of_pass :
+    ∀ i, chartVerdict i = .pass → ChartObligation D i
+  cover_of_pass :
+    coverVerdict = .pass → CoverObligation D
   all_pass : ∀ i, chartVerdict i = .pass
+  cover_pass : coverVerdict = .pass
 
 namespace GlobalAccept
 
-theorem to_data_ok
+/-- Extract the mathematical evidence guaranteed by an accepted
+certificate. -/
+theorem obligations
     {X : Type*} [PseudoMetricSpace X]
     {J : X → ℝ} {C : Set X}
-    {D : GlobalSoundnessData X J C}
+    {D : ChartData X J C}
     (hacc : GlobalAccept D) :
-    hacc.consistent ∧ (∀ i, hacc.chartVerdict i = .pass) :=
-  ⟨hacc.consistent_proof, hacc.all_pass⟩
+    CoverObligation D ∧ ∀ i, ChartObligation D i :=
+  ⟨hacc.cover_of_pass hacc.cover_pass,
+    fun i => hacc.fiber_of_pass i (hacc.all_pass i)⟩
 
-/-- Canonical acceptance certificate from a consistency proof
-and per-chart passes. -/
+/-- Construct an accepted certificate from explicit consistency,
+chart, and coverage evidence. -/
 def mkOfAllPass
     {X : Type*} [PseudoMetricSpace X]
     {J : X → ℝ} {C : Set X}
-    {D : GlobalSoundnessData X J C}
+    {D : ChartData X J C}
     (consistent : Prop)
     (consistent_proof : consistent)
     (chartVerdict : Fin D.n → Verdict)
-    (all_pass : ∀ i, chartVerdict i = .pass) :
+    (coverVerdict : Verdict)
+    (fiber_of_pass :
+      ∀ i, chartVerdict i = .pass → ChartObligation D i)
+    (cover_of_pass :
+      coverVerdict = .pass → CoverObligation D)
+    (all_pass : ∀ i, chartVerdict i = .pass)
+    (cover_pass : coverVerdict = .pass) :
     GlobalAccept D where
   consistent := consistent
   consistent_proof := consistent_proof
   chartVerdict := chartVerdict
+  coverVerdict := coverVerdict
+  fiber_of_pass := fiber_of_pass
+  cover_of_pass := cover_of_pass
   all_pass := all_pass
+  cover_pass := cover_pass
 
 end GlobalAccept
 
-/-- Soundness wrapper: `GlobalAccept` stays explicit as the
-policy certificate while the value bound delegates to the
-cover theorem. `_hacc` is unused by design. -/
+/-- Global soundness follows from the evidence carried by an
+accepted certificate and the abstract cover theorem. -/
 theorem accept_sound
     {X : Type*} [PseudoMetricSpace X]
     {J : X → ℝ} {C : Set X}
-    (D : GlobalSoundnessData X J C)
-    (_hacc : GlobalAccept D) :
+    (D : ChartData X J C)
+    (hacc : GlobalAccept D) :
     ∀ x ∈ C, D.globalBound ≤ J x :=
-  D.global_lower_bound
+  global_lower_bound_of_cover J C
+    (fun i => Metric.ball (D.center i) (D.radius i))
+    D.localBound D.globalBound
+    (hacc.cover_of_pass hacc.cover_pass)
+    D.globalBound_le
+    (fun i => hacc.fiber_of_pass i (hacc.all_pass i))
 
-theorem accept_sound_of_mkOfAllPass
-    {X : Type*} [PseudoMetricSpace X]
-    {J : X → ℝ} {C : Set X}
-    (D : GlobalSoundnessData X J C)
-    (consistent : Prop)
-    (consistent_proof : consistent)
-    (chartVerdict : Fin D.n → Verdict)
-    (all_pass : ∀ i, chartVerdict i = .pass) :
-    ∀ x ∈ C, D.globalBound ≤ J x :=
-  accept_sound D
-    (GlobalAccept.mkOfAllPass consistent consistent_proof
-      chartVerdict all_pass)
-
-/-- Congruence is proof irrelevance: both sides prove the same
-proposition, so no chart data can distinguish them. -/
-theorem accept_sound_congr
-    {X : Type*} [PseudoMetricSpace X]
-    {J : X → ℝ} {C : Set X}
-    (D : GlobalSoundnessData X J C)
-    (h₁ h₂ : GlobalAccept D) :
-    accept_sound D h₁ = accept_sound D h₂ :=
-  rfl
-
-theorem accept_sound_of_mkOfAllPass_congr
-    {X : Type*} [PseudoMetricSpace X]
-    {J : X → ℝ} {C : Set X}
-    (D : GlobalSoundnessData X J C)
-    (consistent : Prop)
-    (consistent_proof : consistent)
-    (v₁ v₂ : Fin D.n → Verdict)
-    (h₁ : ∀ i, v₁ i = .pass)
-    (h₂ : ∀ i, v₂ i = .pass) :
-    accept_sound_of_mkOfAllPass D consistent consistent_proof v₁ h₁ =
-      accept_sound_of_mkOfAllPass D consistent consistent_proof v₂ h₂ :=
-  rfl
-
--- Type & signature checks
-#check @GlobalSoundnessData
-#check @GlobalAccept.mkOfAllPass
-#check @accept_sound
-#check @accept_sound_of_mkOfAllPass
-#check @accept_sound_congr
-#check @accept_sound_of_mkOfAllPass_congr
-
-/-- Smoke-test data on `ℝ` with `n = 1` and `C = ∅`.
-Exercises construction and the acceptance plumbing only;
-the cover conclusion is vacuous, so this is not a
-soundness test. -/
-def smokeData : GlobalSoundnessData ℝ (fun x => x) (∅ : Set ℝ) where
+/-- A non-vacuous smoke test: the accepted chart covers the
+singleton constraint set and proves its lower bound. -/
+def smokeData : ChartData ℝ (fun x => x) ({0} : Set ℝ) where
   n := 1
   center := fun _ => 0
   radius := fun _ => 1
-  radius_nonneg := fun _ => zero_le_one
+  radius_nonneg := fun _ => le_of_lt zero_lt_one
   localBound := fun _ => 0
   globalBound := 0
   globalBound_le := fun _ => le_rfl
-  fiber_spec := fun _ _ hx _ => False.elim hx
-  K_comp_spec := Set.empty_subset _
 
-example :
-    accept_sound_of_mkOfAllPass smokeData True trivial
-        (fun _ => .pass) (fun _ => rfl) =
-      accept_sound_of_mkOfAllPass smokeData True trivial
-        (fun _ => .pass) (fun _ => rfl) :=
-  accept_sound_of_mkOfAllPass_congr smokeData True trivial
-    (fun _ => .pass) (fun _ => .pass)
-    (fun _ => rfl) (fun _ => rfl)
+def smokeAccept : GlobalAccept smokeData where
+  consistent := True
+  consistent_proof := trivial
+  chartVerdict := fun _ => .pass
+  coverVerdict := .pass
+  fiber_of_pass := by
+    intro i _ x hxC _
+    have hx0 : x = 0 := Set.mem_singleton_iff.mp hxC
+    subst x
+    exact le_rfl
+  cover_of_pass := by
+    intro _ x hxC
+    have hx0 : x = 0 := Set.mem_singleton_iff.mp hxC
+    subst x
+    exact Set.mem_iUnion.mpr
+      ⟨0, Metric.mem_ball_self zero_lt_one⟩
+  all_pass := by
+    intro i
+    rfl
+  cover_pass := rfl
+
+example : ∀ x ∈ ({0} : Set ℝ), 0 ≤ x :=
+  accept_sound smokeData smokeAccept
+
+-- Type & signature checks
+#check @ChartData
+#check @ChartObligation
+#check @CoverObligation
+#check @GlobalAccept.mkOfAllPass
+#check @accept_sound
 
 end GlobalSoundness
