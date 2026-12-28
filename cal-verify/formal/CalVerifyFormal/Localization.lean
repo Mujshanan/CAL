@@ -3,44 +3,42 @@ import Mathlib.Data.Real.Basic
 
 namespace GlobalSoundness
 
-/-- Data certifying a global lower bound from finitely many local charts.
+/-- Abstract cover theorem: the actual mathematical content.
+No metric, no finiteness, no chart structure is assumed. -/
+theorem global_lower_bound_of_cover
+    {X ι : Type*}
+    (J : X → ℝ)
+    (C : Set X)
+    (U : ι → Set X)
+    (localBound : ι → ℝ)
+    (globalBound : ℝ)
+    (hcover : C ⊆ ⋃ i, U i)
+    (hglobal : ∀ i, globalBound ≤ localBound i)
+    (hlocal : ∀ i x, x ∈ C → x ∈ U i →
+      localBound i ≤ J x) :
+    ∀ x ∈ C, globalBound ≤ J x := by
+  intro x hx
+  obtain ⟨i, hix⟩ := Set.mem_iUnion.mp (hcover hx)
+  exact le_trans (hglobal i) (hlocal i x hx hix)
 
-`fiber_spec` is the local lower-bound statement on each chart.
-`K_comp_spec` is the finite covering statement for the competitor set.
--/
+/-- Metric-ball specialization, retained only because downstream
+chart data is naturally presented this way. -/
 structure GlobalSoundnessData
     (X : Type*)
     [PseudoMetricSpace X]
     (J : X → ℝ)
     (C : Set X) where
-  /-- Number of localization charts. -/
   n : ℕ
-
-  /-- Chart centers. -/
   center : Fin n → X
-
-  /-- Chart radii. -/
   radius : Fin n → ℝ
-
-  /-- Radii are nonnegative. -/
   radius_nonneg : ∀ i, 0 ≤ radius i
-
-  /-- Certified lower bound on each chart. -/
   localBound : Fin n → ℝ
-
-  /-- Proposed global lower bound. -/
   globalBound : ℝ
-
-  /-- The global bound does not exceed any local bound. -/
   globalBound_le : ∀ i, globalBound ≤ localBound i
-
-  /-- Local soundness on every chart, restricted to competitors in `C`. -/
   fiber_spec :
     ∀ i, ∀ x ∈ C,
       x ∈ Metric.ball (center i) (radius i) →
       localBound i ≤ J x
-
-  /-- Finite localization of the competitor set. -/
   K_comp_spec :
     C ⊆ ⋃ i, Metric.ball (center i) (radius i)
 
@@ -49,18 +47,15 @@ namespace GlobalSoundnessData
 variable {X : Type*} [PseudoMetricSpace X]
 variable {J : X → ℝ} {C : Set X}
 
-/-- Exact localization: finite chart coverage plus local lower bounds
-imply the corresponding global lower bound on all competitors. -/
+/-- Derived from the abstract cover theorem, not proved independently. -/
 theorem localization_exact
     (D : GlobalSoundnessData X J C) :
-    ∀ x ∈ C, D.globalBound ≤ J x := by
-  intro x hxC
-  have hxCover := D.K_comp_spec hxC
-  simp only [Set.mem_iUnion] at hxCover
-  obtain ⟨i, hi⟩ := hxCover
-  exact le_trans
-    (D.globalBound_le i)
-    (D.fiber_spec i x hxC hi)
+    ∀ x ∈ C, D.globalBound ≤ J x :=
+  global_lower_bound_of_cover J C
+    (fun i => Metric.ball (D.center i) (D.radius i))
+    D.localBound D.globalBound
+    D.K_comp_spec D.globalBound_le
+    (fun i x hxC hxU => D.fiber_spec i x hxC hxU)
 
 end GlobalSoundnessData
 
