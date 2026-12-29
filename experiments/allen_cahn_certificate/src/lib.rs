@@ -87,5 +87,6 @@ mod tests {
         assert!((A-L*L).abs()<1e-14);
         assert!((TK-A/std::f64::consts::PI).abs()<1e-14);
         assert!((RK-L/std::f64::consts::PI).abs()<1e-14);
+        assert!((TK-std::f64::consts::PI*RK*RK).abs()<1e-12);
     }
 }
