@@ -57,8 +57,9 @@ mod tests {
         let mut r=H;
         while r<RK-1e-14 {
             let step=H.min(RK-r);
-            y=taylor_step(Side::Left,Region::Corner,r,step,&y,iv(0.0)).expect("corner step");
-            r+=step;
+            let (next, used) = adaptive_step(Side::Left, Region::Corner, r, step, &y, iv(0.0));
+            y = next;
+            r += used;
         }
         let mut x=TK; let target=TK+0.2;
         while x<target-1e-14 {
