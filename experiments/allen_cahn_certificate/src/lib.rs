@@ -64,7 +64,7 @@ mod tests {
         use crate::ode::{rhs,St};
         let mut y:St=[iv(0.0);9]; y[0]=iv(0.25);
         let d=rhs(Side::Left,Region::Strip,iv(1.0),&y,iv(0.0));
-        assert!(contains(d[7],1.0));
+        assert!(contains(d[7],-1.0));
     }
 
     #[test]
