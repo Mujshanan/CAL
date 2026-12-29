@@ -16,16 +16,16 @@ fn constant_solution() {
 #[test]
 fn corner_mass_coefficient() {
     // a = a*, mu = 0, r = H = 0.05:
-    // v = -0.9589021, p = 0.00060366, m = -0.00753195
+    // Full order-14 corner series at r=H.
     let y = corner_start(Side::Left, iv(-0.9590942673129915), iv(0.0));
-    assert!(contains(y[0], -0.9589021171));
-    assert!(contains(y[1],  0.0006036576));
-    assert!(contains(y[2], -0.0075319542));
+    assert!(contains(y[0], -0.9589019057358696));
+    assert!(contains(y[1],  0.0006049860478975711));
+    assert!(contains(y[2], -0.007531953635335613));
     // right corner mirrors p sign
     let yr = corner_start(Side::Right, iv(0.9590942673129915), iv(0.0));
-    assert!(contains(yr[0],  0.9589021171));
-    assert!(contains(yr[1], -0.0006036576));
-    assert!(contains(yr[2],  0.0075319542));
+    assert!(contains(yr[0],  0.9589019057358696));
+    assert!(contains(yr[1], -0.0006049860478975711));
+    assert!(contains(yr[2],  0.007531953635335613));
 }
 
 #[test]
