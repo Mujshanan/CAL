@@ -131,3 +131,39 @@ pub fn try_f_and_jac(
 pub fn f_and_jac(bx: &Box3) -> ([Iv; 3], [[Iv; 3]; 3]) {
     try_f_and_jac(bx).unwrap_or_else(|e| panic!("matching integration failed: {e}"))
 }
+
+
+#[cfg(test)]
+mod integration_loop_tests {
+    use super::{advance, IntegrationError};
+    use crate::interval::iv;
+    use crate::ode::{Region, Side, St};
+
+    #[test]
+    fn advance_reports_underflowed_corner_step() {
+        let mut state: St = [iv(0.0); 9];
+        let result = advance(
+            Side::Left,
+            Region::Corner,
+            f64::from_bits(1),
+            1.0,
+            &mut state,
+            iv(0.0),
+        );
+        assert_eq!(result, Err(IntegrationError::NoProgress));
+    }
+
+    #[test]
+    fn advance_rejects_non_finite_range() {
+        let mut state: St = [iv(0.0); 9];
+        let result = advance(
+            Side::Left,
+            Region::Strip,
+            1.0,
+            f64::INFINITY,
+            &mut state,
+            iv(0.0),
+        );
+        assert_eq!(result, Err(IntegrationError::InvalidRange));
+    }
+}
