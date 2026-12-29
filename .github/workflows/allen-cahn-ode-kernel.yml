@@ -1,0 +1,32 @@
+name: Allen-Cahn ODE kernel
+
+on:
+  push:
+    branches: [main, allen-cahn-ode-kernel-fix]
+    paths:
+      - "experiments/allen_cahn_certificate/**"
+      - ".github/workflows/allen-cahn-ode-kernel.yml"
+  pull_request:
+    paths:
+      - "experiments/allen_cahn_certificate/**"
+      - ".github/workflows/allen-cahn-ode-kernel.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: experiments/allen_cahn_certificate
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Test
+        run: cargo test --all-targets
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
