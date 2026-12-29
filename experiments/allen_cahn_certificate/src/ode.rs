@@ -102,7 +102,7 @@ fn jet_rhs(side: Side, reg: Region, x0: Iv, c: &Jet, mu: Iv, upto: usize) -> Jet
 
 pub fn taylor_step(side:Side,reg:Region,x0:f64,h:f64,y0:&St,mu:Iv)->Option<St> {
     if !x0.is_finite() || !h.is_finite() || h<=0.0 || (reg==Region::Corner && x0<=0.0) {return None;}
-    let xstep=Iv::new(x0,x0+h);
+    let xstep=Iv::new(x0,(x0+h).next_up());
     let mut enc=*y0;
     for z in enc.iter_mut(){*z=z.widen(0.1);}
     let mut ok=false;
@@ -113,7 +113,7 @@ pub fn taylor_step(side:Side,reg:Region,x0:f64,h:f64,y0:&St,mu:Iv)->Option<St> {
         if (0..9).all(|i|image[i].lo>=enc[i].lo && image[i].hi<=enc[i].hi) {
             ok=true; break; // retain the self-mapping enclosure
         }
-        for i in 0..9 {enc[i]=enc[i].hull(image[i]).widen(0.01);}
+        for i in 0..9 {enc[i]=enc[i].hull(image[i]).widen(1e-12);}
         if enc.iter().any(|z|!z.wid().is_finite() || z.wid()>10.0){return None;}
     }
     if !ok{return None;}
@@ -130,8 +130,10 @@ pub fn taylor_step(side:Side,reg:Region,x0:f64,h:f64,y0:&St,mu:Iv)->Option<St> {
         let r=jet_rhs(side,reg,xstep,&ce,mu,k);
         for i in 0..9 {ce[k+1][i]=r[k][i]/iv((k+1) as f64);}
     }
+    let mut hpow=iv(1.0);
+    for _ in 0..ORDER {hpow=hpow*iv(h);}
     let mut y=ce[ORDER];
-    for i in 0..9 {y[i]=y[i]*iv(h.powi(ORDER as i32));}
+    for i in 0..9 {y[i]=y[i]*hpow;}
     for k in (0..ORDER).rev(){for i in 0..9 {y[i]=c[k][i]+iv(h)*y[i];}}
     Some(y)
 }
