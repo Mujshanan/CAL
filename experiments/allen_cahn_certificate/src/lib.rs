@@ -90,3 +90,36 @@ mod tests {
         assert!((TK-std::f64::consts::PI*RK*RK).abs()<1e-12);
     }
 }
+
+
+#[cfg(test)]
+mod transition_tests {
+    use crate::interval::{iv, Iv};
+    use crate::ode::{rhs, Region, Side, St, RK, TK};
+
+    #[test]
+    fn corner_vector_field_transforms_to_strip_vector_field() {
+        for side in [Side::Left, Side::Right] {
+            let mut y: St = [iv(0.0); 9];
+            y[0] = Iv::new(-0.7, -0.6);
+            y[1] = Iv::new(0.03, 0.04);
+            y[2] = Iv::new(-0.2, -0.1);
+            y[3] = Iv::new(0.8, 0.9);
+            y[4] = Iv::new(-0.1, 0.1);
+            y[5] = Iv::new(0.2, 0.3);
+            y[6] = Iv::new(-0.2, 0.2);
+            y[7] = Iv::new(-0.3, -0.2);
+            y[8] = Iv::new(0.1, 0.2);
+            let mu = Iv::new(-0.02, 0.02);
+            let corner = rhs(side, Region::Corner, iv(RK), &y, mu);
+            let strip = rhs(side, Region::Strip, iv(TK), &y, mu);
+            let scale = iv(2.0 * std::f64::consts::PI * RK);
+            for i in 0..9 {
+                let transformed = corner[i] / scale;
+                assert!(transformed.inter(strip[i]).is_some(),
+                    "corner/strip vector fields disagree for component {i}: {transformed:?} vs {:?}",
+                    strip[i]);
+            }
+        }
+    }
+}
