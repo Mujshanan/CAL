@@ -1,0 +1,15 @@
+[package]
+name = "allen-cahn-ode-kernel"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[profile.dev]
+overflow-checks = true
+
+[profile.release]
+overflow-checks = true
