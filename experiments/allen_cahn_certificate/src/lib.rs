@@ -1,5 +1,6 @@
 pub mod interval;
 pub mod ode;
+pub mod shoot;
 
 #[cfg(test)]
 mod tests {
