@@ -6,7 +6,7 @@ pub const RK: f64 = L / std::f64::consts::PI;
 pub const ORDER: usize = 14;
 pub const H: f64 = 0.05;
 pub type St = [Iv; 9];
-# [derive(Clone, Copy, Debug, PartialEq)] pub enum Side { Left, Right }
+#[derive(Clone, Copy, Debug, PartialEq)] pub enum Side { Left, Right }
 # [derive(Clone, Copy, Debug, PartialEq)] pub enum Region { Corner, Strip }
 
 pub fn rhs(side: Side, reg: Region, x: Iv, y: &St, mu: Iv) -> St {
