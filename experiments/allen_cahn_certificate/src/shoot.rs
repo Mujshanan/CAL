@@ -1,5 +1,5 @@
 use crate::interval::{iv, Iv};
-use crate::ode::{corner_start, taylor_step, Region, Side, St, H, L, RK, TK};
+use crate::ode::{corner_start, taylor_step, Region, Side, St, H, RK, TK};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Box3 {
@@ -57,12 +57,10 @@ pub fn f_and_jac(bx: &Box3) -> ([Iv; 3], [[Iv; 3]; 3]) {
         left[1] - right[1],
         left[2] + right[2],
     ];
-    let zero = iv(0.0);
     let jac = [
         [left[3], -right[3], left[6] - right[6]],
         [left[4], -right[4], left[7] - right[7]],
         [left[5], right[5], left[8] + right[8]],
     ];
-    let _ = zero;
     (f, jac)
 }
