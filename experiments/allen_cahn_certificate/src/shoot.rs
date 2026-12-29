@@ -33,6 +33,13 @@ fn advance(side: Side, region: Region, mut x: f64, end: f64, y: &mut St, mu: Iv)
 }
 
 fn shoot_full(side: Side, start: Iv, mu: Iv) -> St {
+    // The corner coordinate is r and the strip coordinate is t = pi*r^2.
+    // At r=RK=L/pi, t=pi*RK^2=A/pi=TK. The state (v,p,m) and
+    // parameter sensitivities are unchanged by this coordinate relabeling:
+    // dv/dt = (dv/dr)/(2*pi*r), while the corner equation gives
+    // dv/dr = +/- 2*p/(pi*r), hence dv/dt = +/- p/L^2. Also
+    // dm/dt = (2*pi*r*v)/(2*pi*r) = v. Thus identity transfer is correct.
+    debug_assert!((TK - std::f64::consts::PI * RK * RK).abs() < 1.0e-12);
     let mut y = corner_start(side, start, mu);
     advance(side, Region::Corner, H, RK, &mut y, mu);
     advance(side, Region::Strip, TK, 12.5, &mut y, mu);
