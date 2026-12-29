@@ -31,3 +31,5 @@ kernel only. It does not establish a unique Allen-Cahn profile or strip
 optimality at L=5.
 
 The current branch also rounds the step endpoint and h^14 remainder factor outward.
+
+The regression harness now retries a rejected step by halving its step size.
