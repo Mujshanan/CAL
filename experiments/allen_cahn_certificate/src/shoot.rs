@@ -1,4 +1,4 @@
-use crate::interval::{iv, Iv};
+use crate::interval::Iv;
 use crate::ode::{corner_start, taylor_step, Region, Side, St, H, RK, TK};
 
 #[derive(Clone, Copy, Debug)]
