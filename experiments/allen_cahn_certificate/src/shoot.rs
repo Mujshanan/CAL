@@ -12,7 +12,10 @@ fn advance(side: Side, region: Region, mut x: f64, end: f64, y: &mut St, mu: Iv)
     let direction = if end >= x { 1.0 } else { -1.0 };
     let mut attempts = 0usize;
     while direction * (end - x) > 2.0e-14 {
-        let requested = H.min((end - x).abs());
+        let mut requested = H.min((end - x).abs());
+        // The corner RHS has a singularity at r=0. Keep each Taylor step
+        // strictly inside a conservative fraction of the distance to it.
+        if region == Region::Corner { requested = requested.min(0.25 * x); }
         let mut h = requested;
         let mut accepted = None;
         for _ in 0..=24 {
