@@ -1,0 +1,76 @@
+pub mod interval;
+pub mod ode;
+
+#[cfg(test)]
+mod tests {
+    use crate::interval::{iv, Iv};
+    use crate::ode::{corner_start, taylor_step, Region, Side, A, H, L, RK, TK};
+
+    fn contains(x: Iv, y: f64) -> bool { x.lo <= y && y <= x.hi }
+
+    #[test]
+    fn interval_arithmetic_contains_exact_results() {
+        let x=Iv::new(0.1,0.2); let y=Iv::new(0.3,0.4);
+        let s=x+y; let p=x*y; let q=y/x;
+        assert!(contains(s,0.4) && contains(s,0.6));
+        assert!(contains(p,0.03) && contains(p,0.08));
+        assert!(contains(q,1.5) && contains(q,4.0));
+    }
+
+    #[test]
+    fn corner_start_constant_profile_has_correct_mass() {
+        for side in [Side::Left,Side::Right] {
+            let y=corner_start(side,iv(1.0),iv(0.0));
+            assert!(contains(y[0],1.0)); assert!(contains(y[1],0.0));
+            assert!(contains(y[2],std::f64::consts::PI*H*H));
+        }
+    }
+
+    #[test]
+    fn corner_taylor_step_preserves_constant_profile_and_mass() {
+        let mut y=corner_start(Side::Left,iv(1.0),iv(0.0));
+        let mut r=H; let end=RK.min(0.25);
+        while r<end-1e-14 {
+            let step=H.min(end-r);
+            y=taylor_step(Side::Left,Region::Corner,r,step,&y,iv(0.0)).expect("corner step");
+            r+=step;
+        }
+        assert!(contains(y[0],1.0)); assert!(contains(y[1],0.0));
+        assert!(contains(y[2],std::f64::consts::PI*end*end));
+    }
+
+    #[test]
+    fn strip_taylor_step_preserves_constant_profile_and_mass() {
+        let mut y=corner_start(Side::Left,iv(1.0),iv(0.0));
+        let mut r=H;
+        while r<RK-1e-14 {
+            let step=H.min(RK-r);
+            y=taylor_step(Side::Left,Region::Corner,r,step,&y,iv(0.0)).expect("corner step");
+            r+=step;
+        }
+        let mut x=TK; let target=TK+0.2;
+        while x<target-1e-14 {
+            let step=H.min(target-x);
+            y=taylor_step(Side::Left,Region::Strip,x,step,&y,iv(0.0)).expect("strip step");
+            x+=step;
+        }
+        assert!(contains(y[0],1.0)); assert!(contains(y[1],0.0));
+        let expected=std::f64::consts::PI*RK*RK+(target-TK);
+        assert!(contains(y[2],expected));
+    }
+
+    #[test]
+    fn rhs_mu_sensitivity_has_correct_forcing() {
+        use crate::ode::{rhs,St};
+        let mut y:St=[iv(0.0);9]; y[0]=iv(0.25);
+        let d=rhs(Side::Left,Region::Strip,iv(1.0),&y,iv(0.0));
+        assert!(contains(d[7],1.0));
+    }
+
+    #[test]
+    fn geometry_constants_are_consistent() {
+        assert!((A-L*L).abs()<1e-14);
+        assert!((TK-A/std::f64::consts::PI).abs()<1e-14);
+        assert!((RK-L/std::f64::consts::PI).abs()<1e-14);
+    }
+}
