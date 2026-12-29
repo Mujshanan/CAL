@@ -8,6 +8,17 @@ mod tests {
 
     fn contains(x: Iv, y: f64) -> bool { x.lo <= y && y <= x.hi }
 
+    fn adaptive_step(side: Side, region: Region, x: f64, requested: f64, y: &crate::ode::St, mu: Iv) -> (crate::ode::St, f64) {
+        let mut h = requested;
+        for _ in 0..24 {
+            if let Some(next) = taylor_step(side, region, x, h, y, mu) {
+                return (next, h);
+            }
+            h *= 0.5;
+        }
+        panic!("validated Taylor step failed after 24 halvings at x={x}");
+    }
+
     #[test]
     fn interval_arithmetic_contains_exact_results() {
         let x=Iv::new(0.1,0.2); let y=Iv::new(0.3,0.4);
@@ -32,8 +43,9 @@ mod tests {
         let mut r=H; let end=RK.min(0.25);
         while r<end-1e-14 {
             let step=H.min(end-r);
-            y=taylor_step(Side::Left,Region::Corner,r,step,&y,iv(0.0)).expect("corner step");
-            r+=step;
+            let (next, used) = adaptive_step(Side::Left, Region::Corner, r, step, &y, iv(0.0));
+            y = next;
+            r += used;
         }
         assert!(contains(y[0],1.0)); assert!(contains(y[1],0.0));
         assert!(contains(y[2],std::f64::consts::PI*end*end));
@@ -51,8 +63,9 @@ mod tests {
         let mut x=TK; let target=TK+0.2;
         while x<target-1e-14 {
             let step=H.min(target-x);
-            y=taylor_step(Side::Left,Region::Strip,x,step,&y,iv(0.0)).expect("strip step");
-            x+=step;
+            let (next, used) = adaptive_step(Side::Left, Region::Strip, x, step, &y, iv(0.0));
+            y = next;
+            x += used;
         }
         assert!(contains(y[0],1.0)); assert!(contains(y[1],0.0));
         let expected=std::f64::consts::PI*RK*RK+(target-TK);
