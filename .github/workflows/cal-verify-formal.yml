@@ -43,4 +43,4 @@ jobs:
           fi
       - name: Build Lean proof package
         working-directory: cal-verify/formal
-        run: lake build
+        run: lake build CalVerifyFormal
