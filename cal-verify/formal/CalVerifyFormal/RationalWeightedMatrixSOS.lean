@@ -16,7 +16,8 @@ serialization or establish basis/model provenance.
 namespace CalVerifyFormal
 
 /-- Entrywise cast of a rational matrix to a real matrix. -/
-def rationalMatrixToReal {m n : Type*} (A : Matrix m n ℚ) : Matrix m n ℝ :=
+noncomputable def rationalMatrixToReal {m n : Type*}
+    (A : Matrix m n ℚ) : Matrix m n ℝ :=
   A.map (algebraMap ℚ ℝ)
 
 theorem rationalMatrixToReal_mul
