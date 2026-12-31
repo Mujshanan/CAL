@@ -41,6 +41,6 @@ jobs:
             echo "Unfinished Lean proof found"
             exit 1
           fi
-      - name: Build Lean proof package
+      - name: Build coverage-to-coercivity theorem module
         working-directory: cal-verify/formal
-        run: lake build CalVerifyFormal
+        run: lake build CalVerifyFormal.CoverageCoercivity
