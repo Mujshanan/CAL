@@ -84,7 +84,7 @@ theorem pullback_coercivity_of_factorized_witnesses
   have hformLower : ∀ y : F, μ * ‖y‖ ^ 2 ≤ form y y := by
     intro y
     exact lower_bound_of_linear_sum_squares
-      (fun z => form z z) μ formRows hformFactor y
+      (fun z w => form z w) μ formRows hformFactor y
   have hcoverageLower :
       ∀ z : E, z ∈ W → κ * ‖z‖ ^ 2 ≤ ‖T z‖ ^ 2 := by
     intro z hz
