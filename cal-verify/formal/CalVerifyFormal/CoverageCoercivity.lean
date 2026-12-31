@@ -40,4 +40,29 @@ theorem coverage_implies_pullback_coercivity
       mul_le_mul_of_nonneg_left (hcover x hx) hμ
     _ ≤ form (T x) (T x) := hform (T x)
 
+/-- Positive target coercivity and positive coverage give strict positivity
+of the pullback quadratic form on every nonzero admissible direction.
+This is the strict-coercivity corollary: both μ > 0 and κ > 0 are required.
+-/
+theorem pullback_quadratic_strictly_positive
+    {E F : Type*}
+    [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [NormedAddCommGroup F] [NormedSpace ℝ F]
+    (W : Submodule ℝ E)
+    (T : E →ₗ[ℝ] F)
+    (form : F →ₗ[ℝ] F →ₗ[ℝ] ℝ)
+    (μ κ : ℝ)
+    (hμ : 0 < μ)
+    (hκ : 0 < κ)
+    (hform : ∀ y : F, μ * ‖y‖ ^ 2 ≤ form y y)
+    (hcover : ∀ x : E, x ∈ W → κ * ‖x‖ ^ 2 ≤ ‖T x‖ ^ 2)
+    (x : E) (hx : x ∈ W) (hxne : x ≠ 0) :
+    0 < form (T x) (T x) := by
+  have hnorm : 0 < ‖x‖ := norm_pos_iff.mpr hxne
+  have hbase : 0 < μ * κ * ‖x‖ ^ 2 := by
+    exact mul_pos (mul_pos hμ hκ) (sq_pos_of_pos hnorm)
+  exact lt_of_lt_of_le hbase
+    (coverage_implies_pullback_coercivity
+      W T form μ κ (le_of_lt hμ) hform hcover x hx)
+
 end CalVerifyFormal
