@@ -1,6 +1,7 @@
 import CalVerifyFormal.Conditioning
 import CalVerifyFormal.CoverageCoercivity
 import CalVerifyFormal.FactorizedBounds
+import CalVerifyFormal.MatrixSOS
 import CalVerifyFormal.Identity
 import CalVerifyFormal.DependencyGraph
 import CalVerifyFormal.DependencyCompleteness
