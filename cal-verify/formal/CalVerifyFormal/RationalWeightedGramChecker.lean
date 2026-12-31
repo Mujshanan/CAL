@@ -22,8 +22,9 @@ def checkRationalWeightedGram
     decide (Q = (R.transpose * Matrix.diagonal d) * R)
 
 /-- A successful exact check constructs the proof-carrying rational
-weighted-Gram witness. -/
-theorem rational_weighted_gram_witness_of_check
+weighted-Gram witness. This is a definition, rather than a theorem, because
+the witness is data in Type (with proof fields), not itself a proposition. -/
+def rational_weighted_gram_witness_of_check
     {n m : Type*} [Fintype n] [Fintype m] [DecidableEq m]
     (Q : Matrix n n ℚ) (R : Matrix m n ℚ) (d : m → ℚ)
     (hcheck : checkRationalWeightedGram Q R d = true) :
