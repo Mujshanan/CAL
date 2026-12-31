@@ -65,7 +65,7 @@ theorem coverage_matrix_bound_of_rational_certificate
           (cert.kappa : ℝ) • rationalMatrixToReal cert.domainGram := by
     rw [cert.residual_eq, rationalMatrixToReal_sub, rationalMatrixToReal_smul]
   rw [hres, Matrix.sub_mulVec, Matrix.smul_mulVec,
-    dotProduct_sub, Matrix.dotProduct_smul] at hpsd
+    dotProduct_sub, dotProduct_smul] at hpsd
   simp only [smul_eq_mul] at hpsd
   linarith
 
