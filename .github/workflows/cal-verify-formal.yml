@@ -41,6 +41,6 @@ jobs:
             echo "Unfinished Lean proof found"
             exit 1
           fi
-      - name: Build weighted matrix Gram-to-SOS bridge
+      - name: Build rational weighted Gram certificate bridge
         working-directory: cal-verify/formal
-        run: lake build CalVerifyFormal.WeightedMatrixSOS
+        run: lake build CalVerifyFormal.RationalWeightedMatrixSOS
