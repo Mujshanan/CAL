@@ -41,6 +41,6 @@ jobs:
             echo "Unfinished Lean proof found"
             exit 1
           fi
-      - name: Build matrix-free factorized witness bridge
+      - name: Build matrix Gram-to-SOS bridge
         working-directory: cal-verify/formal
-        run: lake build CalVerifyFormal.FactorizedBounds
+        run: lake build CalVerifyFormal.MatrixSOS
