@@ -31,7 +31,7 @@ theorem rational_weighted_gram_witness_of_check
   have hparts :
       decide (∀ i : m, 0 ≤ d i) = true ∧
         decide (Q = (R.transpose * Matrix.diagonal d) * R) = true := by
-    exact Bool.and_eq_true.mp hcheck
+    simpa [checkRationalWeightedGram] using hcheck
   exact
     { matrix := Q
       factor := R
@@ -46,8 +46,18 @@ theorem real_psd_of_rational_weighted_gram_check
     (Q : Matrix n n ℚ) (R : Matrix m n ℚ) (d : m → ℚ)
     (hcheck : checkRationalWeightedGram Q R d = true)
     (x : n → ℝ) :
-    0 ≤ dotProduct x (Matrix.mulVec (rationalMatrixToReal Q) x) :=
-  real_psd_of_rational_weighted_gram_witness
-    (rational_weighted_gram_witness_of_check Q R d hcheck) x
+    0 ≤ dotProduct x (Matrix.mulVec (rationalMatrixToReal Q) x) := by
+  have hparts :
+      decide (∀ i : m, 0 ≤ d i) = true ∧
+        decide (Q = (R.transpose * Matrix.diagonal d) * R) = true := by
+    simpa [checkRationalWeightedGram] using hcheck
+  let w : RationalWeightedGramWitness n m :=
+    { matrix := Q
+      factor := R
+      weights := d
+      weights_nonnegative := of_decide_eq_true hparts.1
+      factorization := of_decide_eq_true hparts.2 }
+  have hw := real_psd_of_rational_weighted_gram_witness w x
+  simpa [w] using hw
 
 end CalVerifyFormal
