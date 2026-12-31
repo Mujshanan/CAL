@@ -4,6 +4,7 @@ import CalVerifyFormal.FactorizedBounds
 import CalVerifyFormal.MatrixSOS
 import CalVerifyFormal.WeightedMatrixSOS
 import CalVerifyFormal.RationalWeightedMatrixSOS
+import CalVerifyFormal.RationalWeightedGramChecker
 import CalVerifyFormal.Identity
 import CalVerifyFormal.DependencyGraph
 import CalVerifyFormal.DependencyCompleteness
