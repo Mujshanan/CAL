@@ -1,0 +1,75 @@
+{
+  "protocol_version": "1.0",
+  "cases": [
+    {
+      "id": "cap-not-established-is-not-fail",
+      "input": {
+        "cap_status": "NOT_ESTABLISHED",
+        "proof_required": true
+      },
+      "expected_cal_verdict": "ABSTAIN",
+      "forbidden_interpretation": "counterexample_or_FAIL"
+    },
+    {
+      "id": "cap-unsupported-is-not-fail",
+      "input": {
+        "cap_status": "UNSUPPORTED",
+        "proof_required": true
+      },
+      "expected_cal_verdict": "ABSTAIN"
+    },
+    {
+      "id": "missing-required-proof",
+      "input": {
+        "cap_status": null,
+        "proof_required": true
+      },
+      "expected_cal_verdict": "ABSTAIN"
+    },
+    {
+      "id": "proof-for-wrong-formalization",
+      "input": {
+        "proof_formalization_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "requested_formalization_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "expected_cal_verdict": "ABSTAIN",
+      "reason": "formalization_identity_mismatch"
+    },
+    {
+      "id": "required-check-failed",
+      "input": {
+        "required_check": "evaluated",
+        "result": "failed"
+      },
+      "expected_cal_verdict": "FAIL"
+    },
+    {
+      "id": "all-policy-obligations-satisfied",
+      "input": {
+        "all_required_evidence_present": true,
+        "all_digests_match": true,
+        "provenance_valid": true,
+        "evidence_fresh": true,
+        "authorization_valid": true,
+        "all_required_checks_pass": true
+      },
+      "expected_cal_verdict": "PASS"
+    },
+    {
+      "id": "stale-evidence",
+      "input": {
+        "evidence_fresh": false
+      },
+      "expected_cal_verdict": "ABSTAIN"
+    },
+    {
+      "id": "changed-claim-version",
+      "input": {
+        "evidence_claim_version": "v1",
+        "current_claim_version": "v2"
+      },
+      "expected_cal_verdict": "ABSTAIN",
+      "reason": "claim_version_mismatch"
+    }
+  ]
+}
