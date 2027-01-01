@@ -123,7 +123,7 @@ theorem left_inverse_recovers_real (c : coords → ℝ) :
         rationalMatrixToReal cert.basisMatrix = 1 := by
     rw [← rationalMatrixToReal_mul, cert.basis_left_inverse]
     ext i j
-    simp [rationalMatrixToReal]
+    simp [rationalMatrixToReal, Matrix.one_apply]
   calc
     Matrix.mulVec (rationalMatrixToReal cert.basisLeftInverse)
         (Matrix.mulVec (rationalMatrixToReal cert.basisMatrix) c)
@@ -177,10 +177,11 @@ theorem domain_gram_quadratic (c : coords → ℝ) :
           (Matrix.mulVec (rationalMatrixToReal cert.basisMatrix) c)) := by
   rw [domain_gram_cast_eq]
   simp only [← Matrix.mulVec_mulVec]
-  exact Matrix.dotProduct_transpose_mulVec
+  exact (Matrix.dotProduct_transpose_mulVec
     (rationalMatrixToReal cert.basisMatrix) c
     (Matrix.mulVec (rationalMatrixToReal cert.domainMetric)
-      (Matrix.mulVec (rationalMatrixToReal cert.basisMatrix) c))
+      (Matrix.mulVec (rationalMatrixToReal cert.basisMatrix) c))).trans
+      (dotProduct_comm _ _)
 
 /-- Positive definiteness of the declared ambient metric and the
 basis left-inverse imply positive definiteness of the assembled domain Gram. -/
@@ -217,13 +218,31 @@ theorem observation_gram_quadratic (c : coords → ℝ) :
               (Matrix.mulVec (rationalMatrixToReal cert.observationMatrix)
                 (Matrix.mulVec (rationalMatrixToReal cert.basisMatrix) c))))) =
       dotProduct
+        (Matrix.mulVec (rationalMatrixToReal cert.observationMatrix).transpose
+          (Matrix.mulVec (rationalMatrixToReal cert.targetMetric)
+            (Matrix.mulVec (rationalMatrixToReal cert.observationMatrix)
+              (Matrix.mulVec (rationalMatrixToReal cert.basisMatrix) c))))
+        (Matrix.mulVec (rationalMatrixToReal cert.basisMatrix) c) := by
+          exact Matrix.dotProduct_transpose_mulVec
+            (rationalMatrixToReal cert.basisMatrix) c _
+    _ =
+      dotProduct
         (Matrix.mulVec (rationalMatrixToReal cert.basisMatrix) c)
         (Matrix.mulVec (rationalMatrixToReal cert.observationMatrix).transpose
           (Matrix.mulVec (rationalMatrixToReal cert.targetMetric)
             (Matrix.mulVec (rationalMatrixToReal cert.observationMatrix)
               (Matrix.mulVec (rationalMatrixToReal cert.basisMatrix) c)))) := by
+          exact dotProduct_comm _ _
+    _ =
+      dotProduct
+        (Matrix.mulVec (rationalMatrixToReal cert.targetMetric)
+          (Matrix.mulVec (rationalMatrixToReal cert.observationMatrix)
+            (Matrix.mulVec (rationalMatrixToReal cert.basisMatrix) c)))
+        (Matrix.mulVec (rationalMatrixToReal cert.observationMatrix)
+          (Matrix.mulVec (rationalMatrixToReal cert.basisMatrix) c)) := by
           exact Matrix.dotProduct_transpose_mulVec
-            (rationalMatrixToReal cert.basisMatrix) c _
+            (rationalMatrixToReal cert.observationMatrix)
+            (Matrix.mulVec (rationalMatrixToReal cert.basisMatrix) c) _
     _ =
       dotProduct
         (Matrix.mulVec (rationalMatrixToReal cert.observationMatrix)
@@ -231,9 +250,7 @@ theorem observation_gram_quadratic (c : coords → ℝ) :
         (Matrix.mulVec (rationalMatrixToReal cert.targetMetric)
           (Matrix.mulVec (rationalMatrixToReal cert.observationMatrix)
             (Matrix.mulVec (rationalMatrixToReal cert.basisMatrix) c))) := by
-          exact Matrix.dotProduct_transpose_mulVec
-            (rationalMatrixToReal cert.observationMatrix)
-            (Matrix.mulVec (rationalMatrixToReal cert.basisMatrix) c) _
+          exact dotProduct_comm _ _
 
 end RationalBasisGramProvenance
 
