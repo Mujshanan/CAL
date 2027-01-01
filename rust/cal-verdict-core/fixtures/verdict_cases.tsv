@@ -1,0 +1,12 @@
+name	required_checks	outcomes	expected
+all_required_checks_ok	a,b	a=OK;b=OK	PASS
+one_required_check_violated	a,b	a=OK;b=VIOLATED	FAIL
+indeterminate_check_abstains	a	a=INDETERMINATE	ABSTAIN
+missing_required_check_abstains	a,b	a=OK	ABSTAIN
+unexpected_check_abstains	a	a=OK;extra=OK	ABSTAIN
+empty_required_set_abstains			ABSTAIN
+empty_outcomes_abstain	a		ABSTAIN
+unknown_status_abstains	a	a=UNRECOGNIZED	ABSTAIN
+abstain_precedes_fail	a,b	a=VIOLATED;b=INDETERMINATE	ABSTAIN
+duplicate_outcome_abstains	a	a=OK;a=OK	ABSTAIN
+duplicate_required_ids_set_semantics	a,a	a=OK	PASS
