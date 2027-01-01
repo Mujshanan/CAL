@@ -44,3 +44,6 @@ jobs:
       - name: Build rational coverage Gram certificate bridge
         working-directory: cal-verify/formal
         run: lake build CalVerifyFormal.RationalCoverageGram
+      - name: Build rational basis-to-Gram provenance bridge
+        working-directory: cal-verify/formal
+        run: lake build CalVerifyFormal.RationalBasisGramProvenance
