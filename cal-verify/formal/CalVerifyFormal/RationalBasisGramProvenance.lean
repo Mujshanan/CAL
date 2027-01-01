@@ -44,6 +44,14 @@ structure RationalBasisGramProvenance
   targetMetric : Matrix observed observed ℚ
   domainGram : Matrix coords coords ℚ
   observationGram : Matrix coords coords ℚ
+  domain_metric_symmetric :
+    domainMetric.transpose = domainMetric
+  target_metric_symmetric :
+    targetMetric.transpose = targetMetric
+  target_metric_posdef :
+    ∀ x : observed → ℝ, x ≠ 0 →
+      0 < dotProduct x
+        (Matrix.mulVec (rationalMatrixToReal targetMetric) x)
   basis_left_inverse :
     basisLeftInverse * basisMatrix = 1
   basis_columns_admissible :
