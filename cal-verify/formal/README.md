@@ -1,43 +1,42 @@
-# CAL-VERIFY-FORMAL-001
+# CAL formal verification package
 
-Lean 4 / Mathlib proof package for the first conditioning-certificate theorem.
+Lean 4 / Mathlib package for the mathematical contracts surrounding CAL-VERIFY.
 
-## What is proved
+## Pinned build
 
-Given a valid spectral enclosure:
+- Lean toolchain: `leanprover/lean4:v4.36.0`
+- Mathlib: `v4.36.0`, resolved to the commit recorded in `lake-manifest.json`
+- All eight transitive Mathlib dependencies are locked in the same manifest.
 
-- 0 < lowerBound ≤ lambdaMin,
-- 0 ≤ lambdaMax ≤ upperBound,
-- 0 < upperBound,
+Run from this directory:
 
-Lean proves that lambdaMax / lambdaMin ≤ upperBound / lowerBound. It also
-proves that the certified lower bound implies a positive minimum eigenvalue,
-and that a declared condition bound above upperBound / lowerBound is
-conservative.
+```sh
+lake exe cache get
+lake build
+```
 
-## What is not proved
+Do not run `lake update` during a verification build. Dependency changes require a reviewed manifest update.
 
-This first Lean slice does not prove the Gershgorin eigenvalue enclosure
-for a concrete matrix, floating-point rounding soundness, SHA-256 binding,
-CSR parsing, solver convergence, or physical-model correctness. Those remain
-separate obligations. In particular, the Python/Rust implementation currently
-uses floating-point calculations and is not thereby covered by this real-number
-theorem.
+## Proved results
 
-## Reproducible build
+- **Conditioning:** a supplied positive spectral enclosure implies positivity of the minimum eigenvalue and a conservative condition-number quotient bound.
+- **Gershgorin/SPD:** for a real Hermitian matrix, strict row diagonal dominance with positive diagonal entries implies positive definiteness. A separate uniform quadratic-coercivity certificate also implies positive definiteness.
+- **Artifact binding:** verification and recertification are tied to an exact artifact fingerprint; an old fingerprint cannot certify a changed artifact.
+- **Identity and lifecycle:** abstract contracts for identity, evidence disposition, revision invalidation, structural manifests, and dependency completeness.
+- **Dependency closure:** the inductively generated affected set is the least dependency-closed set containing the changed artifacts.
+- **Finite worklist:** a fuel-bounded worklist is sound—every discovered vertex belongs to the mathematical closure. Completeness at fuel exhaustion and a proved fuel bound are not yet established.
+- **CRT transition:** abstract one-hop transfer invariants, unchanged requirements, reviewer/issuer and authority/reviewer separation, positive bounded slack debit, slack conservation, and single-use certificate/decision identities in an abstract ledger state.
 
-The Lean toolchain is pinned in `lean-toolchain`; Mathlib and all transitive
-Lake dependencies are pinned by the committed `lake-manifest.json`.
+## Proof boundary
 
-From this directory, run:
+These theorems establish implications inside the Lean model under their stated hypotheses. They do **not** establish that:
+- the Python or Rust implementations correctly implement these models;
+- ordinary IEEE-754 arithmetic computes outward-rounded Gershgorin enclosures;
+- SHA-256 or Ed25519 implementations are correct or keys are operationally trusted;
+- producer and verifier implementations are operationally independent;
+- the abstract single-use ledger transition is durably or atomically implemented by the Rust/sidecar boundary;
+- a structural FEM model is physically adequate, code-compliant, or safe.
 
-    lake exe cache get
-    lake build
+In particular, the conditioning theorem is conditional on a valid spectral enclosure. The Gershgorin theorem is a real-number theorem and is not a proof of the executable verifier's floating-point enclosure. The worklist theorem currently proves soundness, not completeness or a complexity bound. The CRT ledger theorem models state transitions, not durable ledger closure.
 
-The GitHub Actions workflow builds this package on pushes and pull requests.
-No theorem in this initial package should use sorry or admit.
-Do not run `lake update` during a verification build: it would intentionally
-change the locked dependency graph. Update the manifest only in a reviewed
-maintenance change.
-
-The CI placeholder scan is restricted to this package's Lean sources; Mathlib's own test files are dependency code and are not part of CAL's proof corpus.
+The CI workflow rejects `sorry` and `admit` in CAL-owned Lean source files, downloads the Mathlib cache, and builds the full package using the committed lockfile.
