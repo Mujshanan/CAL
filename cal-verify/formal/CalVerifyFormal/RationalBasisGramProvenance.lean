@@ -303,7 +303,7 @@ theorem observation_gram_posdef (c : coords → ℝ) (hc : c ≠ 0) :
       (Matrix.mulVec
         (rationalMatrixToReal cert.provenance.observationGram) c) := by
   have hk : 0 < (cert.coverage.kappa : ℝ) := by
-    exact_mod_cast cert.coverage.positive_kappa
+    exact_mod_cast cert.positive_kappa
   have hm := cert.provenance.domain_gram_posdef c hc
   have hprod := mul_pos hk hm
   exact lt_of_lt_of_le hprod (cert.coverage_bound_of_basis_assembly c)
