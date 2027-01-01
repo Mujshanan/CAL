@@ -38,6 +38,7 @@ structure RationalBasisGramProvenance
     [DecidableEq ambient] [DecidableEq coords] [DecidableEq observed] where
   basisMatrix : Matrix ambient coords ℚ
   basisLeftInverse : Matrix coords ambient ℚ
+  admissibleSubspace : Submodule ℚ (ambient → ℚ)
   observationMatrix : Matrix observed ambient ℚ
   domainMetric : Matrix ambient ambient ℚ
   targetMetric : Matrix observed observed ℚ
@@ -45,6 +46,15 @@ structure RationalBasisGramProvenance
   observationGram : Matrix coords coords ℚ
   basis_left_inverse :
     basisLeftInverse * basisMatrix = 1
+  basis_columns_admissible :
+    ∀ c : coords → ℚ, Matrix.mulVec basisMatrix c ∈ admissibleSubspace
+  basis_spans_admissible :
+    ∀ x : ambient → ℚ, x ∈ admissibleSubspace →
+      ∃ c : coords → ℚ, Matrix.mulVec basisMatrix c = x
+  domain_metric_posdef :
+    ∀ x : ambient → ℝ, x ≠ 0 →
+      0 < dotProduct x
+        (Matrix.mulVec (rationalMatrixToReal domainMetric) x)
   domain_gram_assembly :
     domainGram = basisMatrix.transpose * (domainMetric * basisMatrix)
   observation_gram_assembly :
@@ -76,6 +86,18 @@ theorem left_inverse_recovers (c : coords → ℚ) :
           rw [cert.basis_left_inverse]
     _ = c := by simp
 
+/-- Every synthesized vector belongs to the declared admissible subspace. -/
+theorem synthesize_mem_admissible (c : coords → ℚ) :
+    cert.synthesize c ∈ cert.admissibleSubspace :=
+  cert.basis_columns_admissible c
+
+/-- The synthesis map spans the entire declared admissible subspace. -/
+theorem synthesize_spans_admissible (x : ambient → ℚ)
+    (hx : x ∈ cert.admissibleSubspace) :
+    ∃ c : coords → ℚ, cert.synthesize c = x := by
+  obtain ⟨c, hc⟩ := cert.basis_spans_admissible x hx
+  exact ⟨c, by simpa [synthesize] using hc⟩
+
 /-- The basis-synthesis matrix is injective; its columns are independent. -/
 theorem synthesize_injective :
     Function.Injective cert.synthesize := by
@@ -83,6 +105,37 @@ theorem synthesize_injective :
   have h := congrArg (Matrix.mulVec cert.basisLeftInverse) hxy
   rw [left_inverse_recovers, left_inverse_recovers] at h
   exact h
+
+/-- The real-cast left inverse recovers every real coordinate vector. -/
+theorem left_inverse_recovers_real (c : coords → ℝ) :
+    Matrix.mulVec (rationalMatrixToReal cert.basisLeftInverse)
+      (Matrix.mulVec (rationalMatrixToReal cert.basisMatrix) c) = c := by
+  have hLI :
+      rationalMatrixToReal cert.basisLeftInverse *
+        rationalMatrixToReal cert.basisMatrix = 1 := by
+    rw [← rationalMatrixToReal_mul, cert.basis_left_inverse]
+    ext i j
+    simp [rationalMatrixToReal]
+  calc
+    Matrix.mulVec (rationalMatrixToReal cert.basisLeftInverse)
+        (Matrix.mulVec (rationalMatrixToReal cert.basisMatrix) c)
+        = Matrix.mulVec
+            (rationalMatrixToReal cert.basisLeftInverse *
+              rationalMatrixToReal cert.basisMatrix) c := by
+                rw [Matrix.mulVec_mulVec]
+    _ = Matrix.mulVec (1 : Matrix coords coords ℝ) c := by rw [hLI]
+    _ = c := by simp
+
+/-- The real-cast basis synthesis matrix has independent columns. -/
+theorem synthesize_real_injective :
+    Function.Injective
+      (fun c : coords → ℝ =>
+        Matrix.mulVec (rationalMatrixToReal cert.basisMatrix) c) := by
+  intro x y hxy
+  have hleft := congrArg
+    (Matrix.mulVec (rationalMatrixToReal cert.basisLeftInverse)) hxy
+  rw [left_inverse_recovers_real, left_inverse_recovers_real] at hleft
+  exact hleft
 
 /-- The real domain Gram matrix equals the exact model assembly Bᵀ D B. -/
 theorem domain_gram_cast_eq :
@@ -120,6 +173,20 @@ theorem domain_gram_quadratic (c : coords → ℝ) :
     (rationalMatrixToReal cert.basisMatrix) c
     (Matrix.mulVec (rationalMatrixToReal cert.domainMetric)
       (Matrix.mulVec (rationalMatrixToReal cert.basisMatrix) c))
+
+/-- Positive definiteness of the declared ambient metric and the
+basis left-inverse imply positive definiteness of the assembled domain Gram. -/
+theorem domain_gram_posdef (c : coords → ℝ) (hc : c ≠ 0) :
+    0 < dotProduct c
+      (Matrix.mulVec (rationalMatrixToReal cert.domainGram) c) := by
+  rw [domain_gram_quadratic]
+  have hB : Matrix.mulVec (rationalMatrixToReal cert.basisMatrix) c ≠ 0 := by
+    intro hzero
+    have hrec := cert.left_inverse_recovers_real c
+    rw [hzero] at hrec
+    exact hc (by simpa using hrec.symm)
+  exact cert.domain_metric_posdef
+    (Matrix.mulVec (rationalMatrixToReal cert.basisMatrix) c) hB
 
 /-- The observation Gram quadratic form is the target-metric quadratic
 form of the exact observation-map image of the synthesized vector. -/
