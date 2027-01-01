@@ -295,6 +295,19 @@ theorem coverage_bound_of_basis_assembly (c : coords → ℝ) :
   rw [← cert.domain_gram_matches, ← cert.observation_gram_matches]
   exact coverage_matrix_bound_of_rational_certificate cert.coverage c
 
+/-- A positive coverage margin and a positive-definite domain Gram
+force positive definiteness of the assembled observation Gram on all
+nonzero admissible coordinate vectors. -/
+theorem observation_gram_posdef (c : coords → ℝ) (hc : c ≠ 0) :
+    0 < dotProduct c
+      (Matrix.mulVec
+        (rationalMatrixToReal cert.provenance.observationGram) c) := by
+  have hk : 0 < (cert.coverage.kappa : ℝ) :=
+    cert.positive_coverage_margin
+  have hm := cert.provenance.domain_gram_posdef c hc
+  have hprod := mul_pos hk hm
+  exact lt_of_lt_of_le hprod (cert.coverage_bound_of_basis_assembly c)
+
 /-- The rational coverage margin is strictly positive in the real model. -/
 theorem positive_coverage_margin :
     0 < (cert.coverage.kappa : ℝ) := by
